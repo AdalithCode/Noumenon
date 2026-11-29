@@ -104,6 +104,7 @@ namespace MentorRouletteTracker
                     encounters.Select(encounter => (encounter.Player.Name, encounter.Player.World)).Distinct().Count(),
                     encounters.Count, matchingCounts.Count, currentDrought, longestDrought)
             };
+            selectedPeopleRow = null;
             playerViewFilterKey = filterKey;
             playerViewHistoryVersion = config.History.ChangeVersion;
             playerViewRecordCount = config.History.Records.Count;

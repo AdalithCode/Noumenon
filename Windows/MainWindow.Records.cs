@@ -15,72 +15,79 @@ namespace MentorRouletteTracker
         private string GetRecordUiId(DutyRecord record) =>
             recordUiIds.GetValue(record, _ => Guid.NewGuid().ToString("N"));
 
+        private string? recordsCategory;
+        private bool recordsCategoryApplied;
+        private static readonly string[] RecordsCategories = ["Completed Duties", "Incomplete Duties"];
+
         private void DrawRecordsTab()
         {
+            // Keep the table IDs used by the old Completed/Incomplete tabs, including saved sorting.
+            ImGuiP.PushOverrideID(ImGui.GetID("DutyRecordTabs"));
+            var completedTableScope = ImGui.GetID("Completed Duties");
+            var incompleteTableScope = ImGui.GetID("Incomplete Duties");
+            ImGui.PopID();
+
             if (!string.IsNullOrWhiteSpace(dutyHistoryFilter))
             {
-                ImGui.TextUnformatted(
-                    $"Duty history: {dutyHistoryFilter}" + (dutyHistoryFullRunsOnly ? " (full runs only)" : ""));
-
-                ImGui.SameLine();
-
+                ImGui.TextWrapped($"Duty history: {dutyHistoryFilter}" + (dutyHistoryFullRunsOnly ? " (full runs only)" : ""));
                 if (ImGui.Button("Show all duties"))
                 {
                     dutyHistoryFilter = null;
                     dutyHistoryFullRunsOnly = false;
                 }
-
-                ImGui.Separator();
                 ImGui.Spacing();
             }
 
-            ImGui.TextDisabled(tracker.Armed
-                ? "Recording is on."
-                : "Recording is off. You can turn it back on in Settings.");
-            ImGui.Spacing();
-
-            ImGui.TextDisabled(
-                "Click a duty for details. Right-click to edit or delete. Click a header to sort.");
-
-            ImGui.Spacing();
-
-            if (ImGui.BeginTabBar("DutyRecordTabs"))
+            var completed = GetRecordsViewData(true);
+            var incomplete = GetRecordsViewData(false);
+            ImGui.PushTextWrapPos();
+            try
             {
-                try
-                {
-                    var completedTabFlags = openDutyHistory
-                        ? ImGuiTabItemFlags.SetSelected
-                        : ImGuiTabItemFlags.None;
-
-                    if (ImGui.BeginTabItem("Completed Duties", completedTabFlags))
-                    {
-                        try
-                        {
-                            DrawRecordsTable(completed: true);
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    if (ImGui.BeginTabItem("Incomplete Duties"))
-                    {
-                        try
-                        {
-                            DrawRecordsTable(completed: false);
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-                }
-                finally
-                {
-                    ImGui.EndTabBar();
-                }
+                ImGui.TextDisabled(tracker.Armed
+                    ? "Recording is on."
+                    : "Recording is off. You can turn it back on in Settings.");
             }
+            finally { ImGui.PopTextWrapPos(); }
+            ImGui.Spacing();
+
+            if (!RecordsCategories.Contains(recordsCategory) || openDutyHistory)
+                recordsCategory = RecordsCategories[0];
+            var requested = recordsCategory;
+            var applySelection = !recordsCategoryApplied || openDutyHistory;
+            if (!ImGui.BeginTabBar("RecordsViews", ImGuiTabBarFlags.FittingPolicyScroll)) return;
+            try
+            {
+                foreach (var title in RecordsCategories)
+                {
+                    var showCompleted = title == RecordsCategories[0];
+                    var label = showCompleted
+                        ? $"Completed ({completed.Records.Count})###Completed"
+                        : $"Incomplete ({incomplete.Records.Count})###Incomplete";
+                    var flags = applySelection && title == requested ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+                    if (!ImGui.BeginTabItem(label, flags)) continue;
+                    try
+                    {
+                        if (applySelection && title != requested) continue;
+                        if (recordsCategory != title)
+                        {
+                            recordsCategory = title;
+                            config.DashboardCategories["Records"] = title;
+                            config.Save();
+                        }
+                        ImGui.Spacing();
+                        ImGui.PushTextWrapPos();
+                        try { ImGui.TextDisabled("Click a duty for details. Right-click for more options."); }
+                        finally { ImGui.PopTextWrapPos(); }
+                        ImGui.Spacing();
+                        ImGuiP.PushOverrideID(showCompleted ? completedTableScope : incompleteTableScope);
+                        try { DrawRecordsTable(showCompleted); }
+                        finally { ImGui.PopID(); }
+                    }
+                    finally { ImGui.EndTabItem(); }
+                }
+                recordsCategoryApplied = true;
+            }
+            finally { ImGui.EndTabBar(); }
         }
 
         private readonly Dictionary<bool, RecordsViewData> recordsViews = new();
@@ -115,11 +122,12 @@ namespace MentorRouletteTracker
             if (!recordsViews.TryGetValue(completed, out var data))
             {
                 var localNow = DateTime.Now;
+                var records = config.History.Records
+                    .Where(record => record.Completed == completed && MatchesDutyHistory(record) &&
+                        MatchesDutyFilters(record, localNow) && MatchesDutyPlayerFilters(record)).ToList();
                 data = new RecordsViewData
                 {
-                    Records = config.History.Records
-                        .Where(record => record.Completed == completed && MatchesDutyHistory(record) &&
-                            MatchesDutyFilters(record, localNow) && MatchesDutyPlayerFilters(record)).ToList()
+                    Records = records
                 };
                 recordsViews.Add(completed, data);
             }
@@ -182,9 +190,9 @@ namespace MentorRouletteTracker
 
             if (records.Count == 0)
             {
-                ImGui.TextDisabled(completed
-                    ? "No completed duties with these filters."
-                    : "No incomplete duties with these filters.");
+                ImGui.TextWrapped(completed
+                    ? "No completed duties match these filters."
+                    : "No incomplete duties match these filters.");
                 return;
             }
 

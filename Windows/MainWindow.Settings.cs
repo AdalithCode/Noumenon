@@ -292,6 +292,8 @@ namespace MentorRouletteTracker
             ClearFilters();
             filtersExpanded = false;
             selectedHeatmapMetric = 0;
+            recordsCategory = null;
+            recordsCategoryApplied = false;
             summaryCategory = null;
             statisticsCategory = null;
             dutyAnalysisCategory = null;

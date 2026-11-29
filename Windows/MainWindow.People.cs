@@ -123,123 +123,152 @@ namespace MentorRouletteTracker
 
         private void DrawPeopleTab()
         {
-            DrawSectionHeading("Players you've met");
-            ImGui.Spacing();
             var data = GetPlayerViewData();
             var people = GetPeopleRows(data);
-
-            ImGui.Text($"Unique players: {people.Count}");
-            ImGui.SameLine();
-            ImGui.TextDisabled($"({data.MatchingPeople} {EncounterTargetLabel})");
+            DrawSectionHeading("Players You've Met");
+            if (people.Count > 0)
+            {
+                var toggle = config.PeopleDetailsCollapsed ? "Show details" : "Hide details";
+                ImGui.SameLine();
+                var buttonWidth = ImGui.CalcTextSize(toggle).X + ImGui.GetStyle().FramePadding.X * 2;
+                if (ImGui.GetContentRegionAvail().X < buttonWidth)
+                    ImGui.NewLine();
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, ImGui.GetContentRegionAvail().X - buttonWidth));
+                if (ImGui.SmallButton(toggle)) SetPeopleDetailsCollapsed(!config.PeopleDetailsCollapsed);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("You can also double-click a player's name to hide or show details.");
+            }
             ImGui.Spacing();
             ImGui.PushTextWrapPos();
+            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Click a name for details. Right-click for more options."); }
+            finally { ImGui.PopTextWrapPos(); }
+            ImGui.Spacing();
+            if (people.Count == 0)
+            {
+                ResolvePeopleSelection(data);
+                ImGui.TextWrapped("No players match these filters. Clear filters or lower minimum encounters to see more players.");
+                return;
+            }
+            DrawPeopleLayout(data, ImGui.GetID(string.Empty));
+        }
+
+        private void DrawPeopleList(PlayerViewData data, float height, uint tableScope)
+        {
+            var people = GetPeopleRows(data);
+            ImGuiP.PushOverrideID(tableScope);
             try
             {
-                ImGui.TextDisabled("Click a player to view recorded duties with them. Click a header to sort.");
-                ImGui.TextDisabled("'-' means unknown.");
-            }
-            finally
-            {
-                ImGui.PopTextWrapPos();
-            }
-            ImGui.Spacing();
-
-            if (people.Count == 0)
-                ImGui.TextDisabled("No players match these filters. Clear filters or lower minimum encounters to see more players.");
-
-            if (people.Count > 0 && BeginConfiguredTable("People", "peopleTable", verticalScroll: true,
-                    height: Math.Max(1, ImGui.GetContentRegionAvail().Y), fitRows: people.Count))
-            {
-                try
+                if (people.Count > 0 && BeginConfiguredTable("People", "peopleTable", verticalScroll: true,
+                        height: Math.Max(1, height), fitRows: people.Count))
                 {
-                    SetupConfiguredColumns("People", scrollable: true);
-
-                    var sortSpecs = ImGui.TableGetSortSpecs();
-                    var sortColumn = sortSpecs.SpecsCount > 0 && IsTableColumnVisible("People", ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex))
-                        ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
-                    var direction = sortSpecs.SpecsCount > 0 && sortColumn == ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex)
-                        ? sortSpecs.Specs.SortDirection : ImGuiSortDirection.Ascending;
-                    if (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction))
-                    {
-                        people = SortTableRows(people, player => sortColumn switch
-                        {
-                            0 => DisplayPlayerName(player.Name, player.World),
-                            1 => DisplayPlayerWorld(player.World),
-                            2 => player.Race,
-                            3 => player.Gender,
-                            4 => player.TimesSeen,
-                            5 => player.TotalDeaths,
-                            6 => player.AverageDeaths,
-                            7 => player.FirstSeen,
-                            8 => player.LastSeen,
-                            9 => player.DifferentDuties,
-                            10 => player.KnownDeathEncounters,
-                            11 => player.DeathlessEncounters,
-                            12 => player.SproutEncounters,
-                            13 => player.MentorEncounters,
-                            14 => PvpTableStatisticValue(player.Pvp, 0),
-                            15 => PvpTableStatisticValue(player.Pvp, 1),
-                            16 => PvpTableStatisticValue(player.Pvp, 2),
-                            17 => player.TeammateEncounters,
-                            18 => player.EnemyEncounters,
-                            >= 19 and <= 33 => PvpTableStatisticValue(player.Pvp, sortColumn - 16),
-                            _ => DisplayPlayerName(player.Name, player.World)
-                        }, direction == ImGuiSortDirection.Ascending, player => DisplayPlayerName(player.Name, player.World));
-                        data.People = people;
-                        data.PeopleSort = (sortColumn, (int)direction);
-                        sortSpecs.SpecsDirty = false;
-                    }
-
-                    var clipper = ImGui.ImGuiListClipper();
                     try
                     {
-                        clipper.Begin(people.Count);
-                        while (clipper.Step())
+                        SetupConfiguredColumns("People", scrollable: true);
+
+                        var sortSpecs = ImGui.TableGetSortSpecs();
+                        var sortColumn = sortSpecs.SpecsCount > 0 && IsTableColumnVisible("People", ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex))
+                            ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
+                        var direction = sortSpecs.SpecsCount > 0 && sortColumn == ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex)
+                            ? sortSpecs.Specs.SortDirection : ImGuiSortDirection.Ascending;
+                        if (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction))
                         {
-                            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                            people = SortTableRows(people, player => sortColumn switch
                             {
-                                var player = people[i];
-                                ImGui.TableNextRow();
-                                SetConfiguredColumnIndex(0);
-                                if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}"))
+                                0 => DisplayPlayerName(player.Name, player.World),
+                                1 => DisplayPlayerWorld(player.World),
+                                2 => player.Race,
+                                3 => player.Gender,
+                                4 => player.TimesSeen,
+                                5 => player.TotalDeaths,
+                                6 => player.AverageDeaths,
+                                7 => player.FirstSeen,
+                                8 => player.LastSeen,
+                                9 => player.DifferentDuties,
+                                10 => player.KnownDeathEncounters,
+                                11 => player.DeathlessEncounters,
+                                12 => player.SproutEncounters,
+                                13 => player.MentorEncounters,
+                                14 => PvpTableStatisticValue(player.Pvp, 0),
+                                15 => PvpTableStatisticValue(player.Pvp, 1),
+                                16 => PvpTableStatisticValue(player.Pvp, 2),
+                                17 => player.TeammateEncounters,
+                                18 => player.EnemyEncounters,
+                                >= 19 and <= 33 => PvpTableStatisticValue(player.Pvp, sortColumn - 16),
+                                _ => DisplayPlayerName(player.Name, player.World)
+                            }, direction == ImGuiSortDirection.Ascending, player => DisplayPlayerName(player.Name, player.World));
+                            data.People = people;
+                            data.PeopleSort = (sortColumn, (int)direction);
+                            sortSpecs.SpecsDirty = false;
+                        }
+
+                        var selected = ResolvePeopleSelection(data);
+                        var clipper = ImGui.ImGuiListClipper();
+                        try
+                        {
+                            clipper.Begin(people.Count);
+                            while (clipper.Step())
+                            {
+                                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
                                 {
-                                    historyPlayerName = player.Name;
-                                    historyPlayerWorld = player.World;
-                                    showPlayerHistory = true;
+                                    var player = people[i];
+                                    ImGui.TableNextRow();
+                                    SetConfiguredColumnIndex(0);
+                                    if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}", ReferenceEquals(player, selected), ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowDoubleClick))
+                                    {
+                                        var samePlayer = selectedPeopleName == player.Name && selectedPeopleWorld == player.World;
+                                        SelectPeopleRow(player);
+                                        if (samePlayer && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+                                            SetPeopleDetailsCollapsed(!config.PeopleDetailsCollapsed);
+                                        else if (!samePlayer)
+                                            SetPeopleDetailsCollapsed(false);
+                                    }
+                                    if (ImGui.BeginPopupContextItem($"PeopleContext{player.Name}@{player.World}"))
+                                    {
+                                        try
+                                        {
+                                            if (ImGui.MenuItem("Show details"))
+                                            {
+                                                SelectPeopleRow(player);
+                                                SetPeopleDetailsCollapsed(false);
+                                            }
+                                            if (ImGui.MenuItem("Open history window"))
+                                                OpenPeopleHistoryWindow(player);
+                                        }
+                                        finally { ImGui.EndPopup(); }
+                                    }
+                                    DrawTableCell(1, DisplayPlayerWorld(player.World));
+                                    DrawTableCell(2, player.Race);
+                                    DrawTableCell(3, player.Gender);
+                                    DrawTableCell(4, player.TimesSeen.ToString());
+                                    DrawTableCell(5, player.TotalDeaths?.ToString() ?? "-");
+                                    DrawTableCell(6, player.AverageDeaths?.ToString("F2") ?? "-");
+                                    DrawTableCell(7, player.FirstSeen.ToString("yyyy-MM-dd HH:mm"));
+                                    DrawTableCell(8, player.LastSeen.ToString("yyyy-MM-dd HH:mm"));
+                                    DrawTableCell(9, player.DifferentDuties.ToString());
+                                    DrawTableCell(10, player.KnownDeathEncounters.ToString());
+                                    DrawTableCell(11, player.DeathlessEncounters.ToString());
+                                    DrawTableCell(12, player.SproutEncounters.ToString());
+                                    DrawTableCell(13, player.MentorEncounters.ToString());
+                                    DrawTableCell(14, PvpTableStatisticText(player.Pvp, 0));
+                                    DrawTableCell(15, PvpTableStatisticText(player.Pvp, 1));
+                                    DrawTableCell(16, PvpTableStatisticText(player.Pvp, 2));
+                                    DrawTableCell(17, player.TeammateEncounters.ToString());
+                                    DrawTableCell(18, player.EnemyEncounters.ToString());
+                                    DrawPvpStatisticCells(19, player.Pvp, includeScores: false);
                                 }
-                                DrawTableCell(1, DisplayPlayerWorld(player.World));
-                                DrawTableCell(2, player.Race);
-                                DrawTableCell(3, player.Gender);
-                                DrawTableCell(4, player.TimesSeen.ToString());
-                                DrawTableCell(5, player.TotalDeaths?.ToString() ?? "-");
-                                DrawTableCell(6, player.AverageDeaths?.ToString("F2") ?? "-");
-                                DrawTableCell(7, player.FirstSeen.ToString("yyyy-MM-dd HH:mm"));
-                                DrawTableCell(8, player.LastSeen.ToString("yyyy-MM-dd HH:mm"));
-                                DrawTableCell(9, player.DifferentDuties.ToString());
-                                DrawTableCell(10, player.KnownDeathEncounters.ToString());
-                                DrawTableCell(11, player.DeathlessEncounters.ToString());
-                                DrawTableCell(12, player.SproutEncounters.ToString());
-                                DrawTableCell(13, player.MentorEncounters.ToString());
-                                DrawTableCell(14, PvpTableStatisticText(player.Pvp, 0));
-                                DrawTableCell(15, PvpTableStatisticText(player.Pvp, 1));
-                                DrawTableCell(16, PvpTableStatisticText(player.Pvp, 2));
-                                DrawTableCell(17, player.TeammateEncounters.ToString());
-                                DrawTableCell(18, player.EnemyEncounters.ToString());
-                                DrawPvpStatisticCells(19, player.Pvp, includeScores: false);
                             }
+                        }
+                        finally
+                        {
+                            clipper.Destroy();
                         }
                     }
                     finally
                     {
-                        clipper.Destroy();
+                        EndStyledTable();
                     }
                 }
-                finally
-                {
-                    EndStyledTable();
-                }
             }
-
+            finally { ImGui.PopID(); }
         }
 
         private void DrawPlayerHistory(PeopleTableRow? selected)

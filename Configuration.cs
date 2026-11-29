@@ -22,6 +22,7 @@ namespace MentorRouletteTracker
         public bool AnonymousHideWorlds { get; set; } = true;
         public bool AnonymizeCsvExports { get; set; }
         public bool UseMostRecentPlayerRace { get; set; }
+        public bool PeopleDetailsCollapsed { get; set; }
         public int RecentPerformanceRuns { get; set; } = 10;
         public bool IncludeSelfInStatistics { get; set; }
         public string EncounterTargetRace { get; set; } = "Lalafell";

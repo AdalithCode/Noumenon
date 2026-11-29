@@ -32,7 +32,8 @@ and `/nom arm`.
 - **Duty Analysis:** run times, wipes, a day/time heatmap, and recent versus overall
   performance. Type a recent-run count, use -/+, or pick 5, 10, 25, or 50.
 - **People:** players you've met, how often you've met them, and your shared duty
-  history. Choose their most observed or most recently seen race in Settings.
+  history. Select a player for details beside the list, or open their history in a
+  separate window. Choose their most observed or most recently seen race in Settings.
 - **Summary:** milestones, streaks, and your lifetime PvP totals and personal bests.
 
 Statistics, Duty Analysis, Summary, and Settings show one category at a time.

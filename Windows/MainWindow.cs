@@ -66,6 +66,7 @@ namespace MentorRouletteTracker
             this.tracker = tracker;
             this.exportDirectory = exportDirectory;
             this.objectTable = objectTable;
+            recordsCategory = config.DashboardCategories.GetValueOrDefault("Records");
             summaryCategory = config.DashboardCategories.GetValueOrDefault("Summary");
             statisticsCategory = config.DashboardCategories.GetValueOrDefault("Statistics");
             dutyAnalysisCategory = config.DashboardCategories.GetValueOrDefault("DutyAnalysis");
@@ -240,8 +241,11 @@ namespace MentorRouletteTracker
                 return;
             }
 
-            if (ImGui.BeginTabBar("MainTabs"))
+            var mainTabsScope = ImGui.GetID("MainTabs");
+            if (ImGui.BeginTabBar("MainTabs##RecordsPeople"))
             {
+                // Refresh the cached tab order without changing saved child control IDs.
+                ImGuiP.PushOverrideID(mainTabsScope);
                 try
                 {
                     var recordsTabFlags = openDutyHistory
@@ -263,6 +267,19 @@ namespace MentorRouletteTracker
 
                     openDutyHistory = false;
 
+                    if (ImGui.BeginTabItem("People"))
+                    {
+                        try
+                        {
+                            DrawFilterPanel("People", encounterFilter: true);
+                            DrawPeopleTab();
+                        }
+                        finally
+                        {
+                            ImGui.EndTabItem();
+                        }
+                    }
+
                     if (ImGui.BeginTabItem("Statistics"))
                     {
                         try
@@ -282,19 +299,6 @@ namespace MentorRouletteTracker
                         {
                             DrawFilterPanel("Duty Analysis");
                             DrawDutyAnalysisTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    if (ImGui.BeginTabItem("People"))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("People", encounterFilter: true);
-                            DrawPeopleTab();
                         }
                         finally
                         {
@@ -331,6 +335,7 @@ namespace MentorRouletteTracker
                 }
                 finally
                 {
+                    ImGui.PopID();
                     ImGui.EndTabBar();
                 }
             }

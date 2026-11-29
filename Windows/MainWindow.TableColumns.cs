@@ -391,7 +391,7 @@ namespace MentorRouletteTracker
 
         private int settingsTableIndex;
         private static readonly string[] TableSettingsOrder =
-            ["PvP records", "Records", "Statistics", "Duty Analysis", "People"];
+            ["PvP records", "Records", "People", "Statistics", "Duty Analysis"];
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {
