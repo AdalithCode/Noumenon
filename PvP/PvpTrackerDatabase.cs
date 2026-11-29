@@ -281,6 +281,15 @@ public static class PvpTrackerDatabase
     private static long? ReadDamage(BsonValue value) =>
         (value.IsInt32 || value.IsInt64) && value.AsInt64 >= 0 ? value.AsInt64 : null;
 
+    private static long? ReadPlayerDamage(BsonDocument scoreboard)
+    {
+        var total = ReadDamage(scoreboard["DamageDealt"]);
+        if (!total.HasValue || !scoreboard.ContainsKey("DamageToOther"))
+            return total;
+        var other = ReadDamage(scoreboard["DamageToOther"]);
+        return other.HasValue && other.Value <= total.Value ? total.Value - other.Value : null;
+    }
+
     private static void AddPlayer(PvpMatchResult result, string name, string world, string job, int? deaths,
         string team = "", BsonDocument? scoreboard = null)
     {
@@ -301,7 +310,7 @@ public static class PvpTrackerDatabase
         {
             player.Kills ??= ReadCount(scoreboard["Kills"]);
             player.Assists ??= ReadCount(scoreboard["Assists"]);
-            player.DamageDealt ??= ReadDamage(scoreboard["DamageDealt"]);
+            player.DamageDealt ??= ReadPlayerDamage(scoreboard);
             player.DamageTaken ??= ReadDamage(scoreboard["DamageTaken"]);
             player.HealingDone ??= ReadDamage(scoreboard["HPRestored"]);
         }
