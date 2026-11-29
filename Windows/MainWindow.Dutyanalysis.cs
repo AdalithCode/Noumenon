@@ -1,6 +1,7 @@
 
 using Dalamud.Bindings.ImGui;
 using MentorRouletteTracker.DutyTracking;
+using MentorRouletteTracker.PvP;
 using System.Numerics;
 
 namespace MentorRouletteTracker
@@ -14,7 +15,8 @@ namespace MentorRouletteTracker
         private DateTime nextDutyAnalysisRefresh = DateTime.MinValue;
 
         private sealed record DutyCount(string Key, int Count);
-        private sealed record DutyHeatmapCell(DayOfWeek Day, string TimePeriod, int Count, double AverageDuration);
+        private sealed record DutyHeatmapCell(DayOfWeek Day, string TimePeriod, int Count, double AverageDuration,
+            int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
             int CompletedDuties, TimeSpan? AverageFullRunTime, double AverageWipes, int JoinedInProgress,
             List<DutyCount> TypeCounts, DutyCount? MostCommon, List<DutyHeatmapCell> Heatmap,
@@ -48,7 +50,9 @@ namespace MentorRouletteTracker
                 .OrderByDescending(group => group.Count).ThenBy(group => group.Key).FirstOrDefault();
             var heatmap = records.GroupBy(record => (record.Timestamp.DayOfWeek, Period: GetTimePeriod(record.Timestamp)))
                 .Select(group => new DutyHeatmapCell(group.Key.DayOfWeek, group.Key.Period,
-                    group.Count(), group.Average(record => record.TimeInDuty.TotalMinutes))).ToList();
+                    group.Count(), group.Average(record => record.TimeInDuty.TotalMinutes),
+                    group.Count(HasRecordedPvpResult),
+                    group.Count(record => HasRecordedPvpResult(record) && record.PvPPlacement == 1))).ToList();
 
             dutyAnalysisData = new DutyAnalysisData(
                 records.Count,
@@ -189,7 +193,8 @@ namespace MentorRouletteTracker
             var heatmapMetrics = new[]
             {
                 "Duty Count",
-                "Average Duration"
+                "Average Duration",
+                "PvP Winrate"
             };
 
             ImGui.SetNextItemWidth(200);
@@ -199,6 +204,12 @@ namespace MentorRouletteTracker
                 heatmapMetrics,
                 heatmapMetrics.Length);
             ImGui.Spacing();
+
+            if (selectedHeatmapMetric == 2)
+            {
+                ImGui.TextWrapped("Your team's winrate by recorded duty start time. Only known results count; Frontline wins mean 1st place.");
+                ImGui.Spacing();
+            }
 
             var timePeriods = new[]
             {
@@ -221,7 +232,9 @@ namespace MentorRouletteTracker
                 DayOfWeek.Sunday
             };
 
-            var minimumWidth = (ImGui.CalcTextSize("Early Morning").X + 20) * 7;
+            var timeLabels = timePeriods.Select((period, index) =>
+                $"{period} ({index * 4:00}:00–{(index + 1) * 4:00}:00)").ToArray();
+            var minimumWidth = (timeLabels.Max(label => ImGui.CalcTextSize(label).X) + 20) * 7;
             var horizontalScroll = ImGui.GetContentRegionAvail().X < minimumWidth;
             if (BeginStyledTable(
                 "dutiesHeatmap",
@@ -236,14 +249,14 @@ namespace MentorRouletteTracker
                 {
                     ImGui.TableSetupColumn("Day");
 
-                    foreach (var period in timePeriods)
+                    foreach (var label in timeLabels)
                     {
-                        ImGui.TableSetupColumn(period);
+                        ImGui.TableSetupColumn(label);
                     }
 
                     ImGui.TableHeadersRow();
 
-                    var maxValue = Math.Max(
+                    var maxValue = selectedHeatmapMetric == 2 ? 100 : Math.Max(
                         1.0,
                         dutiesByDayAndTime.Max(x =>
                             selectedHeatmapMetric == 0
@@ -264,11 +277,12 @@ namespace MentorRouletteTracker
                             var group = dutiesByDayAndTime
                                 .FirstOrDefault(x => x.Day == day && x.TimePeriod == period);
 
-                            var count = group?.Count ?? 0;
+                            var count = selectedHeatmapMetric == 2 ? group?.PvpMatches ?? 0 : group?.Count ?? 0;
 
                             var value = selectedHeatmapMetric == 0
                                 ? count
-                                : group?.AverageDuration ?? 0;
+                                : selectedHeatmapMetric == 1 ? group?.AverageDuration ?? 0
+                                : count > 0 ? group!.PvpWins * 100.0 / count : 0;
 
                             ImGui.TableSetColumnIndex(i + 1);
 
@@ -276,7 +290,16 @@ namespace MentorRouletteTracker
 
                             Vector4 cellColor;
 
-                            if (selectedHeatmapMetric == 0)
+                            if (selectedHeatmapMetric == 2)
+                            {
+                                var red = new Vector4(0.55f, 0.10f, 0.10f, 1f);
+                                var yellow = new Vector4(0.45f, 0.36f, 0.06f, 1f);
+                                var green = new Vector4(0.08f, 0.45f, 0.18f, 1f);
+                                cellColor = intensity <= 0.5f
+                                    ? Vector4.Lerp(red, yellow, intensity * 2)
+                                    : Vector4.Lerp(yellow, green, (intensity - 0.5f) * 2);
+                            }
+                            else if (selectedHeatmapMetric == 0)
                             {
                                 cellColor = new Vector4(
                                     0.08f,
@@ -304,7 +327,7 @@ namespace MentorRouletteTracker
                                 selectedHeatmapMetric == 0
                                     ? count.ToString()
                                     : count > 0
-                                        ? $"{value:F1}m"
+                                        ? selectedHeatmapMetric == 2 ? $"{value:F1}%" : $"{value:F1}m"
                                         : "—");
 
                             if (ImGui.IsItemHovered() && count > 0)
@@ -313,9 +336,11 @@ namespace MentorRouletteTracker
 
                                 try
                                 {
-                                    ImGui.TextUnformatted($"{day} - {period}");
+                                    ImGui.TextUnformatted($"{day} - {period} ({i * 4:00}:00–{(i + 1) * 4:00}:00)");
                                     ImGui.Separator();
-                                    ImGui.TextUnformatted($"Duties: {count}");
+                                    ImGui.TextUnformatted(selectedHeatmapMetric == 2
+                                        ? $"Wins: {group!.PvpWins} / {count} matches with known results"
+                                        : $"Duties: {count}");
 
                                     if (selectedHeatmapMetric == 1)
                                     {
@@ -465,6 +490,9 @@ namespace MentorRouletteTracker
                 }
             }
         }
+
+        private static bool HasRecordedPvpResult(DutyRecord record) => record.DutyType == "PvP" &&
+            PvpMatchResult.IsValidPlacement(DutyClassification.Mode(record), record.PvPPlacement);
 
         private static string GetTimePeriod(DateTime timestamp)
         {
