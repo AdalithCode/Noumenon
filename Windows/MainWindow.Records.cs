@@ -234,6 +234,15 @@ namespace MentorRouletteTracker
 
                                 SetConfiguredColumnIndex(0);
 
+                                var noteHovered = false;
+                                if (!config.AnonymousMode && !string.IsNullOrWhiteSpace(r.Note))
+                                {
+                                    ImGui.PushFont(UiBuilder.IconFont);
+                                    try { ImGui.TextUnformatted(FontAwesomeIcon.StickyNote.ToIconString()); }
+                                    finally { ImGui.PopFont(); }
+                                    noteHovered = ImGui.IsItemHovered();
+                                    ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                                }
                                 var warnings = GetRecordDataWarnings(r);
                                 var partial = IsPartialPvpScoreboard(r);
                                 if (warnings.Length > 0)
@@ -289,7 +298,20 @@ namespace MentorRouletteTracker
                                     }
                                 }
 
-                                if (showWarningTooltip)
+                                if (noteHovered)
+                                {
+                                    ImGui.BeginTooltip();
+                                    try
+                                    {
+                                        ImGui.TextUnformatted("Note");
+                                        ImGui.Separator();
+                                        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 28);
+                                        try { ImGui.TextUnformatted(r.Note); }
+                                        finally { ImGui.PopTextWrapPos(); }
+                                    }
+                                    finally { ImGui.EndTooltip(); }
+                                }
+                                else if (showWarningTooltip)
                                     ImGui.SetTooltip(warnings.Length > 0
                                         ? "Missing recording data\n" + string.Join("\n", warnings)
                                         : "Partial PvP scoreboard\nAvailable stats are saved. Automatic lookups have finished.");
