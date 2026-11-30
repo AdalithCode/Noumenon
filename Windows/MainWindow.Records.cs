@@ -279,6 +279,14 @@ namespace MentorRouletteTracker
                                             if ((warnings.Length > 0 || partial) && ImGui.MenuItem("Fix missing data"))
                                                 StartRecordRepair(r);
 
+                                            var noteAction = config.AnonymousMode ? "Notes"
+                                                : string.IsNullOrWhiteSpace(r.Note) ? "Add note" : "Edit note";
+                                            if (ImGui.MenuItem(noteAction))
+                                            {
+                                                noteRecord = r;
+                                                noteDraft = r.Note ?? string.Empty;
+                                                showNoteWindow = true;
+                                            }
                                             if (ImGui.MenuItem("Edit record"))
                                             {
                                                 StartEditingRecord(r);
