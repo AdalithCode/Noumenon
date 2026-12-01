@@ -15,7 +15,7 @@ public partial class MainWindow
 
     private void DrawPlayerAttributeFilters()
     {
-        var worlds = new[] { "Aether", "Primal", "Dynamis", "Crystal", "Chaos", "Light" }
+        var worlds = new[] { "Aether", "Primal", "Dynamis", "Crystal", "Chaos", "Light", "Materia" }
             .Select(datacenter => (Name: datacenter, Options: worldDatacenters
                 .Where(pair => pair.Value == datacenter).Select(pair => pair.Key).Order().ToArray()))
             .ToArray();
