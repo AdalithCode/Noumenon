@@ -12,7 +12,7 @@ namespace MentorRouletteTracker
         private string? dutyAnalysisFilterKey;
         private long dutyAnalysisHistoryVersion = -1;
         private int dutyAnalysisRecordCount = -1;
-        private DateTime nextDutyAnalysisRefresh = DateTime.MinValue;
+        private int dutyAnalysisDateIndex;
 
         private sealed record DutyCount(string Key, int Count);
         private sealed record DutyHeatmapCell(DayOfWeek Day, string TimePeriod, int Count, double AverageDuration,
@@ -31,15 +31,16 @@ namespace MentorRouletteTracker
         private DutyAnalysisData GetDutyAnalysisData()
         {
             var filterKey = GetPlayerViewFilterKey();
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
+            var dateIndex = GetRollingDateIndex(now);
             if (dutyAnalysisData != null &&
                 dutyAnalysisHistoryVersion == config.History.ChangeVersion &&
                 dutyAnalysisRecordCount == config.History.Records.Count &&
                 dutyAnalysisFilterKey == filterKey &&
-                (selectedTimeRange is not (>= 1 and <= 3) || now < nextDutyAnalysisRefresh))
+                dutyAnalysisDateIndex == dateIndex)
                 return dutyAnalysisData;
 
-            var records = FilterDutyRecords().OrderBy(record => record.Timestamp).ToList();
+            var records = FilterDutyRecords(now).OrderBy(record => record.Timestamp).ToList();
             var fullRuns = records.Where(record => !record.JoinedInProgress).ToList();
             var typeCounts = records.GroupBy(DutyClassification.DisplayType)
                 .Select(group => new DutyCount(group.Key, group.Count()))
@@ -66,7 +67,7 @@ namespace MentorRouletteTracker
             dutyAnalysisFilterKey = filterKey;
             dutyAnalysisHistoryVersion = config.History.ChangeVersion;
             dutyAnalysisRecordCount = config.History.Records.Count;
-            nextDutyAnalysisRefresh = now.AddSeconds(1);
+            dutyAnalysisDateIndex = dateIndex;
             return dutyAnalysisData;
         }
 

@@ -94,7 +94,7 @@ namespace MentorRouletteTracker
         private (string PlayerFilters, string? DutyHistory, bool FullRunsOnly)? recordsViewFilterKey;
         private long recordsViewHistoryVersion = -1;
         private int recordsViewRecordCount = -1;
-        private DateTime nextRecordsViewRefresh = DateTime.MinValue;
+        private int recordsViewDateIndex;
 
         private sealed class RecordsViewData
         {
@@ -107,24 +107,24 @@ namespace MentorRouletteTracker
         private RecordsViewData GetRecordsViewData(bool completed)
         {
             var filterKey = (GetPlayerViewFilterKey(), dutyHistoryFilter, dutyHistoryFullRunsOnly);
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
+            var dateIndex = GetRollingDateIndex(now);
             if (recordsViewHistoryVersion != config.History.ChangeVersion ||
                 recordsViewRecordCount != config.History.Records.Count || recordsViewFilterKey != filterKey ||
-                (selectedTimeRange is >= 1 and <= 3 && now >= nextRecordsViewRefresh))
+                recordsViewDateIndex != dateIndex)
             {
                 recordsViews.Clear();
                 recordsViewHistoryVersion = config.History.ChangeVersion;
                 recordsViewRecordCount = config.History.Records.Count;
                 recordsViewFilterKey = filterKey;
-                nextRecordsViewRefresh = now.AddSeconds(1);
+                recordsViewDateIndex = dateIndex;
             }
 
             if (!recordsViews.TryGetValue(completed, out var data))
             {
-                var localNow = DateTime.Now;
                 var records = config.History.Records
                     .Where(record => record.Completed == completed && MatchesDutyHistory(record) &&
-                        MatchesDutyFilters(record, localNow) && MatchesDutyPlayerFilters(record)).ToList();
+                        MatchesDutyFilters(record, now) && MatchesDutyPlayerFilters(record)).ToList();
                 data = new RecordsViewData
                 {
                     Records = records

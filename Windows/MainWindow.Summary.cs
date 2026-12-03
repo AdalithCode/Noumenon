@@ -10,8 +10,7 @@ namespace MentorRouletteTracker
 {
     public partial class MainWindow
     {
-        // Rolling date filters can change even when no history is saved.
-        private DateTime nextMilestoneRefresh = DateTime.MinValue;
+        private int milestoneDateIndex;
         private long milestoneHistoryVersion = -1;
         private int milestoneRecordCount = -1;
         private string? milestoneFilterKey;
@@ -36,15 +35,17 @@ namespace MentorRouletteTracker
                 customEndDate.Date.ToString("yyyyMMdd"), EncounterTargetRace, EncounterTargetGender,
                 config.AnonymousMode.ToString(), config.AnonymousUseJobs.ToString(), config.AnonymousHideWorlds.ToString());
 
+            var now = DateTime.Now;
+            var dateIndex = GetRollingDateIndex(now);
             if (milestoneHistoryVersion != config.History.ChangeVersion ||
                 milestoneRecordCount != config.History.Records.Count ||
-                (selectedTimeRange is >= 1 and <= 3 && DateTime.UtcNow >= nextMilestoneRefresh) ||
+                milestoneDateIndex != dateIndex ||
                 dutyFilterKey != milestoneFilterKey ||
                 localName != milestonePlayerName ||
                 milestonesIncludeSelf != config.IncludeSelfInStatistics)
             {
-                RebuildMilestones(localName);
-                nextMilestoneRefresh = DateTime.UtcNow.AddSeconds(1);
+                RebuildMilestones(localName, now);
+                milestoneDateIndex = dateIndex;
                 milestoneFilterKey = dutyFilterKey;
                 milestonePlayerName = localName;
                 milestonesIncludeSelf = config.IncludeSelfInStatistics;
@@ -167,11 +168,11 @@ namespace MentorRouletteTracker
 
         private static string MilestoneKey(string category, string label) => $"{category}/{label}";
 
-        private void RebuildMilestones(string? localName)
+        private void RebuildMilestones(string? localName, DateTime now)
         {
             milestoneSections.Clear();
 
-            var records = FilterDutyRecords(applyPlayerFilters: false)
+            var records = FilterDutyRecords(now, applyPlayerFilters: false)
                 .OrderBy(r => r.Timestamp)
                 .ToList();
 

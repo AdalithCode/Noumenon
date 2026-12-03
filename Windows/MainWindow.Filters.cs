@@ -38,9 +38,47 @@ namespace MentorRouletteTracker
             _ => string.IsNullOrWhiteSpace(player.Status) ? "Unknown" : player.Status
         };
 
-        private IEnumerable<DutyRecord> FilterDutyRecords(bool? completed = true, bool applyPlayerFilters = true)
+        private (long Version, int Count)? rollingDateHistoryKey;
+        private DateTime[] rollingDateTimestamps = [];
+
+        private DateTime? RollingDateCutoff(DateTime now) => selectedTimeRange switch
         {
-            var now = DateTime.Now;
+            1 => now.AddDays(-7),
+            2 => now.AddDays(-30),
+            3 => now.AddDays(-90),
+            _ => null
+        };
+
+        private int GetRollingDateIndex(DateTime now)
+        {
+            if (RollingDateCutoff(now) is not { } cutoff)
+                return 0;
+
+            var history = config.History;
+            var key = (history.ChangeVersion, history.Records.Count);
+            if (rollingDateHistoryKey != key)
+            {
+                rollingDateTimestamps = history.Records.Select(record => record.Timestamp).ToArray();
+                Array.Sort(rollingDateTimestamps);
+                rollingDateHistoryKey = key;
+            }
+
+            // Count timestamps strictly before the cutoff. A duty exactly at the cutoff still qualifies.
+            var start = 0;
+            var end = rollingDateTimestamps.Length;
+            while (start < end)
+            {
+                var middle = start + (end - start) / 2;
+                if (rollingDateTimestamps[middle] < cutoff)
+                    start = middle + 1;
+                else
+                    end = middle;
+            }
+            return start;
+        }
+
+        private IEnumerable<DutyRecord> FilterDutyRecords(DateTime now, bool? completed = true, bool applyPlayerFilters = true)
+        {
             return config.History.Records
                 .Where(record => !completed.HasValue || record.Completed == completed.Value)
                 .Where(record => MatchesDutyFilters(record, now))
@@ -61,16 +99,12 @@ namespace MentorRouletteTracker
 
         private bool MatchesDutyFilters(DutyRecord record, DateTime now)
         {
-            return MatchesDutyCategoryFilters(record) &&
-                (selectedTimeRange switch
-                {
-                    1 => record.Timestamp >= now.AddDays(-7),
-                    2 => record.Timestamp >= now.AddDays(-30),
-                    3 => record.Timestamp >= now.AddDays(-90),
-                    4 => record.Timestamp.Date >= customStartDate.Date &&
-                         record.Timestamp.Date <= customEndDate.Date,
-                    _ => true
-                });
+            if (!MatchesDutyCategoryFilters(record))
+                return false;
+            if (RollingDateCutoff(now) is { } cutoff)
+                return record.Timestamp >= cutoff;
+            return selectedTimeRange != 4 ||
+                (record.Timestamp.Date >= customStartDate.Date && record.Timestamp.Date <= customEndDate.Date);
         }
 
         private bool MatchesPlayerFilters(PartyMemberSnapshot player)

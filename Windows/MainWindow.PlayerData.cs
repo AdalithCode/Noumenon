@@ -9,7 +9,7 @@ namespace MentorRouletteTracker
         private string? playerViewFilterKey;
         private long playerViewHistoryVersion = -1;
         private int playerViewRecordCount = -1;
-        private DateTime nextPlayerViewRefresh = DateTime.MinValue;
+        private int playerViewDateIndex;
 
         private sealed class PlayerViewData
         {
@@ -73,15 +73,16 @@ namespace MentorRouletteTracker
         private PlayerViewData GetPlayerViewData()
         {
             var filterKey = GetPlayerViewFilterKey();
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
+            var dateIndex = GetRollingDateIndex(now);
             if (playerViewData != null &&
                 playerViewHistoryVersion == config.History.ChangeVersion &&
                 playerViewRecordCount == config.History.Records.Count &&
                 playerViewFilterKey == filterKey &&
-                (selectedTimeRange is not (>= 1 and <= 3) || now < nextPlayerViewRefresh))
+                playerViewDateIndex == dateIndex)
                 return playerViewData;
 
-            var records = FilterDutyRecords(applyPlayerFilters: false).ToList();
+            var records = FilterDutyRecords(now, applyPlayerFilters: false).ToList();
             var encounters = GetMatchingPlayerEncounters(records);
             var matchingCounts = encounters.GroupBy(encounter => encounter.Record)
                 .ToDictionary(group => group.Key, group => group.Count());
@@ -108,8 +109,7 @@ namespace MentorRouletteTracker
             playerViewFilterKey = filterKey;
             playerViewHistoryVersion = config.History.ChangeVersion;
             playerViewRecordCount = config.History.Records.Count;
-            // Rolling date filters must still age out duties without a save or filter change.
-            nextPlayerViewRefresh = now.AddSeconds(1);
+            playerViewDateIndex = dateIndex;
             return playerViewData;
         }
 
