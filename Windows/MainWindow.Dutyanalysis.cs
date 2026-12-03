@@ -232,28 +232,28 @@ namespace MentorRouletteTracker
                 DayOfWeek.Sunday
             };
 
-            var timeLabels = timePeriods.Select((period, index) =>
-                $"{period} ({index * 4:00}:00–{(index + 1) * 4:00}:00)").ToArray();
-            var minimumWidth = (timeLabels.Max(label => ImGui.CalcTextSize(label).X) + 20) * 7;
-            var horizontalScroll = ImGui.GetContentRegionAvail().X < minimumWidth;
-            if (BeginStyledTable(
-                "dutiesHeatmap",
-                7,
-                ImGuiTableFlags.Borders |
-                ImGuiTableFlags.RowBg |
-                ImGuiTableFlags.SizingStretchProp | (horizontalScroll ? ImGuiTableFlags.ScrollX : ImGuiTableFlags.None),
-                new Vector2(0, FittedTableHeight("dutiesHeatmap", days.Length, horizontalScroll)),
-                horizontalScroll ? minimumWidth : 0))
+            var available = ImGui.GetContentRegionAvail().X;
+            var padding = ImGui.GetStyle().CellPadding.X * 2 + 2;
+            var dayWidth = ImGui.CalcTextSize("Wednesday").X + padding;
+            var fullWidth = ImGui.CalcTextSize("Early Morning (04:00–08:00)").X + padding;
+            var compact = available < dayWidth + timePeriods.Length * fullWidth;
+            var periodWidth = compact ? ImGui.CalcTextSize("(00:00–04:00)").X + padding : fullWidth;
+            var capacity = (int)((available - dayWidth) / periodWidth);
+            var columns = capacity >= 6 ? 6 : capacity >= 3 ? 3 : capacity >= 2 ? 2 : 1;
+            for (var first = 0; first < timePeriods.Length; first += columns)
             {
+                if (first > 0) ImGui.Spacing();
+                if (!BeginStyledTable($"dutiesHeatmap{columns}_{first}", columns + 1,
+                        ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame))
+                    continue;
                 try
                 {
-                    ImGui.TableSetupColumn("Day");
-
-                    foreach (var label in timeLabels)
+                    ImGui.TableSetupColumn("Day", ImGuiTableColumnFlags.WidthFixed, dayWidth - padding);
+                    for (var i = first; i < first + columns; i++)
                     {
-                        ImGui.TableSetupColumn(label);
+                        var range = $"({i * 4:00}:00–{(i + 1) * 4:00}:00)";
+                        ImGui.TableSetupColumn(timePeriods[i] + (compact ? "\n" : " ") + range);
                     }
-
                     ImGui.TableHeadersRow();
 
                     var maxValue = selectedHeatmapMetric == 2 ? 100 : Math.Max(
@@ -270,7 +270,7 @@ namespace MentorRouletteTracker
                         ImGui.TableSetColumnIndex(0);
                         ImGui.TextUnformatted(day.ToString());
 
-                        for (int i = 0; i < timePeriods.Length; i++)
+                        for (int i = first; i < first + columns; i++)
                         {
                             var period = timePeriods[i];
 
@@ -284,7 +284,7 @@ namespace MentorRouletteTracker
                                 : selectedHeatmapMetric == 1 ? group?.AverageDuration ?? 0
                                 : count > 0 ? group!.PvpWins * 100.0 / count : 0;
 
-                            ImGui.TableSetColumnIndex(i + 1);
+                            ImGui.TableSetColumnIndex(i - first + 1);
 
                             var intensity = (float)(value / maxValue);
 
@@ -332,6 +332,8 @@ namespace MentorRouletteTracker
                                 cellText = $"{value:F1}% ({count} {(count == 1 ? "match" : "matches")})";
                             else
                                 cellText = $"{value:F1}m ({count} {(count == 1 ? "duty" : "duties")})";
+                            if (compact && ImGui.CalcTextSize(cellText).X > ImGui.GetContentRegionAvail().X)
+                                cellText = cellText.Replace(" (", "\n(");
                             ImGui.TextUnformatted(cellText);
 
                             if (ImGui.IsItemHovered() && count > 0)
