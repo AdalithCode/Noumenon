@@ -13,13 +13,43 @@ public partial class MainWindow
         ("Caster", ["BLM", "SMN", "RDM", "PCT", "BLU", "THM", "ACN"])
     ];
 
+    private (string Name, string[] Options)[]? worldFilterGroups;
+    private (long Version, int RecordCount)? recordedFilterOptionsKey;
+    private string[] recordedJobOptions = [];
+    private string[] recordedWorldOptions = [];
+
+    private void RefreshRecordedFilterOptions()
+    {
+        var history = config.History;
+        var key = (history.ChangeVersion, history.Records.Count);
+        if (recordedFilterOptionsKey == key)
+            return;
+
+        var jobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var record in history.Records)
+        {
+            foreach (var player in record.Party)
+            {
+                if (!string.IsNullOrWhiteSpace(player.Job))
+                    jobs.Add(player.Job);
+                if (!string.IsNullOrWhiteSpace(player.World))
+                    worlds.Add(player.World);
+            }
+        }
+
+        recordedJobOptions = jobs.ToArray();
+        recordedWorldOptions = worlds.ToArray();
+        recordedFilterOptionsKey = key;
+    }
+
     private void DrawPlayerAttributeFilters()
     {
-        var worlds = new[] { "Aether", "Primal", "Dynamis", "Crystal", "Chaos", "Light", "Materia" }
+        RefreshRecordedFilterOptions();
+        var worlds = worldFilterGroups ??= new[] { "Aether", "Primal", "Dynamis", "Crystal", "Chaos", "Light", "Materia" }
             .Select(datacenter => (Name: datacenter, Options: worldDatacenters
                 .Where(pair => pair.Value == datacenter).Select(pair => pair.Key).Order().ToArray()))
             .ToArray();
-        var players = config.History.Records.SelectMany(record => record.Party);
         var columns = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 19f ? 2 : 1;
         if (ImGui.BeginTable("PlayerAttributeFilters", columns, ImGuiTableFlags.SizingStretchSame))
         {
@@ -33,14 +63,14 @@ public partial class MainWindow
                 ImGui.TextUnformatted("Job");
                 ImGui.SetNextItemWidth(-1);
                 DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedPlayerJobs, JobFilterGroups,
-                    players.Select(player => player.Job));
+                    recordedJobOptions);
                 ImGui.TableNextColumn();
                 DrawSimpleFilter("Status", "All statuses", GetStatusFilterOptions(), selectedPlayerStatuses);
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted("Home world");
                 ImGui.SetNextItemWidth(-1);
                 DrawGroupedFilter("Worlds", "All Worlds", "Datacenters", selectedPlayerWorlds, worlds,
-                    players.Select(player => player.World));
+                    recordedWorldOptions);
             }
             finally
             {
