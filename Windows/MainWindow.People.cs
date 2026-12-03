@@ -314,25 +314,35 @@ namespace MentorRouletteTracker
 
                                 var history = selected.Encounters;
 
-                                for (int i = 0; i < history.Count; i++)
+                                var clipper = ImGui.ImGuiListClipper();
+                                try
                                 {
-                                    var entry = history[i];
-                                    ImGui.TableNextRow();
-                                    ImGui.TableSetColumnIndex(0);
-                                    if (ImGui.Selectable($"{entry.Record.DutyName}###history{GetRecordUiId(entry.Record)}"))
+                                    clipper.Begin(history.Count);
+                                    while (clipper.Step())
                                     {
-                                        selectedRecord = entry.Record;
-                                        showDetailWindow = true;
+                                        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                                        {
+                                            var entry = history[i];
+                                            ImGui.TableNextRow();
+                                            ImGui.TableSetColumnIndex(0);
+                                            if (ImGui.Selectable($"{entry.Record.DutyName}###history{GetRecordUiId(entry.Record)}"))
+                                            {
+                                                selectedRecord = entry.Record;
+                                                showDetailWindow = true;
+                                            }
+                                            ImGui.TableSetColumnIndex(1);
+                                            ImGui.TextUnformatted(DutyClassification.DisplayType(entry.Record));
+                                            ImGui.TableSetColumnIndex(2);
+                                            ImGui.TextUnformatted(entry.Player.Job);
+                                            ImGui.TableSetColumnIndex(3);
+                                            ImGui.TextUnformatted(entry.Record.Timestamp.ToString("yyyy-MM-dd HH:mm"));
+                                            ImGui.TableSetColumnIndex(4);
+                                            ImGui.TextUnformatted(EffectiveDeaths(entry.Record, entry.Player)?.ToString() ?? "-");
+
+                                        }
                                     }
-                                    ImGui.TableSetColumnIndex(1);
-                                    ImGui.TextUnformatted(DutyClassification.DisplayType(entry.Record));
-                                    ImGui.TableSetColumnIndex(2);
-                                    ImGui.TextUnformatted(entry.Player.Job);
-                                    ImGui.TableSetColumnIndex(3);
-                                    ImGui.TextUnformatted(entry.Record.Timestamp.ToString("yyyy-MM-dd HH:mm"));
-                                    ImGui.TableSetColumnIndex(4);
-                                    ImGui.TextUnformatted(EffectiveDeaths(entry.Record, entry.Player)?.ToString() ?? "-");
                                 }
+                                finally { clipper.Destroy(); }
                             }
                             finally
                             {
