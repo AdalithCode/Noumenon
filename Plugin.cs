@@ -19,6 +19,7 @@ namespace MentorRouletteTracker
         private readonly MainWindow mainWindow;
         private readonly DutyTimerWindow dutyTimerWindow;
         private readonly PvpMatchService pvpMatchService;
+        private readonly PreviousPlayerNotifications? previousPlayerNotifications;
         private readonly List<string> registeredCommands = new();
         private bool drawSubscribed;
         private bool mainUiSubscribed;
@@ -35,7 +36,8 @@ namespace MentorRouletteTracker
             IObjectTable objectTable,
             IDataManager dataManager,
             IFramework framework,
-            IPluginLog log)
+            IPluginLog log,
+            IChatGui chat)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
@@ -107,6 +109,9 @@ namespace MentorRouletteTracker
                     else
                         log.Warning($"Could not register {command}; another plugin is using it.");
                 }
+
+                previousPlayerNotifications = new PreviousPlayerNotifications(
+                    config, tracker, partyList, objectTable, condition, framework, chat);
 
                 pluginInterface.UiBuilder.Draw += DrawUi;
                 drawSubscribed = true;
@@ -183,6 +188,7 @@ namespace MentorRouletteTracker
                 Cleanup(() => pluginInterface.UiBuilder.OpenConfigUi -= OnOpenConfigUi, "settings callback");
             foreach (var command in registeredCommands)
                 Cleanup(() => commandManager.RemoveHandler(command), $"{command} command handler");
+            Cleanup(() => previousPlayerNotifications?.Dispose(), "previous-player notifications");
             Cleanup(windowSystem.RemoveAllWindows, "windows");
             Cleanup(() => pvpMatchService?.Dispose(), "PvP tracking");
             Cleanup(() => mainWindow?.Dispose(), "main window");
