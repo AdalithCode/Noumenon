@@ -83,32 +83,44 @@ public partial class MainWindow
     {
         var columns = Math.Clamp((int)(ImGui.GetContentRegionAvail().X / (ImGui.GetFontSize() * 13)), 1, 3);
         if (compact && !ImGui.BeginTable("CategoryButtons", columns, ImGuiTableFlags.SizingStretchSame)) return selected;
-        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0.06f, 0.5f));
+        var fontSize = ImGui.GetFontSize();
+        var labelInset = Math.Max(8f, fontSize * 0.5f);
+        var rowHeight = ImGui.GetFrameHeight() + 4;
         try
         {
             foreach (var category in categories)
             {
                 if (compact) ImGui.TableNextColumn();
                 var text = CategoryDisplayLabel(label?.Invoke(category) ?? category);
+                var pos = ImGui.GetCursorScreenPos();
                 var width = ImGui.GetContentRegionAvail().X;
-                if (ImGui.Selectable($"{text}###Category{category}", selected == category,
-                        ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetFrameHeight() + 4)))
+                if (ImGui.Selectable($"###Category{category}", selected == category,
+                        ImGuiSelectableFlags.None, new Vector2(0, rowHeight)))
                     selected = category;
+
+                var drawList = ImGui.GetWindowDrawList();
+                if (width > labelInset)
+                {
+                    drawList.PushClipRect(pos, pos + new Vector2(width, rowHeight), true);
+                    drawList.AddText(pos + new Vector2(labelInset, (rowHeight - fontSize) * 0.5f),
+                        ImGui.GetColorU32(ImGuiCol.Text), text);
+                    drawList.PopClipRect();
+                }
+
                 if (selected == category)
                 {
                     var start = ImGui.GetItemRectMin();
                     var end = ImGui.GetItemRectMax();
-                    ImGui.GetWindowDrawList().AddRectFilled(
+                    drawList.AddRectFilled(
                         new Vector2(start.X, start.Y + 4), new Vector2(start.X + 3, end.Y - 4),
                         ImGui.ColorConvertFloat4ToU32(WindowAppearance.Accent), 1f);
                 }
-                if (ImGui.IsItemHovered() && ImGui.CalcTextSize(text).X > width * 0.88f)
+                if (ImGui.IsItemHovered() && ImGui.CalcTextSize(text).X > width - labelInset)
                     ImGui.SetTooltip(text);
             }
         }
         finally
         {
-            ImGui.PopStyleVar();
             if (compact) ImGui.EndTable();
         }
         return selected;
