@@ -16,6 +16,7 @@ namespace MentorRouletteTracker
         [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]
         public List<uint> TimerVisibleContentTypeIds { get; set; } = [2, 3, 4, 5, 6];
         public bool TrackAllianceMembers { get; set; } = true;
+        public bool NotifyPreviousPlayers { get; set; }
         public bool TrackPvpEnemies { get; set; } = true;
         public bool AnonymousMode { get; set; }
         public bool AnonymousUseJobs { get; set; }

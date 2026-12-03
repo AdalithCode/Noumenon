@@ -154,6 +154,13 @@ namespace MentorRouletteTracker
             }
 
             ImGui.Spacing();
+            bool notifyPreviousPlayers = config.NotifyPreviousPlayers;
+            if (ImGui.Checkbox("Notify when you meet a previous player", ref notifyPreviousPlayers))
+            {
+                config.NotifyPreviousPlayers = notifyPreviousPlayers;
+                config.Save();
+            }
+            ImGui.Spacing();
             var raceDisplay = config.UseMostRecentPlayerRace ? 1 : 0;
             ImGui.TextUnformatted("Race shown in People");
             ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 18));
