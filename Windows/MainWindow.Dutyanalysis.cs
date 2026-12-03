@@ -323,12 +323,16 @@ namespace MentorRouletteTracker
                                     ImGui.ColorConvertFloat4ToU32(cellColor));
                             }
 
-                            ImGui.TextUnformatted(
-                                selectedHeatmapMetric == 0
-                                    ? count.ToString()
-                                    : count > 0
-                                        ? selectedHeatmapMetric == 2 ? $"{value:F1}%" : $"{value:F1}m"
-                                        : "—");
+                            string cellText;
+                            if (selectedHeatmapMetric == 0)
+                                cellText = count.ToString();
+                            else if (count == 0)
+                                cellText = "—";
+                            else if (selectedHeatmapMetric == 2)
+                                cellText = $"{value:F1}% ({count} {(count == 1 ? "match" : "matches")})";
+                            else
+                                cellText = $"{value:F1}m ({count} {(count == 1 ? "duty" : "duties")})";
+                            ImGui.TextUnformatted(cellText);
 
                             if (ImGui.IsItemHovered() && count > 0)
                             {
