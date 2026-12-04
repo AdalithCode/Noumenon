@@ -1,3 +1,5 @@
+using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 
@@ -17,10 +19,13 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private readonly Dictionary<(string Name, string World), int> previousDuties = new();
     private (long Version, int Count)? historyKey;
     private DateTime nextCheck;
+    private readonly Action<string, string> openHistory;
+    private readonly Dictionary<(string Name, string World), DalamudLinkPayload> links = new();
+    private uint nextLinkId;
 
     public PreviousPlayerNotifications(Configuration config, DutyTrackerService tracker,
         IPartyList partyList, IObjectTable objectTable, ICondition condition,
-        IFramework framework, IChatGui chat)
+        IFramework framework, IChatGui chat, Action<string, string> openHistory)
     {
         this.config = config;
         this.tracker = tracker;
@@ -29,6 +34,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         this.condition = condition;
         this.framework = framework;
         this.chat = chat;
+        this.openHistory = openHistory;
         framework.Update += Update;
     }
 
@@ -85,9 +91,29 @@ internal sealed class PreviousPlayerNotifications : IDisposable
 
             var identity = config.AnonymousMode ? "a party member" : $"{player.Name}@{player.World}";
             var duties = count == 1 ? "duty" : "duties";
-            chat.Print($"[Noumenon] Previously met {identity} — {count} recorded {duties} together.");
+            if (!links.TryGetValue(player, out var link))
+            {
+                link = chat.AddChatLinkHandler(++nextLinkId, (_, _) =>
+                {
+                    if (config.StorageAvailable)
+                        openHistory(player.Name, player.World);
+                });
+                links.Add(player, link);
+            }
+            var message = new SeStringBuilder()
+                .AddText("[Noumenon] Previously met ")
+                .Add(link).AddUiForeground(35).AddText(identity).AddUiForegroundOff()
+                .Add(RawPayload.LinkTerminator)
+                .AddText($" — {count} recorded {duties} together.").Build();
+            chat.Print(message);
         }
     }
 
-    public void Dispose() => framework.Update -= Update;
+    public void Dispose()
+    {
+        framework.Update -= Update;
+        foreach (var link in links.Values)
+            chat.RemoveChatLinkHandler(link.CommandId);
+        links.Clear();
+    }
 }

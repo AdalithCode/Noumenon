@@ -71,8 +71,49 @@ public partial class MainWindow
         }
     }
 
+    private bool historyUsesAllRecords;
+    private (string? Name, string? World, long Version, int Count, bool RecentRace)? fullHistoryKey;
+    private PeopleTableRow? fullHistoryPlayer;
+
+    public void OpenPlayerHistory(string name, string world)
+    {
+        historyPlayerName = name;
+        historyPlayerWorld = world;
+        historyUsesAllRecords = true;
+        showPlayerHistory = true;
+    }
+
+    private PeopleTableRow? GetFullPlayerHistory()
+    {
+        var history = config.History;
+        var key = (historyPlayerName, historyPlayerWorld, history.ChangeVersion,
+            history.Records.Count, config.UseMostRecentPlayerRace);
+        if (fullHistoryKey == key)
+            return fullHistoryPlayer;
+
+        var encounters = history.Records.Select(record => new
+            {
+                Record = record,
+                Player = record.Party.FirstOrDefault(player =>
+                    player.Name == historyPlayerName && player.World == historyPlayerWorld)
+            })
+            .Where(entry => entry.Player != null)
+            .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! })
+            .ToList();
+        var data = new PlayerViewData
+        {
+            Records = encounters.Select(entry => entry.Record).ToList(),
+            Encounters = encounters,
+            Overview = new PlayerOverview(0, 0, 0, 0, 0)
+        };
+        fullHistoryPlayer = GetPeopleRows(data).FirstOrDefault();
+        fullHistoryKey = key;
+        return fullHistoryPlayer;
+    }
+
     private void OpenPeopleHistoryWindow(PeopleTableRow player)
     {
+        historyUsesAllRecords = false;
         historyPlayerName = player.Name;
         historyPlayerWorld = player.World;
         showPlayerHistory = true;

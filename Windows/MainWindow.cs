@@ -210,7 +210,7 @@ namespace MentorRouletteTracker
             {
                 if (showPlayerHistory)
                 {
-                    var selected = GetPeopleRows(GetPlayerViewData()).FirstOrDefault(player =>
+                    var selected = historyUsesAllRecords ? GetFullPlayerHistory() : GetPeopleRows(GetPlayerViewData()).FirstOrDefault(player =>
                         player.Name == historyPlayerName && player.World == historyPlayerWorld);
                     DrawPlayerHistory(selected);
                 }

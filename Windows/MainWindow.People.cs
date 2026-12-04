@@ -280,13 +280,16 @@ namespace MentorRouletteTracker
                 if (ImGui.Begin("Player Duty History###DutyTrackerPlayerHistory", ref isOpen))
                 {
                     ImGui.TextUnformatted(DisplayPlayerIdentity(historyPlayerName ?? string.Empty, historyPlayerWorld ?? string.Empty));
-                    ImGui.TextDisabled("Duties recorded with this player. Filters still apply.");
+                    ImGui.TextDisabled(historyUsesAllRecords
+                        ? "All duties recorded with this player."
+                        : "Duties recorded with this player. Filters still apply.");
                     ImGui.Separator();
                     ImGui.Spacing();
 
                     if (selected == null || selected.Encounters.Count == 0)
                     {
-                        ImGui.TextDisabled("No duties with this player match these filters.");
+                        ImGui.TextDisabled(historyUsesAllRecords ? "No recorded duties with this player."
+                            : "No duties with this player match these filters.");
                     }
                     else
                     {
