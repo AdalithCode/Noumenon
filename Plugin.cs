@@ -1,3 +1,4 @@
+using Dalamud.Game.Gui.ContextMenu;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -13,6 +14,7 @@ namespace MentorRouletteTracker
         private readonly IDalamudPluginInterface pluginInterface;
         private readonly ICommandManager commandManager;
         private readonly IPluginLog log;
+        private readonly IContextMenu contextMenu;
         private readonly Configuration config;
         private readonly WindowSystem windowSystem = new("MentorRouletteTracker");
         private readonly DutyTrackerService tracker;
@@ -24,6 +26,7 @@ namespace MentorRouletteTracker
         private bool drawSubscribed;
         private bool mainUiSubscribed;
         private bool configUiSubscribed;
+        private bool contextMenuSubscribed;
         private bool disposed;
 
         public Plugin(
@@ -37,11 +40,13 @@ namespace MentorRouletteTracker
             IDataManager dataManager,
             IFramework framework,
             IPluginLog log,
-            IChatGui chat)
+            IChatGui chat,
+            IContextMenu contextMenu)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
             this.log = log;
+            this.contextMenu = contextMenu;
 
             var savedConfig = pluginInterface.GetPluginConfig() as Configuration;
             config = savedConfig ?? new Configuration();
@@ -113,6 +118,9 @@ namespace MentorRouletteTracker
                 previousPlayerNotifications = new PreviousPlayerNotifications(
                     config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPreviousParty);
 
+                contextMenu.OnMenuOpened += OnContextMenuOpened;
+                contextMenuSubscribed = true;
+
                 pluginInterface.UiBuilder.Draw += DrawUi;
                 drawSubscribed = true;
                 pluginInterface.UiBuilder.OpenMainUi += OnOpenMainUi;
@@ -131,6 +139,31 @@ namespace MentorRouletteTracker
         {
             windowSystem.Draw();
             mainWindow.DrawIndependentWindows();
+        }
+
+        private void OnContextMenuOpened(IMenuOpenedArgs args)
+        {
+            if (!config.StorageAvailable || args.Target is not MenuTargetDefault target ||
+                string.IsNullOrWhiteSpace(target.TargetName) ||
+                target.TargetHomeWorld.RowId == 0 || !target.TargetHomeWorld.IsValid)
+                return;
+
+            var name = target.TargetName;
+            var world = target.TargetHomeWorld.Value.Name.ExtractText();
+            if (!config.History.Records.Any(record =>
+                    record.Party.Any(player => player.Name == name && player.World == world)))
+                return;
+
+            args.AddMenuItem(new MenuItem
+            {
+                Name = "View duty history",
+                PrefixChar = 'N',
+                OnClicked = _ =>
+                {
+                    if (!disposed && config.StorageAvailable)
+                        mainWindow.OpenPlayerHistory(name, world);
+                }
+            });
         }
 
         private void OnOpenMainUi()
@@ -180,6 +213,8 @@ namespace MentorRouletteTracker
                 return;
             disposed = true;
 
+            if (contextMenuSubscribed)
+                Cleanup(() => contextMenu.OnMenuOpened -= OnContextMenuOpened, "player context menu");
             if (drawSubscribed)
                 Cleanup(() => pluginInterface.UiBuilder.Draw -= DrawUi, "drawing callback");
             if (mainUiSubscribed)
