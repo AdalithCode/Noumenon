@@ -5,6 +5,8 @@ using Dalamud.Plugin.Services;
 
 namespace MentorRouletteTracker.DutyTracking;
 
+internal sealed record PreviousPartyPlayer(string Name, string World, int Duties);
+
 internal sealed class PreviousPlayerNotifications : IDisposable
 {
     private readonly Configuration config;
@@ -19,13 +21,16 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private readonly Dictionary<(string Name, string World), int> previousDuties = new();
     private (long Version, int Count)? historyKey;
     private DateTime nextCheck;
-    private readonly Action<string, string> openHistory;
-    private readonly Dictionary<(string Name, string World), DalamudLinkPayload> links = new();
+    private readonly Action<IReadOnlyList<PreviousPartyPlayer>> openHistory;
+    private readonly List<DalamudLinkPayload> links = new();
+    private List<PreviousPartyPlayer> familiarPlayers = new();
+    private DateTime? announceAt;
+    private bool announced;
     private uint nextLinkId;
 
     public PreviousPlayerNotifications(Configuration config, DutyTrackerService tracker,
         IPartyList partyList, IObjectTable objectTable, ICondition condition,
-        IFramework framework, IChatGui chat, Action<string, string> openHistory)
+        IFramework framework, IChatGui chat, Action<IReadOnlyList<PreviousPartyPlayer>> openHistory)
     {
         this.config = config;
         this.tracker = tracker;
@@ -51,6 +56,9 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             notified.Clear();
             previousDuties.Clear();
             historyKey = null;
+            familiarPlayers = new();
+            announceAt = null;
+            announced = false;
         }
 
         if (!config.NotifyPreviousPlayers || !config.StorageAvailable || active == null ||
@@ -89,30 +97,33 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             if (!previousDuties.TryGetValue(player, out var count))
                 continue;
 
-            var identity = config.AnonymousMode ? "a party member" : $"{player.Name}@{player.World}";
-            var duties = count == 1 ? "duty" : "duties";
-            if (!links.TryGetValue(player, out var link))
-            {
-                link = chat.AddChatLinkHandler(++nextLinkId, (_, _) =>
-                {
-                    if (config.StorageAvailable)
-                        openHistory(player.Name, player.World);
-                });
-                links.Add(player, link);
-            }
-            var message = new SeStringBuilder()
-                .AddText("[Noumenon] Previously met ")
-                .Add(link).AddUiForeground(35).AddText(identity).AddUiForegroundOff()
-                .Add(RawPayload.LinkTerminator)
-                .AddText($" — {count} recorded {duties} together.").Build();
-            chat.Print(message);
+            familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
+            announceAt ??= DateTime.UtcNow.AddSeconds(3);
         }
+
+        if (announced || announceAt == null || DateTime.UtcNow < announceAt)
+            return;
+
+        var partyHistory = familiarPlayers.AsReadOnly();
+        var link = chat.AddChatLinkHandler(++nextLinkId, (_, _) =>
+        {
+            if (config.StorageAvailable)
+                openHistory(partyHistory);
+        });
+        links.Add(link);
+        var label = partyHistory.Count == 1 ? "1 familiar player" : $"{partyHistory.Count} familiar players";
+        var message = new SeStringBuilder()
+            .AddText($"[Noumenon] {label} in your party. ")
+            .Add(link).AddUiForeground(35).AddText("[View history]").AddUiForegroundOff()
+            .Add(RawPayload.LinkTerminator).Build();
+        chat.Print(message);
+        announced = true;
     }
 
     public void Dispose()
     {
         framework.Update -= Update;
-        foreach (var link in links.Values)
+        foreach (var link in links)
             chat.RemoveChatLinkHandler(link.CommandId);
         links.Clear();
     }

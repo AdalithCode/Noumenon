@@ -111,7 +111,7 @@ namespace MentorRouletteTracker
                 }
 
                 previousPlayerNotifications = new PreviousPlayerNotifications(
-                    config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPlayerHistory);
+                    config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPreviousParty);
 
                 pluginInterface.UiBuilder.Draw += DrawUi;
                 drawSubscribed = true;
