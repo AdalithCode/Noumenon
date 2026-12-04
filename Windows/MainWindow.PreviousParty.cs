@@ -20,7 +20,9 @@ public partial class MainWindow
     private void DrawPreviousPartyWindow()
     {
         if (!showPreviousParty) return;
-        ImGui.SetNextWindowSize(new Vector2(420, 300), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(480, 0), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(ImGui.GetFontSize() * 26, 0),
+            new Vector2(float.MaxValue, float.MaxValue));
         if (focusPreviousParty)
         {
             ImGui.SetNextWindowCollapsed(false);
@@ -29,20 +31,54 @@ public partial class MainWindow
         }
         try
         {
-            if (!ImGui.Begin("Familiar Players###NoumenonPreviousParty", ref showPreviousParty))
+            if (!ImGui.Begin("Familiar Players###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.AlwaysAutoResize))
                 return;
-            foreach (var player in previousParty)
+            ImGui.TextDisabled("Select a player to view your past duties together.");
+            ImGui.Spacing();
+            if (previousParty.Count == 0)
             {
-                ImGui.PushID(player.Name + "@" + player.World);
-                try
-                {
-                    var identity = DisplayPlayerIdentity(player.Name, player.World);
-                    var duties = player.Duties == 1 ? "duty" : "duties";
-                    if (ImGui.Selectable($"{identity} — {player.Duties} previous {duties}"))
-                        OpenPlayerHistory(player.Name, player.World);
-                }
-                finally { ImGui.PopID(); }
+                ImGui.TextUnformatted("No familiar players in this list.");
+                return;
             }
+
+            if (!BeginStyledTable("FamiliarPlayers", 3,
+                    ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter |
+                    ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.ScrollY |
+                    ImGuiTableFlags.SizingStretchProp,
+                    new Vector2(0, FittedTableHeight("FamiliarPlayers", previousParty.Count,
+                        maxHeight: ImGui.GetTextLineHeightWithSpacing() * 10))))
+                return;
+            try
+            {
+                ImGui.TableSetupColumn("Player");
+                ImGui.TableSetupColumn("Home World", ImGuiTableColumnFlags.WidthFixed,
+                    ImGui.GetFontSize() * 8);
+                ImGui.TableSetupColumn("Duties Together", ImGuiTableColumnFlags.WidthFixed,
+                    ImGui.CalcTextSize("Duties Together").X);
+                ImGui.TableSetupScrollFreeze(0, 1);
+                ImGui.TableHeadersRow();
+                foreach (var player in previousParty)
+                {
+                    ImGui.PushID(player.Name + "@" + player.World);
+                    try
+                    {
+                        ImGui.TableNextRow();
+                        ImGui.TableNextColumn();
+                        var name = DisplayPlayerName(player.Name, player.World);
+                        if (ImGui.Selectable(name + "###PreviousPlayer", false,
+                                ImGuiSelectableFlags.SpanAllColumns))
+                            OpenPlayerHistory(player.Name, player.World);
+                        if (ImGui.IsItemHovered())
+                            ImGui.SetTooltip("Open duty history for " + DisplayPlayerIdentity(player.Name, player.World));
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(DisplayPlayerWorld(player.World));
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(player.Duties.ToString());
+                    }
+                    finally { ImGui.PopID(); }
+                }
+            }
+            finally { EndStyledTable(); }
         }
         finally { ImGui.End(); }
     }
