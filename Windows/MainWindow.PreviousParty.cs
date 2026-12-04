@@ -7,18 +7,26 @@ namespace MentorRouletteTracker;
 public partial class MainWindow
 {
     private bool showPreviousParty;
+    private bool focusPreviousParty;
     private IReadOnlyList<PreviousPartyPlayer> previousParty = Array.Empty<PreviousPartyPlayer>();
 
     internal void OpenPreviousParty(IReadOnlyList<PreviousPartyPlayer> players)
     {
         previousParty = players;
         showPreviousParty = true;
+        focusPreviousParty = true;
     }
 
     private void DrawPreviousPartyWindow()
     {
         if (!showPreviousParty) return;
         ImGui.SetNextWindowSize(new Vector2(420, 300), ImGuiCond.FirstUseEver);
+        if (focusPreviousParty)
+        {
+            ImGui.SetNextWindowCollapsed(false);
+            ImGui.SetNextWindowFocus();
+            focusPreviousParty = false;
+        }
         try
         {
             if (!ImGui.Begin("Familiar Players###NoumenonPreviousParty", ref showPreviousParty))
