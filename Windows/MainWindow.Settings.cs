@@ -129,6 +129,9 @@ namespace MentorRouletteTracker
 
         }
 
+        internal DutyTracking.PlayerTrackLinkImport? PlayerTrackImporter { get; set; }
+        private string? playerTrackImportMessage;
+
         private void DrawPlayerTrackingSettings()
         {
             bool includeSelf = config.IncludeSelfInStatistics;
@@ -160,6 +163,18 @@ namespace MentorRouletteTracker
                 config.NotifyPreviousPlayers = notifyPreviousPlayers;
                 config.Save();
             }
+            ImGui.Spacing();
+            ImGui.BeginDisabled(PlayerTrackImporter?.Available != true);
+            try
+            {
+                if (ImGui.Button("Import PlayerTrack name changes"))
+                    playerTrackImportMessage = PlayerTrackImporter!.Import();
+            }
+            finally { ImGui.EndDisabled(); }
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip("Import known name and home world changes for recorded players. Requires PlayerTrack to be enabled.");
+            if (playerTrackImportMessage != null)
+                ImGui.TextWrapped(playerTrackImportMessage);
             ImGui.Spacing();
             var raceDisplay = config.UseMostRecentPlayerRace ? 1 : 0;
             ImGui.TextUnformatted("Race shown in People");

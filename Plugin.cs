@@ -92,6 +92,7 @@ namespace MentorRouletteTracker
                     exportDir,
                     objectTable,
                     pluginInterface.UiBuilder.FontAtlas);
+                mainWindow.PlayerTrackImporter = new PlayerTrackLinkImport(pluginInterface, dataManager, config, log);
                 windowSystem.AddWindow(mainWindow);
                 if (!config.StorageAvailable)
                     mainWindow.IsOpen = true;

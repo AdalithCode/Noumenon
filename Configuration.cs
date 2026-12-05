@@ -17,6 +17,7 @@ namespace MentorRouletteTracker
         public List<uint> TimerVisibleContentTypeIds { get; set; } = [2, 3, 4, 5, 6];
         public bool TrackAllianceMembers { get; set; } = true;
         public bool NotifyPreviousPlayers { get; set; }
+        public Dictionary<string, string> PlayerTrackAliases { get; set; } = new();
         public bool TrackPvpEnemies { get; set; } = true;
         public bool AnonymousMode { get; set; }
         public bool AnonymousUseJobs { get; set; }
@@ -92,11 +93,13 @@ namespace MentorRouletteTracker
         internal void ResetPreferences()
         {
             var hasSeenIntroduction = HasSeenIntroduction;
+            var playerTrackAliases = PlayerTrackAliases;
             var defaults = new Configuration();
             foreach (var property in typeof(Configuration).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
                 if (property.CanRead && property.CanWrite)
                     property.SetValue(this, property.GetValue(defaults));
             HasSeenIntroduction = hasSeenIntroduction;
+            PlayerTrackAliases = playerTrackAliases;
             Save();
         }
 

@@ -291,6 +291,29 @@ namespace MentorRouletteTracker
             return historySearchResults;
         }
 
+        private List<PlayerEncounter>? historySortSource;
+        private (int Column, bool Ascending)? historySort;
+        private List<PlayerEncounter> sortedHistory = new();
+
+        private List<PlayerEncounter> GetSortedPlayerHistory(List<PlayerEncounter> encounters, int column, bool ascending)
+        {
+            if (ReferenceEquals(historySortSource, encounters) && historySort == (column, ascending))
+                return sortedHistory;
+
+            sortedHistory = SortTableRows(encounters, entry => column switch
+            {
+                0 => entry.Record.DutyName,
+                1 => DutyClassification.DisplayType(entry.Record),
+                2 => entry.Player.Job,
+                3 => entry.Record.Timestamp,
+                4 => EffectiveDeaths(entry.Record, entry.Player),
+                _ => entry.Record.Timestamp
+            }, ascending, entry => entry.Record.DutyName);
+            historySortSource = encounters;
+            historySort = (column, ascending);
+            return sortedHistory;
+        }
+
         private void DrawPlayerHistory(PeopleTableRow? selected)
         {
             ImGui.SetNextWindowSize(new Vector2(760, 440), ImGuiCond.FirstUseEver);
@@ -357,6 +380,7 @@ namespace MentorRouletteTracker
                             ImGuiTableFlags.RowBg |
                             ImGuiTableFlags.ScrollY |
                             ImGuiTableFlags.Resizable |
+                            ImGuiTableFlags.Sortable |
                             ImGuiTableFlags.SizingStretchProp,
                             new Vector2(0, FittedTableHeight("playerHistoryTable", history.Count,
                                 maxHeight: Math.Max(1, ImGui.GetContentRegionAvail().Y)))))
@@ -366,10 +390,18 @@ namespace MentorRouletteTracker
                                 ImGui.TableSetupColumn("Duty");
                                 ImGui.TableSetupColumn("Type");
                                 ImGui.TableSetupColumn("Job");
-                                ImGui.TableSetupColumn("Started");
+                                ImGui.TableSetupColumn("Started",
+                                    ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending);
                                 ImGui.TableSetupColumn("Deaths");
                                 ImGui.TableHeadersRow();
 
+                                var sortSpecs = ImGui.TableGetSortSpecs();
+                                var column = sortSpecs.SpecsCount > 0 ? sortSpecs.Specs.ColumnIndex : 3;
+                                var ascending = sortSpecs.SpecsCount > 0 &&
+                                    sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
+                                resetScroll |= sortSpecs.SpecsDirty;
+                                history = GetSortedPlayerHistory(history, column, ascending);
+                                sortSpecs.SpecsDirty = false;
                                 if (resetScroll) ImGui.SetScrollY(0);
 
                                 var clipper = ImGui.ImGuiListClipper();
