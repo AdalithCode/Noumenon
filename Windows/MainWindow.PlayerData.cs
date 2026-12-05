@@ -13,7 +13,6 @@ namespace MentorRouletteTracker
 
         private sealed class PlayerViewData
         {
-            public bool LinkPlayerIdentities { get; init; }
             public required List<DutyRecord> Records { get; init; }
             public required List<PlayerEncounter> Encounters { get; init; }
             public required PlayerOverview Overview { get; init; }
@@ -46,8 +45,19 @@ namespace MentorRouletteTracker
             public PvpStatistics Pvp { get; init; } = new();
         }
 
-        private string GetPlayerViewFilterKey() => JsonSerializer.Serialize(new
+        private Dictionary<string, string>? playerFilterAliases;
+        private long playerAliasVersion;
+
+        private string GetPlayerViewFilterKey()
+        {
+            if (!ReferenceEquals(playerFilterAliases, config.PlayerTrackAliases))
             {
+                playerFilterAliases = config.PlayerTrackAliases;
+                playerAliasVersion++;
+            }
+            return JsonSerializer.Serialize(new
+            {
+                playerAliasVersion,
                 DutyTypes = selectedDutyTypes.Order(StringComparer.Ordinal),
                 PvpModes = selectedPvpModes.Order(),
                 Races = selectedPlayerRaces.Order(StringComparer.Ordinal),
@@ -70,6 +80,7 @@ namespace MentorRouletteTracker
                 EncounterTargetGender,
                 LocalPlayer = objectTable.LocalPlayer?.Name.TextValue
             });
+        }
 
         private PlayerViewData GetPlayerViewData()
         {
@@ -103,7 +114,7 @@ namespace MentorRouletteTracker
                 Records = orderedRecords,
                 Encounters = encounters,
                 Overview = new PlayerOverview(
-                    encounters.Select(encounter => (encounter.Player.Name, encounter.Player.World)).Distinct().Count(),
+                    encounters.Select(encounter => PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World)).Distinct().Count(),
                     encounters.Count, matchingCounts.Count, currentDrought, longestDrought)
             };
             selectedPeopleRow = null;

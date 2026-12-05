@@ -36,8 +36,13 @@ public partial class MainWindow
         return playerAnonymizer;
     }
 
-    private string DisplayPlayerName(string name, string world, string? job = null) => config.AnonymousMode
-        ? GetPlayerAnonymizer().Name(name, world, config.AnonymousUseJobs, job) : name;
+    private string DisplayPlayerName(string name, string world, string? job = null)
+    {
+        if (!config.AnonymousMode)
+            return name;
+        var identity = PlayerIdentityLinks.Resolve(config, name, world);
+        return GetPlayerAnonymizer().Name(identity.Name, identity.World, config.AnonymousUseJobs, job);
+    }
     private string DisplayPlayerName(PartyMemberSnapshot player) => DisplayPlayerName(player.Name, player.World, player.Job);
     private string DisplayPlayerWorld(string world) => config.AnonymousMode && config.AnonymousHideWorlds ? "-" : world;
     private string DisplayPlayerIdentity(string name, string world, string? job = null)

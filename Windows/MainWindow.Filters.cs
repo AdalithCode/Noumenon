@@ -176,7 +176,9 @@ namespace MentorRouletteTracker
                 return string.IsNullOrEmpty(search) || DisplayPlayerIdentity(player.Name, player.World, player.Job)
                     .Contains(search, StringComparison.OrdinalIgnoreCase);
 
+            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
             return string.IsNullOrEmpty(search) ||
+                $"{identity.Name}@{identity.World}".Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 player.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 player.World.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 $"{player.Name}@{player.World}".Contains(

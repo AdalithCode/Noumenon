@@ -55,17 +55,19 @@ namespace MentorRouletteTracker
                     (config.IncludeSelfInStatistics ||
                      !IsRecordingPlayer(encounter.Record, encounter.Player, localPlayerName)) &&
                     MatchesPlayerFilters(encounter.Player))
-                .ToList();
+                .GroupBy(encounter => (encounter.Record,
+                    Identity: PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World)))
+                .Select(group => group.First()).ToList();
             if (minimumEncounters <= 1)
                 return encounters;
 
             var qualifiedPlayers = encounters
-                .GroupBy(encounter => (encounter.Player.Name, encounter.Player.World))
+                .GroupBy(encounter => PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World))
                 .Where(group => group.Select(encounter => encounter.Record)
                     .Distinct(ReferenceEqualityComparer.Instance).Count() >= minimumEncounters)
                 .Select(group => group.Key).ToHashSet();
             return encounters.Where(encounter =>
-                qualifiedPlayers.Contains((encounter.Player.Name, encounter.Player.World))).ToList();
+                qualifiedPlayers.Contains(PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World))).ToList();
         }
 
         private string GetPlayerRace(IEnumerable<PlayerEncounter> encounters)
@@ -87,9 +89,7 @@ namespace MentorRouletteTracker
                 return data.People;
 
             var people = data.Encounters
-                .GroupBy(x => data.LinkPlayerIdentities
-                    ? PlayerIdentityLinks.Resolve(config, x.Player.Name, x.Player.World)
-                    : (x.Player.Name, x.Player.World))
+                .GroupBy(x => PlayerIdentityLinks.Resolve(config, x.Player.Name, x.Player.World))
                 .Select(group =>
                 {
                     var entries = group.ToList();

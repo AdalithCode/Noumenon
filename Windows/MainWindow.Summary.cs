@@ -12,6 +12,7 @@ namespace MentorRouletteTracker
     {
         private int milestoneDateIndex;
         private long milestoneHistoryVersion = -1;
+        private Dictionary<string, string>? milestoneAliases;
         private int milestoneRecordCount = -1;
         private string? milestoneFilterKey;
         private string? milestonePlayerName;
@@ -37,7 +38,8 @@ namespace MentorRouletteTracker
 
             var now = DateTime.Now;
             var dateIndex = GetRollingDateIndex(now);
-            if (milestoneHistoryVersion != config.History.ChangeVersion ||
+            if (!ReferenceEquals(milestoneAliases, config.PlayerTrackAliases) ||
+                milestoneHistoryVersion != config.History.ChangeVersion ||
                 milestoneRecordCount != config.History.Records.Count ||
                 milestoneDateIndex != dateIndex ||
                 dutyFilterKey != milestoneFilterKey ||
@@ -49,6 +51,7 @@ namespace MentorRouletteTracker
                 milestoneFilterKey = dutyFilterKey;
                 milestonePlayerName = localName;
                 milestonesIncludeSelf = config.IncludeSelfInStatistics;
+                milestoneAliases = config.PlayerTrackAliases;
                 milestoneHistoryVersion = config.History.ChangeVersion;
                 milestoneRecordCount = config.History.Records.Count;
             }
@@ -226,6 +229,9 @@ namespace MentorRouletteTracker
                 .SelectMany(r => r.Party
                     .Where(p => config.IncludeSelfInStatistics || !IsRecordingPlayer(r, p, localName))
                     .Select(p => new MilestoneEncounter(r, p, EffectiveDeaths(r, p))))
+                .GroupBy(entry => (entry.Record,
+                    Identity: PlayerIdentityLinks.Resolve(config, entry.Player.Name, entry.Player.World)))
+                .Select(group => group.First())
                 .ToList();
 
             Dictionary<DutyRecord, List<MilestoneEncounter>> byRecord =
@@ -313,7 +319,7 @@ namespace MentorRouletteTracker
                 ("Total completed duties", completed.Count.ToString()),
                 ("Total time spent in duties", FormatMilestoneDuration(totalDuration)),
                 ("Total player encounters", encounters.Count.ToString()),
-                ("Total unique players", encounters.Select(e => (e.Player.Name, e.Player.World)).Distinct().Count().ToString()),
+                ("Total unique players", encounters.Select(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World)).Distinct().Count().ToString()),
                 ("Total unique worlds", encounters.Select(e => e.Player.World)
                     .Where(w => !string.IsNullOrWhiteSpace(w) && w != "Unknown").Distinct().Count().ToString()),
                 ("Total deaths observed", TotalKnownDeaths(encounters.Select(e => e.KnownDeaths))?.ToString() ?? "-"),
@@ -373,11 +379,11 @@ namespace MentorRouletteTracker
             });
 
             var playersByIdentity = encounters
-                .GroupBy(e => (e.Player.Name, e.Player.World))
+                .GroupBy(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World))
                 .ToList();
 
             var playersWithKnownDeaths = knownDeathEncounters
-                .GroupBy(e => (e.Player.Name, e.Player.World))
+                .GroupBy(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World))
                 .ToList();
 
             Add("Individual Player Records", new()
@@ -522,7 +528,7 @@ namespace MentorRouletteTracker
                     MatchesStatus(e.Player, status));
 
             int DayUniquePlayers(DateTime day) =>
-                DayPlayers(day).Select(e => (e.Player.Name, e.Player.World)).Distinct().Count();
+                DayPlayers(day).Select(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World)).Distinct().Count();
 
             string ConsecutiveDays()
             {

@@ -27,7 +27,8 @@ public partial class MainWindow
         }
         if (selectedPeopleRow == null)
             SelectPeopleRow(people.FirstOrDefault(player =>
-                player.Name == selectedPeopleName && player.World == selectedPeopleWorld) ?? people[0]);
+                (player.Name, player.World) == PlayerIdentityLinks.Resolve(config,
+                    selectedPeopleName ?? "", selectedPeopleWorld ?? "")) ?? people[0]);
         return selectedPeopleRow;
     }
 
@@ -104,7 +105,6 @@ public partial class MainWindow
             .ToList();
         var data = new PlayerViewData
         {
-            LinkPlayerIdentities = true,
             Records = encounters.Select(entry => entry.Record).ToList(),
             Encounters = encounters,
             Overview = new PlayerOverview(0, 0, 0, 0, 0)
