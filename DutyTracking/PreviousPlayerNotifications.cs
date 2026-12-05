@@ -24,7 +24,9 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private readonly Action<IReadOnlyList<PreviousPartyPlayer>> openHistory;
     private readonly List<DalamudLinkPayload> links = new();
     private List<PreviousPartyPlayer> familiarPlayers = new();
-    private DateTime? announceAt;
+    private readonly HashSet<(string Name, string World)> lastParty = new();
+    private DateTime? partyReadySince;
+    private DateTime? partyUnchangedSince;
     private bool announced;
     private uint nextLinkId;
 
@@ -57,14 +59,20 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             previousDuties.Clear();
             historyKey = null;
             familiarPlayers = new();
-            announceAt = null;
+            lastParty.Clear();
+            partyReadySince = null;
+            partyUnchangedSince = null;
             announced = false;
         }
 
         if (!config.NotifyPreviousPlayers || !config.StorageAvailable || active == null ||
             !condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BetweenAreas] ||
             condition[ConditionFlag.BetweenAreas51] || objectTable.LocalPlayer == null)
+        {
+            partyReadySince = null;
+            partyUnchangedSince = null;
             return;
+        }
 
         var history = config.History;
         var key = (history.ChangeVersion, history.Records.Count, config.PlayerTrackAliases);
@@ -85,24 +93,32 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             historyKey = key;
         }
 
+        var roster = new HashSet<(string Name, string World)>();
         foreach (var member in partyList)
         {
-            if (member.World.RowId == 0 || !member.World.IsValid)
+            if (member.World.RowId == 0 || !member.World.IsValid ||
+                string.IsNullOrWhiteSpace(member.Name.TextValue))
                 continue;
-            var player = (Name: member.Name.TextValue, World: member.World.Value.Name.ExtractText());
+            roster.Add((member.Name.TextValue, member.World.Value.Name.ExtractText()));
+        }
+        var ready = IsPartyReadyForAnnouncement(roster, roster.Count == partyList.Length, DateTime.UtcNow);
+        if (!announced)
+        {
+            // The initial message should describe the latest party, including anyone still loading in.
+            notified.Clear();
+            familiarPlayers.Clear();
+        }
+        foreach (var player in roster)
+        {
             var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-            if (string.IsNullOrWhiteSpace(player.Name) ||
-                (player.Name == active.RecorderName && player.World == active.RecorderWorld) ||
+            if ((player.Name == active.RecorderName && player.World == active.RecorderWorld) ||
                 !notified.Add(identity))
                 continue;
-            if (!previousDuties.TryGetValue(identity, out var count))
-                continue;
-
-            familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
-            announceAt ??= DateTime.UtcNow.AddSeconds(3);
+            if (previousDuties.TryGetValue(identity, out var count))
+                familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
         }
 
-        if (announced || announceAt == null || DateTime.UtcNow < announceAt)
+        if (announced || familiarPlayers.Count == 0 || !ready)
             return;
 
         var partyHistory = familiarPlayers.AsReadOnly();
@@ -119,6 +135,28 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             .Add(RawPayload.LinkTerminator).Build();
         chat.Print(message);
         announced = true;
+    }
+
+    private bool IsPartyReadyForAnnouncement(HashSet<(string Name, string World)> roster,
+        bool complete, DateTime now)
+    {
+        if (!complete || roster.Count == 0)
+        {
+            partyReadySince = null;
+            partyUnchangedSince = null;
+            return false;
+        }
+
+        partyReadySince ??= now;
+        if (!lastParty.SetEquals(roster))
+        {
+            lastParty.Clear();
+            lastParty.UnionWith(roster);
+            partyUnchangedSince = now;
+        }
+        partyUnchangedSince ??= now;
+        return now - partyReadySince.Value >= TimeSpan.FromSeconds(10) &&
+            now - partyUnchangedSince.Value >= TimeSpan.FromSeconds(5);
     }
 
     public void Dispose()
