@@ -43,21 +43,34 @@ public partial class MainWindow
 
             if (!BeginStyledTable("FamiliarPlayers", 3,
                     ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter |
-                    ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.ScrollY |
+                    ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Sortable |
                     ImGuiTableFlags.SizingStretchProp,
                     new Vector2(0, FittedTableHeight("FamiliarPlayers", previousParty.Count,
                         maxHeight: ImGui.GetTextLineHeightWithSpacing() * 10))))
                 return;
             try
             {
-                ImGui.TableSetupColumn("Player");
+                ImGui.TableSetupColumn("Player", ImGuiTableColumnFlags.DefaultSort);
                 ImGui.TableSetupColumn("Home World", ImGuiTableColumnFlags.WidthFixed,
                     ImGui.GetFontSize() * 8);
-                ImGui.TableSetupColumn("Duties Together", ImGuiTableColumnFlags.WidthFixed,
-                    ImGui.CalcTextSize("Duties Together").X);
+                ImGui.TableSetupColumn("Duties Together", ImGuiTableColumnFlags.WidthFixed |
+                    ImGuiTableColumnFlags.PreferSortDescending,
+                    ImGui.CalcTextSize("Duties Together").X + ImGui.GetFontSize());
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
-                foreach (var player in previousParty)
+                var sortSpecs = ImGui.TableGetSortSpecs();
+                var column = sortSpecs.SpecsCount > 0 ? sortSpecs.Specs.ColumnIndex : 0;
+                var ascending = sortSpecs.SpecsCount == 0 ||
+                    sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
+                var players = SortTableRows(previousParty, player => column switch
+                {
+                    0 => DisplayPlayerName(player.Name, player.World),
+                    1 => DisplayPlayerWorld(player.World),
+                    2 => player.Duties,
+                    _ => DisplayPlayerName(player.Name, player.World)
+                }, ascending, player => DisplayPlayerName(player.Name, player.World));
+                sortSpecs.SpecsDirty = false;
+                foreach (var player in players)
                 {
                     ImGui.PushID(player.Name + "@" + player.World);
                     try
