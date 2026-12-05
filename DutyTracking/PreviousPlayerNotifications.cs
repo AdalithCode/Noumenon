@@ -114,11 +114,13 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             if ((player.Name == active.RecorderName && player.World == active.RecorderWorld) ||
                 !notified.Add(identity))
                 continue;
-            if (previousDuties.TryGetValue(identity, out var count))
-                familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
+            var count = previousDuties.GetValueOrDefault(identity);
+            familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
         }
 
-        if (announced || familiarPlayers.Count == 0 || !ready)
+        var knownCount = familiarPlayers.Count(player => player.Duties > 0);
+        if (announced || familiarPlayers.Count == 0 || !ready ||
+            (knownCount == 0 && !config.IncludeNewPartyPlayers))
             return;
 
         var partyHistory = familiarPlayers.AsReadOnly();
@@ -128,10 +130,12 @@ internal sealed class PreviousPlayerNotifications : IDisposable
                 openHistory(partyHistory);
         });
         links.Add(link);
-        var label = partyHistory.Count == 1 ? "1 familiar player" : $"{partyHistory.Count} familiar players";
+        var label = config.IncludeNewPartyPlayers
+            ? $"{partyHistory.Count} other party members"
+            : knownCount == 1 ? "1 familiar player" : $"{knownCount} familiar players";
         var message = new SeStringBuilder()
-            .AddText($"[Noumenon] {label} in your party. ")
-            .Add(link).AddUiForeground(35).AddText("[View history]").AddUiForegroundOff()
+            .AddText($"[Noumenon] {label}. ")
+            .Add(link).AddUiForeground(35).AddText("[View players]").AddUiForegroundOff()
             .Add(RawPayload.LinkTerminator).Build();
         chat.Print(message);
         announced = true;

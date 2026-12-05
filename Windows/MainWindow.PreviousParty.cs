@@ -52,18 +52,27 @@ public partial class MainWindow
         }
         try
         {
-            if (!ImGui.Begin("Familiar Players###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.AlwaysAutoResize))
+            if (!ImGui.Begin((config.IncludeNewPartyPlayers ? "Party Players" : "Familiar Players") + "###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.AlwaysAutoResize))
                 return;
+            var includeNew = config.IncludeNewPartyPlayers;
+            if (ImGui.Checkbox("Include new players", ref includeNew))
+            {
+                config.IncludeNewPartyPlayers = includeNew;
+                config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Show other party members you haven't recorded duties with yet.");
             ImGui.TextDisabled("Select a player to view your past duties together.");
             ImGui.Spacing();
-            if (previousParty.Count == 0)
+            var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();
+            if (visiblePlayers.Count == 0)
             {
                 ImGui.TextUnformatted("No familiar players in this list.");
                 return;
             }
 
             if (!BeginConfiguredTable("Familiar Players", "FamiliarPlayers", verticalScroll: true,
-                    height: ImGui.GetTextLineHeightWithSpacing() * 10, fitRows: previousParty.Count))
+                    height: ImGui.GetTextLineHeightWithSpacing() * 10, fitRows: visiblePlayers.Count))
                 return;
             try
             {
@@ -72,7 +81,7 @@ public partial class MainWindow
                 var column = sortSpecs.SpecsCount > 0 ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
                 var ascending = sortSpecs.SpecsCount == 0 ||
                     sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
-                var players = SortTableRows(previousParty, player => column switch
+                var players = SortTableRows(visiblePlayers, player => column switch
                 {
                     0 => DisplayPlayerName(player.Name, player.World),
                     1 => DisplayPlayerWorld(player.World),
