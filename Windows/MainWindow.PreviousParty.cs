@@ -54,14 +54,6 @@ public partial class MainWindow
         {
             if (!ImGui.Begin((config.IncludeNewPartyPlayers ? "Party Players" : "Familiar Players") + "###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.AlwaysAutoResize))
                 return;
-            var includeNew = config.IncludeNewPartyPlayers;
-            if (ImGui.Checkbox("Include new players", ref includeNew))
-            {
-                config.IncludeNewPartyPlayers = includeNew;
-                config.Save();
-            }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Show other party members you haven't recorded duties with yet.");
             ImGui.TextDisabled("Select a player to view your past duties together.");
             ImGui.Spacing();
             var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();

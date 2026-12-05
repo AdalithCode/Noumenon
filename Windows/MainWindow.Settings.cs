@@ -34,7 +34,7 @@ namespace MentorRouletteTracker
         private string? settingsCategory;
         private static readonly string[] SettingsCategories =
         [
-            "Duty recording", "Player tracking", "Duty timer", "Privacy", "Appearance",
+            "Duty recording", "Player tracking", "Party player info", "Duty timer", "Privacy", "Appearance",
             "Table columns", "Milestones", "History & exports", "Help"
         ];
 
@@ -62,6 +62,7 @@ namespace MentorRouletteTracker
                 {
                     case "Duty recording": DrawDutyRecordingSettings(); break;
                     case "Player tracking": DrawPlayerTrackingSettings(); break;
+                    case "Party player info": DrawPartyPlayerInfoSettings(); break;
                     case "Duty timer": DrawDutyTimerSettings(); break;
                     case "Privacy": DrawPrivacySettings(); break;
                     case "Appearance": DrawAppearanceSettings(); break;
@@ -157,28 +158,6 @@ namespace MentorRouletteTracker
             }
 
             ImGui.Spacing();
-            ImGui.TextUnformatted("Party player info");
-            var partyDisplay = (config.NotifyPreviousPlayers ? 1 : 0) +
-                (config.AutoOpenPartyPlayers ? 2 : 0);
-            ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 22));
-            if (ImGui.Combo("##PartyPlayerDisplay", ref partyDisplay,
-                    ["Off", "Chat message", "Automatically open window", "Chat message + open window"], 4))
-            {
-                config.NotifyPreviousPlayers = (partyDisplay & 1) != 0;
-                config.AutoOpenPartyPlayers = (partyDisplay & 2) != 0;
-                config.Save();
-            }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Show party players once per duty, after the party has had time to load.");
-            var includeNew = config.IncludeNewPartyPlayers;
-            if (ImGui.Checkbox("Include new players", ref includeNew))
-            {
-                config.IncludeNewPartyPlayers = includeNew;
-                config.Save();
-            }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Include party members you haven't recorded duties with yet.");
-            ImGui.Spacing();
             var playerTrackAvailable = PlayerTrackImporter?.Available == true;
             DrawPlayerTrackStatus();
             ImGui.BeginDisabled(!playerTrackAvailable);
@@ -208,6 +187,35 @@ namespace MentorRouletteTracker
             DrawSettingsGroupHeading("Encounter target");
             DrawEncounterTargetSettings();
 
+        }
+
+        private void DrawPartyPlayerInfoSettings()
+        {
+            ImGui.TextUnformatted("Display");
+            var partyDisplay = (config.NotifyPreviousPlayers ? 1 : 0) +
+                (config.AutoOpenPartyPlayers ? 2 : 0);
+            ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 22));
+            if (ImGui.Combo("##PartyPlayerDisplay", ref partyDisplay,
+                    ["Off", "Chat message", "Automatically open window", "Chat message + open window"], 4))
+            {
+                config.NotifyPreviousPlayers = (partyDisplay & 1) != 0;
+                config.AutoOpenPartyPlayers = (partyDisplay & 2) != 0;
+                config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Show party players once per duty, after the party has had time to load.");
+            var includeNew = config.IncludeNewPartyPlayers;
+            if (ImGui.Checkbox("Include new players", ref includeNew))
+            {
+                config.IncludeNewPartyPlayers = includeNew;
+                config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Include party members you haven't recorded duties with yet.");
+
+            ImGui.Spacing();
+            DrawSettingsGroupHeading("Table columns");
+            DrawTableColumnSettings("Familiar Players");
         }
 
         private void DrawDutyTimerSettings()

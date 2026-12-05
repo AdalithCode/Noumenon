@@ -399,7 +399,7 @@ namespace MentorRouletteTracker
 
         private int settingsTableIndex;
         private static readonly string[] TableSettingsOrder =
-            ["PvP records", "Records", "People", "Familiar Players", "Statistics", "Duty Analysis"];
+            ["PvP records", "Records", "People", "Statistics", "Duty Analysis"];
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {
@@ -495,19 +495,22 @@ namespace MentorRouletteTracker
             }
         }
 
-        private void DrawTableColumnSettings()
+        private void DrawTableColumnSettings(string? fixedSection = null)
         {
             config.TableColumns ??= new();
             var available = ImGui.GetContentRegionAvail().X;
             var resetWidth = ImGui.CalcTextSize("Reset columns").X + ImGui.GetStyle().FramePadding.X * 2;
-            var inlineReset = available >= resetWidth + ImGui.GetFontSize() * 10;
-            ImGui.SetNextItemWidth(inlineReset ? available - resetWidth - ImGui.GetStyle().ItemSpacing.X : available);
-            if (ImGui.Combo("##ColumnSettingsTable", ref settingsTableIndex, TableSettingsOrder, TableSettingsOrder.Length))
+            var inlineReset = fixedSection == null && available >= resetWidth + ImGui.GetFontSize() * 10;
+            if (fixedSection == null)
             {
-                draggedColumnTable = null;
-                draggedColumnId = null;
+                ImGui.SetNextItemWidth(inlineReset ? available - resetWidth - ImGui.GetStyle().ItemSpacing.X : available);
+                if (ImGui.Combo("##ColumnSettingsTable", ref settingsTableIndex, TableSettingsOrder, TableSettingsOrder.Length))
+                {
+                    draggedColumnTable = null;
+                    draggedColumnId = null;
+                }
             }
-            var section = TableSettingsOrder[settingsTableIndex];
+            var section = fixedSection ?? TableSettingsOrder[settingsTableIndex];
             var statistics = section == "Statistics";
             var table = statistics ? "Statistics: Race" : section;
             var columns = TableColumnOptions[table];
