@@ -271,6 +271,26 @@ namespace MentorRouletteTracker
             finally { ImGui.PopID(); }
         }
 
+        private string historyDutySearch = string.Empty;
+        private (string? Name, string? World)? historySearchPlayer;
+        private List<PlayerEncounter>? historySearchSource;
+        private string? historySearchQuery;
+        private List<PlayerEncounter> historySearchResults = new();
+
+        private List<PlayerEncounter> GetHistorySearchResults(List<PlayerEncounter> encounters)
+        {
+            var query = historyDutySearch.Trim();
+            if (ReferenceEquals(historySearchSource, encounters) && historySearchQuery == query)
+                return historySearchResults;
+
+            historySearchResults = query.Length == 0 ? encounters : encounters
+                .Where(entry => entry.Record.DutyName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            historySearchSource = encounters;
+            historySearchQuery = query;
+            return historySearchResults;
+        }
+
         private void DrawPlayerHistory(PeopleTableRow? selected)
         {
             ImGui.SetNextWindowSize(new Vector2(760, 440), ImGuiCond.FirstUseEver);
@@ -286,6 +306,31 @@ namespace MentorRouletteTracker
                     ImGui.Separator();
                     ImGui.Spacing();
 
+                    var playerKey = (historyPlayerName, historyPlayerWorld);
+                    var resetScroll = historySearchPlayer != playerKey;
+                    if (resetScroll)
+                    {
+                        historySearchPlayer = playerKey;
+                        historyDutySearch = string.Empty;
+                    }
+                    var clearWidth = ImGui.CalcTextSize("Clear").X + ImGui.GetStyle().FramePadding.X * 2;
+                    ImGui.SetNextItemWidth(Math.Max(1, ImGui.GetContentRegionAvail().X -
+                        clearWidth - ImGui.GetStyle().ItemSpacing.X));
+                    resetScroll |= ImGui.InputTextWithHint("##HistoryDutySearch", "Search duties...",
+                        ref historyDutySearch, 256);
+                    ImGui.SameLine();
+                    ImGui.BeginDisabled(historyDutySearch.Length == 0);
+                    try
+                    {
+                        if (ImGui.Button("Clear"))
+                        {
+                            historyDutySearch = string.Empty;
+                            resetScroll = true;
+                        }
+                    }
+                    finally { ImGui.EndDisabled(); }
+                    ImGui.Spacing();
+
                     if (selected == null || selected.Encounters.Count == 0)
                     {
                         ImGui.TextDisabled(historyUsesAllRecords ? "No recorded duties with this player."
@@ -296,14 +341,24 @@ namespace MentorRouletteTracker
                         ImGui.Text($"Encounters: {selected.TimesSeen}    Known death counts: {selected.KnownDeathEncounters}    Total deaths: {selected.TotalDeaths?.ToString() ?? "-"}    Average: {selected.AverageDeaths?.ToString("F2") ?? "-"}");
                         ImGui.Spacing();
 
-                        if (BeginStyledTable(
+                        var history = GetHistorySearchResults(selected.Encounters);
+                        if (!string.IsNullOrWhiteSpace(historyDutySearch))
+                        {
+                            ImGui.TextDisabled($"Showing {history.Count} of {selected.Encounters.Count} duties");
+                            ImGui.Spacing();
+                        }
+                        if (history.Count == 0)
+                        {
+                            ImGui.TextUnformatted("No duties match your search.");
+                        }
+                        else if (BeginStyledTable(
                             "playerHistoryTable", 5,
                             ImGuiTableFlags.Borders |
                             ImGuiTableFlags.RowBg |
                             ImGuiTableFlags.ScrollY |
                             ImGuiTableFlags.Resizable |
                             ImGuiTableFlags.SizingStretchProp,
-                            new Vector2(0, FittedTableHeight("playerHistoryTable", selected.Encounters.Count,
+                            new Vector2(0, FittedTableHeight("playerHistoryTable", history.Count,
                                 maxHeight: Math.Max(1, ImGui.GetContentRegionAvail().Y)))))
                         {
                             try
@@ -315,7 +370,7 @@ namespace MentorRouletteTracker
                                 ImGui.TableSetupColumn("Deaths");
                                 ImGui.TableHeadersRow();
 
-                                var history = selected.Encounters;
+                                if (resetScroll) ImGui.SetScrollY(0);
 
                                 var clipper = ImGui.ImGuiListClipper();
                                 try
