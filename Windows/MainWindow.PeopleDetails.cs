@@ -93,7 +93,15 @@ public partial class MainWindow
         if (fullHistoryKey == key)
             return fullHistoryPlayer;
 
-        var identity = PlayerIdentityLinks.Resolve(config, historyPlayerName ?? "", historyPlayerWorld ?? "");
+        fullHistoryPlayer = BuildFullPlayerHistory(historyPlayerName ?? "", historyPlayerWorld ?? "");
+        fullHistoryKey = key;
+        return fullHistoryPlayer;
+    }
+
+    private PeopleTableRow? BuildFullPlayerHistory(string name, string world)
+    {
+        var history = config.History;
+        var identity = PlayerIdentityLinks.Resolve(config, name, world);
         var encounters = history.Records.Select(record => new
             {
                 Record = record,
@@ -109,9 +117,7 @@ public partial class MainWindow
             Encounters = encounters,
             Overview = new PlayerOverview(0, 0, 0, 0, 0)
         };
-        fullHistoryPlayer = GetPeopleRows(data).FirstOrDefault();
-        fullHistoryKey = key;
-        return fullHistoryPlayer;
+        return GetPeopleRows(data).FirstOrDefault();
     }
 
     private void OpenPeopleHistoryWindow(PeopleTableRow player)

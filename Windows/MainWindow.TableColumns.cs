@@ -38,6 +38,14 @@ namespace MentorRouletteTracker
                 PvpDamagePerMinuteColumn("Your PvP damage / min"), ..PvpSupportRateColumns("Your PvP damage taken / min", "Your PvP healing / min"),
                 PvpDeathsPerMinuteColumn()
             ],
+            ["Familiar Players"] =
+            [
+                new("name", "Player", Required: true), new("world", "Home World"),
+                new("duties", "Duties Together"), new("job", "Last Job", false),
+                new("race", "Race", false), new("gender", "Gender", false),
+                new("deaths", "Total Deaths", false), new("last", "Last Seen", false),
+                ..PvpStatisticColumns()
+            ],
             ["People"] =
             [
                 new("name", "Name", Required: true), new("world", "World"), new("race", "Race"),
@@ -391,7 +399,7 @@ namespace MentorRouletteTracker
 
         private int settingsTableIndex;
         private static readonly string[] TableSettingsOrder =
-            ["PvP records", "Records", "People", "Statistics", "Duty Analysis"];
+            ["PvP records", "Records", "People", "Familiar Players", "Statistics", "Duty Analysis"];
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {
