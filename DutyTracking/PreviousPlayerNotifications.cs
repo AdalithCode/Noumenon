@@ -65,7 +65,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             announced = false;
         }
 
-        if (!config.NotifyPreviousPlayers || !config.StorageAvailable || active == null ||
+        if ((!config.NotifyPreviousPlayers && !config.AutoOpenPartyPlayers) || !config.StorageAvailable || active == null ||
             !condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BetweenAreas] ||
             condition[ConditionFlag.BetweenAreas51] || objectTable.LocalPlayer == null)
         {
@@ -123,22 +123,24 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             (knownCount == 0 && !config.IncludeNewPartyPlayers))
             return;
 
+        announced = true;
         var partyHistory = familiarPlayers.AsReadOnly();
+        if (config.AutoOpenPartyPlayers)
+            openHistory(partyHistory);
+        if (!config.NotifyPreviousPlayers)
+            return;
         var link = chat.AddChatLinkHandler(++nextLinkId, (_, _) =>
         {
             if (config.StorageAvailable)
                 openHistory(partyHistory);
         });
         links.Add(link);
-        var label = config.IncludeNewPartyPlayers
-            ? $"{partyHistory.Count} other party members"
-            : knownCount == 1 ? "1 familiar player" : $"{knownCount} familiar players";
+        var label = knownCount == 1 ? "1 player met before" : $"{knownCount} players met before";
         var message = new SeStringBuilder()
-            .AddText($"[Noumenon] {label}. ")
+            .AddText($"[Noumenon] Party info loaded, {label}. ")
             .Add(link).AddUiForeground(35).AddText("[View players]").AddUiForegroundOff()
             .Add(RawPayload.LinkTerminator).Build();
         chat.Print(message);
-        announced = true;
     }
 
     private bool IsPartyReadyForAnnouncement(HashSet<(string Name, string World)> roster,

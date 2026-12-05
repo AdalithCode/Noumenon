@@ -157,12 +157,27 @@ namespace MentorRouletteTracker
             }
 
             ImGui.Spacing();
-            bool notifyPreviousPlayers = config.NotifyPreviousPlayers;
-            if (ImGui.Checkbox("Notify when you meet a previous player", ref notifyPreviousPlayers))
+            ImGui.TextUnformatted("Party player info");
+            var partyDisplay = (config.NotifyPreviousPlayers ? 1 : 0) +
+                (config.AutoOpenPartyPlayers ? 2 : 0);
+            ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 22));
+            if (ImGui.Combo("##PartyPlayerDisplay", ref partyDisplay,
+                    ["Off", "Chat message", "Automatically open window", "Chat message + open window"], 4))
             {
-                config.NotifyPreviousPlayers = notifyPreviousPlayers;
+                config.NotifyPreviousPlayers = (partyDisplay & 1) != 0;
+                config.AutoOpenPartyPlayers = (partyDisplay & 2) != 0;
                 config.Save();
             }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Show party players once per duty, after the party has had time to load.");
+            var includeNew = config.IncludeNewPartyPlayers;
+            if (ImGui.Checkbox("Include new players", ref includeNew))
+            {
+                config.IncludeNewPartyPlayers = includeNew;
+                config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Include party members you haven't recorded duties with yet.");
             ImGui.Spacing();
             var playerTrackAvailable = PlayerTrackImporter?.Available == true;
             DrawPlayerTrackStatus();
