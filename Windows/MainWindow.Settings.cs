@@ -164,7 +164,9 @@ namespace MentorRouletteTracker
                 config.Save();
             }
             ImGui.Spacing();
-            ImGui.BeginDisabled(PlayerTrackImporter?.Available != true);
+            var playerTrackAvailable = PlayerTrackImporter?.Available == true;
+            DrawPlayerTrackStatus();
+            ImGui.BeginDisabled(!playerTrackAvailable);
             try
             {
                 if (ImGui.Button("Import PlayerTrack name changes"))
@@ -229,9 +231,21 @@ namespace MentorRouletteTracker
                 ImGui.PopStyleColor();
         }
 
-        private void DrawPvpStatsStatus()
+        private void DrawPlayerTrackStatus()
         {
-            var enabled = tracker.PvpTrackingAvailable;
+            var playerTrackAvailable = PlayerTrackImporter?.Available == true;
+            DrawIntegrationStatus("PlayerTrackStatus", "PlayerTrack", playerTrackAvailable);
+            ImGui.TextWrapped("Optional. Update a player to their new name or home world by importing PlayerTrack's known changes.");
+            if (!playerTrackAvailable && config.PlayerTrackAliases.Count > 0)
+                ImGui.TextWrapped("Your saved player links are still active.");
+            if (ImGui.Button("Open PlayerTrack repository", new Vector2(
+                    Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 24), ImGui.GetFrameHeight() * 1.4f)))
+                Dalamud.Utility.Util.OpenLink("https://github.com/Infiziert90/PlayerTrack");
+            ImGui.Spacing();
+        }
+
+        private static void DrawIntegrationStatus(string id, string name, bool enabled)
+        {
             ImGui.PushStyleColor(ImGuiCol.ChildBg, enabled ? new Vector4(0.06f, 0.20f, 0.09f, 1f) : new Vector4(0.24f, 0.06f, 0.05f, 1f));
             try
             {
@@ -240,10 +254,10 @@ namespace MentorRouletteTracker
                 {
                     try
                     {
-                        if (ImGui.BeginChild("PvpStatsStatus", new Vector2(0, ImGui.GetTextLineHeight() + 10), true,
+                        if (ImGui.BeginChild(id, new Vector2(0, ImGui.GetTextLineHeight() + 10), true,
                             ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
                             ImGui.TextColored(enabled ? new Vector4(0.45f, 1f, 0.55f, 1f) : new Vector4(1f, 0.45f, 0.40f, 1f),
-                                enabled ? "PvP Tracker enabled" : "PvP Tracker unavailable");
+                                enabled ? $"{name} enabled" : $"{name} unavailable");
                     }
                     finally
                     {
@@ -259,6 +273,12 @@ namespace MentorRouletteTracker
             {
                 ImGui.PopStyleColor();
             }
+        }
+
+        private void DrawPvpStatsStatus()
+        {
+            var enabled = tracker.PvpTrackingAvailable;
+            DrawIntegrationStatus("PvpStatsStatus", "PvP Tracker", enabled);
             ImGui.TextWrapped(enabled
                 ? "PvP Tracker supplies each match's player list, scores, and results to Noumenon."
                 : "Enable PvP Tracker in /xlplugins to record PvP matches. Its repository has installation instructions.");

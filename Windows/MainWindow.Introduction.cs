@@ -55,6 +55,12 @@ public partial class MainWindow
             DrawPvpStatsStatus();
             ImGui.TextWrapped("PvE recording works without PvP Tracker. PvP recording stays off until that plugin is enabled.");
             ImGui.Spacing();
+            ImGui.Separator();
+            DrawSectionHeading("Player name changes");
+            ImGui.Spacing();
+            DrawPlayerTrackStatus();
+            ImGui.TextWrapped("Import name changes under Settings → Player Tracking.");
+            ImGui.Spacing();
             ImGui.TextWrapped("Use /noumenon or /nom to open this window. /lastduty opens your latest recorded duty.");
             ImGui.Spacing();
             if (ImGui.Button("Got it")) FinishIntroduction();
