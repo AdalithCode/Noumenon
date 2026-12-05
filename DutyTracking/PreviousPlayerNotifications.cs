@@ -19,7 +19,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private DutyRecord? duty;
     private readonly HashSet<(string Name, string World)> notified = new();
     private readonly Dictionary<(string Name, string World), int> previousDuties = new();
-    private (long Version, int Count)? historyKey;
+    private (long Version, int Count, Dictionary<string, string> Aliases)? historyKey;
     private DateTime nextCheck;
     private readonly Action<IReadOnlyList<PreviousPartyPlayer>> openHistory;
     private readonly List<DalamudLinkPayload> links = new();
@@ -67,7 +67,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             return;
 
         var history = config.History;
-        var key = (history.ChangeVersion, history.Records.Count);
+        var key = (history.ChangeVersion, history.Records.Count, config.PlayerTrackAliases);
         if (historyKey != key)
         {
             previousDuties.Clear();
@@ -78,7 +78,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
                 var players = record.Party
                     .Where(player => !string.IsNullOrWhiteSpace(player.Name) &&
                                      !string.IsNullOrWhiteSpace(player.World))
-                    .Select(player => (player.Name, player.World)).Distinct();
+                    .Select(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World)).Distinct();
                 foreach (var player in players)
                     previousDuties[player] = previousDuties.GetValueOrDefault(player) + 1;
             }
@@ -90,11 +90,12 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             if (member.World.RowId == 0 || !member.World.IsValid)
                 continue;
             var player = (Name: member.Name.TextValue, World: member.World.Value.Name.ExtractText());
+            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
             if (string.IsNullOrWhiteSpace(player.Name) ||
                 (player.Name == active.RecorderName && player.World == active.RecorderWorld) ||
-                !notified.Add(player))
+                !notified.Add(identity))
                 continue;
-            if (!previousDuties.TryGetValue(player, out var count))
+            if (!previousDuties.TryGetValue(identity, out var count))
                 continue;
 
             familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));

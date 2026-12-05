@@ -151,8 +151,9 @@ namespace MentorRouletteTracker
 
             var name = target.TargetName;
             var world = target.TargetHomeWorld.Value.Name.ExtractText();
+            var identity = PlayerIdentityLinks.Resolve(config, name, world);
             if (!config.History.Records.Any(record =>
-                    record.Party.Any(player => player.Name == name && player.World == world)))
+                    record.Party.Any(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World) == identity)))
                 return;
 
             args.AddMenuItem(new MenuItem

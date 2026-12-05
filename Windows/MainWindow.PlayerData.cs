@@ -13,6 +13,7 @@ namespace MentorRouletteTracker
 
         private sealed class PlayerViewData
         {
+            public bool LinkPlayerIdentities { get; init; }
             public required List<DutyRecord> Records { get; init; }
             public required List<PlayerEncounter> Encounters { get; init; }
             public required PlayerOverview Overview { get; init; }

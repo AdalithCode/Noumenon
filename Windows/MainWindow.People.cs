@@ -87,7 +87,9 @@ namespace MentorRouletteTracker
                 return data.People;
 
             var people = data.Encounters
-                .GroupBy(x => (x.Player.Name, x.Player.World))
+                .GroupBy(x => data.LinkPlayerIdentities
+                    ? PlayerIdentityLinks.Resolve(config, x.Player.Name, x.Player.World)
+                    : (x.Player.Name, x.Player.World))
                 .Select(group =>
                 {
                     var entries = group.ToList();

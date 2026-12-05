@@ -1,3 +1,4 @@
+using MentorRouletteTracker.DutyTracking;
 using Dalamud.Bindings.ImGui;
 using System.Numerics;
 
@@ -72,7 +73,7 @@ public partial class MainWindow
     }
 
     private bool historyUsesAllRecords;
-    private (string? Name, string? World, long Version, int Count, bool RecentRace)? fullHistoryKey;
+    private (string? Name, string? World, long Version, int Count, bool RecentRace, Dictionary<string, string> Aliases)? fullHistoryKey;
     private PeopleTableRow? fullHistoryPlayer;
 
     public void OpenPlayerHistory(string name, string world)
@@ -87,21 +88,23 @@ public partial class MainWindow
     {
         var history = config.History;
         var key = (historyPlayerName, historyPlayerWorld, history.ChangeVersion,
-            history.Records.Count, config.UseMostRecentPlayerRace);
+            history.Records.Count, config.UseMostRecentPlayerRace, config.PlayerTrackAliases);
         if (fullHistoryKey == key)
             return fullHistoryPlayer;
 
+        var identity = PlayerIdentityLinks.Resolve(config, historyPlayerName ?? "", historyPlayerWorld ?? "");
         var encounters = history.Records.Select(record => new
             {
                 Record = record,
                 Player = record.Party.FirstOrDefault(player =>
-                    player.Name == historyPlayerName && player.World == historyPlayerWorld)
+                    PlayerIdentityLinks.Resolve(config, player.Name, player.World) == identity)
             })
             .Where(entry => entry.Player != null)
             .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! })
             .ToList();
         var data = new PlayerViewData
         {
+            LinkPlayerIdentities = true,
             Records = encounters.Select(entry => entry.Record).ToList(),
             Encounters = encounters,
             Overview = new PlayerOverview(0, 0, 0, 0, 0)
