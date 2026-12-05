@@ -77,6 +77,14 @@ open its details or right-click it and choose **Fix missing data**. You can corr
 the recording character, player list, and missing PvP information. Leave scores
 you don't know blank.
 
+## Player name changes
+
+Optional [PlayerTrack](https://github.com/Infiziert90/PlayerTrack) support uses its
+name and home world history to connect players to their new names. Enable
+PlayerTrack, then use **Import PlayerTrack name changes** under
+**Settings → Player Tracking**. Import again to pick up changes it learns later.
+Saved imports keep working if PlayerTrack is disabled.
+
 ## Screenshots
 
 ### Records and duty details

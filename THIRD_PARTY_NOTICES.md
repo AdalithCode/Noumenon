@@ -30,6 +30,38 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## [PlayerTrack](https://github.com/Infiziert90/PlayerTrack)
+
+PlayerTrack supplies the name and home world history used by Noumenon's optional
+player-link import through its `PlayerTrack.GetAllPlayerNameWorldHistories` IPC channel.
+
+- Original project: https://github.com/Infiziert90/PlayerTrack
+- License source: https://github.com/Infiziert90/PlayerTrack/blob/master/LICENSE
+
+The upstream license is reproduced below, including its original copyright line.
+
+MIT License
+
+Copyright (c) 2025 Infi, kalilistic
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## LiteDB 5.0.21
 
 Source: https://github.com/mbdavid/LiteDB/tree/391cc9318c5be6e56cb71b3ce14b1ed9cb324763
