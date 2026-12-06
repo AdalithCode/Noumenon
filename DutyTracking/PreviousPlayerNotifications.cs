@@ -6,7 +6,10 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace MentorRouletteTracker.DutyTracking;
 
-internal sealed record PreviousPartyPlayer(string Name, string World, int Duties);
+internal sealed record PreviousPartyPlayer(string Name, string World, int Duties)
+{
+    public bool IsAlliance { get; init; }
+}
 
 internal sealed class PreviousPlayerNotifications : IDisposable
 {
@@ -101,6 +104,8 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         var members = partyList.OrderBy(member =>
             hudOrder.GetValueOrDefault((ulong)member.ContentId, int.MaxValue)).ToList();
         var complete = members.Count == partyList.Length;
+        var partyContentIds = members.Select(member => member.ContentId).ToHashSet();
+        var alliancePlayers = new Dictionary<(string Name, string World), bool>();
         if (config.TrackAllianceMembers && partyList.IsAlliance)
         {
             for (var slot = 0; slot < 20; slot++)
@@ -128,7 +133,9 @@ internal sealed class PreviousPlayerNotifications : IDisposable
                 continue;
             }
             roster.Add(player);
-            partyOrder.TryAdd(PlayerIdentityLinks.Resolve(config, player.Name, player.World), partyOrder.Count);
+            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+            partyOrder.TryAdd(identity, partyOrder.Count);
+            alliancePlayers.TryAdd(identity, !partyContentIds.Contains(member.ContentId));
         }
         var ready = IsPartyReadyForAnnouncement(roster, complete, DateTime.UtcNow);
         if (!announced)
@@ -144,9 +151,19 @@ internal sealed class PreviousPlayerNotifications : IDisposable
                 !notified.Add(identity))
                 continue;
             var count = previousDuties.GetValueOrDefault(identity);
-            familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
+            familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count)
+            {
+                IsAlliance = alliancePlayers.GetValueOrDefault(identity)
+            });
         }
 
+        for (var index = 0; index < familiarPlayers.Count; index++)
+        {
+            var player = familiarPlayers[index];
+            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+            if (alliancePlayers.TryGetValue(identity, out var isAlliance) && player.IsAlliance != isAlliance)
+                familiarPlayers[index] = player with { IsAlliance = isAlliance };
+        }
         familiarPlayers.Sort((left, right) =>
             partyOrder.GetValueOrDefault(PlayerIdentityLinks.Resolve(config, left.Name, left.World), int.MaxValue)
                 .CompareTo(partyOrder.GetValueOrDefault(
