@@ -8,11 +8,13 @@ public partial class MainWindow
 {
     private bool showPreviousParty;
     private bool focusPreviousParty;
+    private DutyRecord? previousPartyDuty;
     private IReadOnlyList<PreviousPartyPlayer> previousParty = Array.Empty<PreviousPartyPlayer>();
 
     internal void OpenPreviousParty(IReadOnlyList<PreviousPartyPlayer> players)
     {
         previousParty = players;
+        previousPartyDuty = tracker?.ActiveDuty;
         showPreviousParty = true;
         focusPreviousParty = true;
     }
@@ -40,6 +42,12 @@ public partial class MainWindow
 
     private void DrawPreviousPartyWindow()
     {
+        if (previousPartyDuty?.Completed == true)
+        {
+            showPreviousParty = false;
+            focusPreviousParty = false;
+            previousPartyDuty = null;
+        }
         if (!showPreviousParty) return;
         ImGui.SetNextWindowSize(new Vector2(480, 0), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(ImGui.GetFontSize() * 26, 0),
