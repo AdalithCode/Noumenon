@@ -203,7 +203,7 @@ namespace MentorRouletteTracker
                 config.Save();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Show party players once per duty, after the party has had time to load.");
+                ImGui.SetTooltip("Show party info once per duty, after players have had time to load. Includes your alliance when Track alliance members is on.");
             ImGui.Spacing();
             var includeNew = config.IncludeNewPartyPlayers;
             if (DrawSettingsCheckbox("Include new players", ref includeNew))
@@ -212,7 +212,7 @@ namespace MentorRouletteTracker
                 config.Save();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Include party members you haven't recorded duties with yet.");
+                ImGui.SetTooltip("Include party and alliance members you haven't recorded duties with yet.");
             var showPvpInPve = config.ShowPartyPvpOptionsInPve;
             if (DrawSettingsCheckbox("Show PvP options in PvE instances", ref showPvpInPve))
             {

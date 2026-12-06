@@ -98,17 +98,39 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         var roster = new HashSet<(string Name, string World)>();
         var partyOrder = new Dictionary<(string Name, string World), int>();
         var hudOrder = ReadPartyListOrder();
-        foreach (var member in partyList.OrderBy(member =>
-                     hudOrder.GetValueOrDefault((ulong)member.ContentId, int.MaxValue)))
+        var members = partyList.OrderBy(member =>
+            hudOrder.GetValueOrDefault((ulong)member.ContentId, int.MaxValue)).ToList();
+        var complete = members.Count == partyList.Length;
+        if (config.TrackAllianceMembers && partyList.IsAlliance)
+        {
+            for (var slot = 0; slot < 20; slot++)
+            {
+                var address = partyList.GetAllianceMemberAddress(slot);
+                if (address == nint.Zero)
+                    continue;
+                var member = partyList.CreateAllianceMemberReference(address);
+                if (member != null && member.ContentId != 0)
+                    members.Add(member);
+            }
+        }
+        foreach (var member in members)
         {
             if (member.World.RowId == 0 || !member.World.IsValid ||
                 string.IsNullOrWhiteSpace(member.Name.TextValue))
+            {
+                complete = false;
                 continue;
-            var player = (member.Name.TextValue, member.World.Value.Name.ExtractText());
+            }
+            var player = (Name: member.Name.TextValue, World: member.World.Value.Name.ExtractText());
+            if (string.IsNullOrWhiteSpace(player.World))
+            {
+                complete = false;
+                continue;
+            }
             roster.Add(player);
-            partyOrder.TryAdd(PlayerIdentityLinks.Resolve(config, player.Item1, player.Item2), partyOrder.Count);
+            partyOrder.TryAdd(PlayerIdentityLinks.Resolve(config, player.Name, player.World), partyOrder.Count);
         }
-        var ready = IsPartyReadyForAnnouncement(roster, roster.Count == partyList.Length, DateTime.UtcNow);
+        var ready = IsPartyReadyForAnnouncement(roster, complete, DateTime.UtcNow);
         if (!announced)
         {
             // The initial message should describe the latest party, including anyone still loading in.
