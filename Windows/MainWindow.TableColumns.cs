@@ -141,11 +141,12 @@ namespace MentorRouletteTracker
         }
 
         private bool BeginConfiguredTable(string table, string id, bool verticalScroll = false,
-            float height = 0, bool showDetail = false, int? fitRows = null)
+            float height = 0, bool showDetail = false, int? fitRows = null, bool includePvp = true)
         {
             var visibleCount = TableColumnOptions[table].Select((column, index) => index)
-                .Count(index => IsTableColumnVisible(table, index) &&
+                .Count(index => IsTableColumnVisible(table, index) && (includePvp || PvpColumnRank(table, TableColumnOptions[table][index].Id) < 0) &&
                     (!table.StartsWith("Statistics: ", StringComparison.Ordinal) || index != 1 || showDetail));
+            if (!includePvp) id += "##NoPvp";
             var availableWidth = Math.Max(1f, ImGui.GetContentRegionAvail().X);
             var minimumWidth = ImGui.GetFontSize() * (9f + Math.Max(0, visibleCount - 1) * 4.25f);
             var horizontalScroll = minimumWidth > availableWidth;
@@ -318,13 +319,13 @@ namespace MentorRouletteTracker
                 : column.DefaultVisible;
         }
 
-        private void SetupConfiguredColumns(string table, string? groupLabel = null, bool showDetail = false, bool scrollable = false)
+        private void SetupConfiguredColumns(string table, string? groupLabel = null, bool showDetail = false, bool scrollable = false, bool includePvp = true)
         {
             var columns = TableColumnOptions[table];
             var labels = new string[columns.Length];
             foreach (var i in configuredColumnOrder ?? Enumerable.Range(0, columns.Length).ToArray())
             {
-                var visible = IsTableColumnVisible(table, i) &&
+                var visible = IsTableColumnVisible(table, i) && (includePvp || PvpColumnRank(table, columns[i].Id) < 0) &&
                     (!table.StartsWith("Statistics: ", StringComparison.Ordinal) || i != 1 || showDetail);
                 var flags = visible ? ImGuiTableColumnFlags.None : ImGuiTableColumnFlags.Disabled;
                 flags |= ImGuiTableColumnFlags.WidthStretch;
@@ -517,8 +518,7 @@ namespace MentorRouletteTracker
             var tables = statistics
                 ? TableColumnOptions.Keys.Where(key => key.StartsWith("Statistics: ", StringComparison.Ordinal)).ToArray()
                 : new[] { table };
-            if (inlineReset) ImGui.SameLine();
-            if (ImGui.SmallButton("Reset columns"))
+            void ResetColumns()
             {
                 foreach (var target in tables)
                 {
@@ -526,6 +526,12 @@ namespace MentorRouletteTracker
                     config.TableColumnOrder?.Remove(target);
                 }
                 config.Save();
+            }
+            if (fixedSection == null)
+            {
+                if (inlineReset) ImGui.SameLine();
+                if (ImGui.SmallButton("Reset columns"))
+                    ResetColumns();
             }
             ImGui.PushTextWrapPos();
             try
@@ -566,6 +572,12 @@ namespace MentorRouletteTracker
                 }
             }
             finally { ImGui.PopID(); }
+            if (fixedSection != null)
+            {
+                ImGui.Spacing();
+                if (ImGui.SmallButton("Reset columns"))
+                    ResetColumns();
+            }
         }
     }
 }

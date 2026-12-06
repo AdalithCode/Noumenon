@@ -191,10 +191,10 @@ namespace MentorRouletteTracker
 
         private void DrawPartyPlayerInfoSettings()
         {
-            ImGui.TextUnformatted("Display");
+            DrawSettingsGroupHeading("Display");
             var partyDisplay = (config.NotifyPreviousPlayers ? 1 : 0) +
                 (config.AutoOpenPartyPlayers ? 2 : 0);
-            ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 22));
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
             if (ImGui.Combo("##PartyPlayerDisplay", ref partyDisplay,
                     ["Off", "Chat message", "Automatically open window", "Chat message + open window"], 4))
             {
@@ -204,16 +204,26 @@ namespace MentorRouletteTracker
             }
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Show party players once per duty, after the party has had time to load.");
+            ImGui.Spacing();
             var includeNew = config.IncludeNewPartyPlayers;
-            if (ImGui.Checkbox("Include new players", ref includeNew))
+            if (DrawSettingsCheckbox("Include new players", ref includeNew))
             {
                 config.IncludeNewPartyPlayers = includeNew;
                 config.Save();
             }
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Include party members you haven't recorded duties with yet.");
+            var showPvpInPve = config.ShowPartyPvpOptionsInPve;
+            if (DrawSettingsCheckbox("Show PvP options in PvE instances", ref showPvpInPve))
+            {
+                config.ShowPartyPvpOptionsInPve = showPvpInPve;
+                config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Show your selected PvP columns in Party Player Info during PvE duties too.");
 
             ImGui.Spacing();
+            DrawSettingsGroupHeading("Duty types");
             ImGui.TextDisabled("Choose which duties show party player info.");
             ImGui.Spacing();
             DrawDutyTypeOptions(SettingsContentTypes, config.PartyInfoContentTypeIds,

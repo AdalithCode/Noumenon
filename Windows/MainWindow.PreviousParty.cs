@@ -63,12 +63,13 @@ public partial class MainWindow
                 return;
             }
 
+            var includePvp = config.ShowPartyPvpOptionsInPve || tracker?.ActiveContentTypeId == 6;
             if (!BeginConfiguredTable("Familiar Players", "FamiliarPlayers", verticalScroll: true,
-                    height: ImGui.GetTextLineHeightWithSpacing() * 10, fitRows: visiblePlayers.Count))
+                    height: ImGui.GetTextLineHeightWithSpacing() * 10, fitRows: visiblePlayers.Count, includePvp: includePvp))
                 return;
             try
             {
-                SetupConfiguredColumns("Familiar Players", scrollable: true);
+                SetupConfiguredColumns("Familiar Players", scrollable: true, includePvp: includePvp);
                 var sortSpecs = ImGui.TableGetSortSpecs();
                 var column = sortSpecs.SpecsCount > 0 ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
                 var ascending = sortSpecs.SpecsCount == 0 ||
@@ -87,7 +88,7 @@ public partial class MainWindow
                         ? PvpTableStatisticValue(pvp, column - 8) : null,
                     _ => DisplayPlayerName(player.Name, player.World)
                 }, ascending, player => DisplayPlayerName(player.Name, player.World));
-                var showPvp = Enumerable.Range(8, 18).Any(index => IsTableColumnVisible("Familiar Players", index));
+                var showPvp = includePvp && Enumerable.Range(8, 18).Any(index => IsTableColumnVisible("Familiar Players", index));
                 sortSpecs.SpecsDirty = false;
                 foreach (var player in players)
                 {
