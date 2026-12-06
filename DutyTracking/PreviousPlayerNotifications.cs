@@ -66,6 +66,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         }
 
         if ((!config.NotifyPreviousPlayers && !config.AutoOpenPartyPlayers) || !config.StorageAvailable || active == null ||
+            tracker.ActiveContentTypeId is not { } contentType || !config.PartyInfoContentTypeIds.Contains(contentType) ||
             !condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BetweenAreas] ||
             condition[ConditionFlag.BetweenAreas51] || objectTable.LocalPlayer == null)
         {

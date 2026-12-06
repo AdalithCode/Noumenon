@@ -67,6 +67,7 @@ public partial class MainWindow
         "By duty" => "By Duty",
         "Duty recording" => "Duty Recording",
         "Player tracking" => "Player Tracking",
+        "Party player info" => "Party Player Info",
         "Duty timer" => "Duty Timer",
         "Table columns" => "Table Columns",
         "History & exports" => "History & Exports",

@@ -214,6 +214,11 @@ namespace MentorRouletteTracker
                 ImGui.SetTooltip("Include party members you haven't recorded duties with yet.");
 
             ImGui.Spacing();
+            ImGui.TextDisabled("Choose which duties show party player info.");
+            ImGui.Spacing();
+            DrawDutyTypeOptions(SettingsContentTypes, config.PartyInfoContentTypeIds,
+                "PartyInfoDutyTypes", "PartyInfo");
+            ImGui.Spacing();
             DrawSettingsGroupHeading("Table columns");
             DrawTableColumnSettings("Familiar Players");
         }
@@ -556,13 +561,22 @@ namespace MentorRouletteTracker
 
         private void DrawDutyTypeOptions((uint Id, string Name)[] contentTypes, bool timer)
         {
+            DrawDutyTypeOptions(contentTypes,
+                timer ? config.TimerVisibleContentTypeIds : config.TrackedContentTypeIds,
+                timer ? "TimerDutyTypes" : "RecordingDutyTypes",
+                timer ? "TimerVisibility" : "DutyTracking");
+        }
+
+        private void DrawDutyTypeOptions((uint Id, string Name)[] contentTypes, List<uint> selected,
+            string tableId, string checkboxId)
+        {
             var minimumWidth = contentTypes.Max(type => ImGui.CalcTextSize(type.Name).X) +
                 ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + 16;
             var columns = Math.Clamp((int)(ImGui.GetContentRegionAvail().X / Math.Max(1, minimumWidth)), 1, 3);
             ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(6, 4));
             try
             {
-                if (!ImGui.BeginTable(timer ? "TimerDutyTypes" : "RecordingDutyTypes", columns, ImGuiTableFlags.SizingStretchSame)) return;
+                if (!ImGui.BeginTable(tableId, columns, ImGuiTableFlags.SizingStretchSame)) return;
                 try
                 {
                     foreach (var contentType in contentTypes.OrderBy(type => Array.IndexOf(OrderedDutyTypes, type.Name)))
@@ -571,9 +585,8 @@ namespace MentorRouletteTracker
                         var disabled = BeginPvpControl(contentType.Id == 6);
                         try
                         {
-                            var selected = timer ? config.TimerVisibleContentTypeIds : config.TrackedContentTypeIds;
                             var enabled = selected.Contains(contentType.Id);
-                            if (ImGui.Checkbox($"{contentType.Name}##{(timer ? "TimerVisibility" : "DutyTracking")}", ref enabled))
+                            if (ImGui.Checkbox($"{contentType.Name}##{checkboxId}", ref enabled))
                             {
                                 if (enabled) selected.Add(contentType.Id);
                                 else selected.Remove(contentType.Id);

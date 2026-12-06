@@ -19,6 +19,8 @@ namespace MentorRouletteTracker
         public bool NotifyPreviousPlayers { get; set; }
         public bool AutoOpenPartyPlayers { get; set; }
         public bool IncludeNewPartyPlayers { get; set; }
+        [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]
+        public List<uint> PartyInfoContentTypeIds { get; set; } = [2, 3, 4, 5, 6, 21, 28, 30, 37];
         public Dictionary<string, string> PlayerTrackAliases { get; set; } = new();
         public bool TrackPvpEnemies { get; set; } = true;
         public bool AnonymousMode { get; set; }
