@@ -74,7 +74,7 @@ public partial class MainWindow
                 var column = sortSpecs.SpecsCount > 0 ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
                 var ascending = sortSpecs.SpecsCount == 0 ||
                     sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
-                var players = SortTableRows(visiblePlayers, player => column switch
+                var players = sortSpecs.SpecsCount == 0 ? visiblePlayers : SortTableRows(visiblePlayers, player => column switch
                 {
                     0 => DisplayPlayerName(player.Name, player.World),
                     1 => DisplayPlayerWorld(player.World),

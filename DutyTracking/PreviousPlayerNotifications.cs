@@ -2,6 +2,7 @@ using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
 namespace MentorRouletteTracker.DutyTracking;
 
@@ -95,12 +96,17 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         }
 
         var roster = new HashSet<(string Name, string World)>();
-        foreach (var member in partyList)
+        var partyOrder = new Dictionary<(string Name, string World), int>();
+        var hudOrder = ReadPartyListOrder();
+        foreach (var member in partyList.OrderBy(member =>
+                     hudOrder.GetValueOrDefault((ulong)member.ContentId, int.MaxValue)))
         {
             if (member.World.RowId == 0 || !member.World.IsValid ||
                 string.IsNullOrWhiteSpace(member.Name.TextValue))
                 continue;
-            roster.Add((member.Name.TextValue, member.World.Value.Name.ExtractText()));
+            var player = (member.Name.TextValue, member.World.Value.Name.ExtractText());
+            roster.Add(player);
+            partyOrder.TryAdd(PlayerIdentityLinks.Resolve(config, player.Item1, player.Item2), partyOrder.Count);
         }
         var ready = IsPartyReadyForAnnouncement(roster, roster.Count == partyList.Length, DateTime.UtcNow);
         if (!announced)
@@ -118,6 +124,11 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             var count = previousDuties.GetValueOrDefault(identity);
             familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count));
         }
+
+        familiarPlayers.Sort((left, right) =>
+            partyOrder.GetValueOrDefault(PlayerIdentityLinks.Resolve(config, left.Name, left.World), int.MaxValue)
+                .CompareTo(partyOrder.GetValueOrDefault(
+                    PlayerIdentityLinks.Resolve(config, right.Name, right.World), int.MaxValue)));
 
         var knownCount = familiarPlayers.Count(player => player.Duties > 0);
         if (announced || familiarPlayers.Count == 0 || !ready ||
@@ -144,6 +155,22 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         chat.Print(message);
     }
 
+    private static unsafe Dictionary<ulong, int> ReadPartyListOrder()
+    {
+        var order = new Dictionary<ulong, int>();
+        var hud = AgentHUD.Instance();
+        if (hud == null)
+            return order;
+        var members = hud->PartyMembers;
+        var count = Math.Clamp((int)hud->PartyMemberCount, 0, members.Length);
+        for (var i = 0; i < count; i++)
+        {
+            var member = members[i];
+            if (member.ContentId != 0 && member.Index < 8)
+                order.TryAdd(member.ContentId, member.Index);
+        }
+        return order;
+    }
     private bool IsPartyReadyForAnnouncement(HashSet<(string Name, string World)> roster,
         bool complete, DateTime now)
     {

@@ -158,7 +158,7 @@ namespace MentorRouletteTracker
             var flags = ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerH |
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.Sortable |
                 ImGuiTableFlags.SizingStretchProp;
-            if (table == "Records")
+            if (table is "Records" or "Familiar Players")
                 flags |= ImGuiTableFlags.SortTristate;
             if (verticalScroll)
                 flags |= ImGuiTableFlags.ScrollY;
