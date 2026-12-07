@@ -3,12 +3,15 @@ using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
 
 namespace MentorRouletteTracker.DutyTracking;
 
 internal sealed record PreviousPartyPlayer(string Name, string World, int Duties)
 {
     public bool IsAlliance { get; init; }
+    public uint JobId { get; init; }
+    public string Job { get; init; } = string.Empty;
 }
 
 internal sealed class PreviousPlayerNotifications : IDisposable
@@ -25,7 +28,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private readonly Dictionary<(string Name, string World), int> previousDuties = new();
     private (long Version, int Count, Dictionary<string, string> Aliases)? historyKey;
     private DateTime nextCheck;
-    private readonly Action<IReadOnlyList<PreviousPartyPlayer>> openHistory;
+    private readonly Action<IReadOnlyList<PreviousPartyPlayer>, bool> openHistory;
     private readonly List<DalamudLinkPayload> links = new();
     private List<PreviousPartyPlayer> familiarPlayers = new();
     private readonly HashSet<(string Name, string World)> lastParty = new();
@@ -36,7 +39,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
 
     public PreviousPlayerNotifications(Configuration config, DutyTrackerService tracker,
         IPartyList partyList, IObjectTable objectTable, ICondition condition,
-        IFramework framework, IChatGui chat, Action<IReadOnlyList<PreviousPartyPlayer>> openHistory)
+        IFramework framework, IChatGui chat, Action<IReadOnlyList<PreviousPartyPlayer>, bool> openHistory)
     {
         this.config = config;
         this.tracker = tracker;
@@ -106,6 +109,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         var complete = members.Count == partyList.Length;
         var partyContentIds = members.Select(member => member.ContentId).ToHashSet();
         var alliancePlayers = new Dictionary<(string Name, string World), bool>();
+        var jobs = new Dictionary<(string Name, string World), (uint Id, string Name)>();
         if (config.TrackAllianceMembers && partyList.IsAlliance)
         {
             for (var slot = 0; slot < 20; slot++)
@@ -136,6 +140,8 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
             partyOrder.TryAdd(identity, partyOrder.Count);
             alliancePlayers.TryAdd(identity, !partyContentIds.Contains(member.ContentId));
+            jobs.TryAdd(identity, (member.ClassJob.RowId,
+                member.ClassJob.IsValid ? member.ClassJob.Value.Abbreviation.ExtractText() : string.Empty));
         }
         var ready = IsPartyReadyForAnnouncement(roster, complete, DateTime.UtcNow);
         if (!announced)
@@ -153,7 +159,9 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             var count = previousDuties.GetValueOrDefault(identity);
             familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count)
             {
-                IsAlliance = alliancePlayers.GetValueOrDefault(identity)
+                IsAlliance = alliancePlayers.GetValueOrDefault(identity),
+                JobId = jobs.GetValueOrDefault(identity).Id,
+                Job = jobs.GetValueOrDefault(identity).Name ?? string.Empty
             });
         }
 
@@ -161,8 +169,10 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         {
             var player = familiarPlayers[index];
             var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-            if (alliancePlayers.TryGetValue(identity, out var isAlliance) && player.IsAlliance != isAlliance)
-                familiarPlayers[index] = player with { IsAlliance = isAlliance };
+            if (alliancePlayers.TryGetValue(identity, out var isAlliance) &&
+                jobs.TryGetValue(identity, out var job) &&
+                (player.IsAlliance != isAlliance || player.JobId != job.Id || player.Job != job.Name))
+                familiarPlayers[index] = player with { IsAlliance = isAlliance, JobId = job.Id, Job = job.Name };
         }
         familiarPlayers.Sort((left, right) =>
             partyOrder.GetValueOrDefault(PlayerIdentityLinks.Resolve(config, left.Name, left.World), int.MaxValue)
@@ -177,13 +187,13 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         announced = true;
         var partyHistory = familiarPlayers.AsReadOnly();
         if (config.AutoOpenPartyPlayers)
-            openHistory(partyHistory);
+            openHistory(partyHistory, false);
         if (!config.NotifyPreviousPlayers)
             return;
         var link = chat.AddChatLinkHandler(++nextLinkId, (_, _) =>
         {
             if (config.StorageAvailable)
-                openHistory(partyHistory);
+                openHistory(partyHistory, true);
         });
         links.Add(link);
         var label = knownCount == 1 ? "1 player met before" : $"{knownCount} players met before";
@@ -194,9 +204,13 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         chat.Print(message);
     }
 
-    private static unsafe Dictionary<ulong, int> ReadPartyListOrder()
+    private unsafe Dictionary<ulong, int> ReadPartyListOrder()
     {
         var order = new Dictionary<ulong, int>();
+        var displayedRows = ReadDisplayedPartyRows(PartyListNumberArray.Instance());
+        foreach (var member in partyList)
+            if (member.ContentId != 0 && displayedRows.TryGetValue(member.EntityId, out var row))
+                order[(ulong)member.ContentId] = row;
         var hud = AgentHUD.Instance();
         if (hud == null)
             return order;
@@ -209,6 +223,25 @@ internal sealed class PreviousPlayerNotifications : IDisposable
                 order.TryAdd(member.ContentId, member.Index);
         }
         return order;
+    }
+    private static unsafe Dictionary<uint, int> ReadDisplayedPartyRows(PartyListNumberArray* party)
+    {
+        var rows = new Dictionary<uint, int>();
+        if (party == null)
+            return rows;
+        var members = party->PartyMembers;
+        var count = Math.Clamp(party->PartyListCount, 0, members.Length);
+        var usedRows = new HashSet<int>();
+        for (var index = 0; index < count; index++)
+        {
+            var member = members[index];
+            if (member.EntityId is 0 or 0xE0000000 || member.DisplayRow is < 0 or >= 8)
+                continue;
+            if (!usedRows.Add(member.DisplayRow))
+                return new();
+            rows.TryAdd(member.EntityId, member.DisplayRow);
+        }
+        return rows;
     }
     private bool IsPartyReadyForAnnouncement(HashSet<(string Name, string World)> roster,
         bool complete, DateTime now)

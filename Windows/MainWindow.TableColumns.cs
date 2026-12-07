@@ -7,6 +7,7 @@ namespace MentorRouletteTracker
     public partial class MainWindow
     {
         private const float TableCellVerticalPadding = 3f;
+        private const float PartyInfoCellVerticalPadding = 2f;
         private int[]? configuredColumnOrder;
         private int[]? configuredColumnPositions;
         private readonly Dictionary<string, int> tableHeaderLines = new();
@@ -102,6 +103,12 @@ namespace MentorRouletteTracker
 
         private string TableColumnLabel(string table, TableColumnOption column)
         {
+            if (table == "Familiar Players")
+            {
+                if (column.Id == "duties") return "Duties";
+                if (column.Id == "world") return "World";
+                if (column.Id == "job") return "Job";
+            }
             if (table == "PvP records")
                 return ColumnLabel(column);
             var metric = column.Id switch
@@ -130,10 +137,11 @@ namespace MentorRouletteTracker
             _ => -1
         };
 
-        private float FittedTableHeight(string id, int rows, bool horizontalScroll = false, float maxHeight = 0)
+        private float FittedTableHeight(string id, int rows, bool horizontalScroll = false, float maxHeight = 0,
+            float verticalPadding = TableCellVerticalPadding)
         {
             var textHeight = ImGui.GetTextLineHeight();
-            var height = (textHeight + TableCellVerticalPadding * 2) * (rows + 1) +
+            var height = (textHeight + verticalPadding * 2) * (rows + 1) +
                 (tableHeaderLines.GetValueOrDefault(id, 1) - 1) * textHeight +
                 ImGui.GetStyle().ChildBorderSize * 2 +
                 (horizontalScroll ? ImGui.GetStyle().ScrollbarSize : 0);
@@ -148,13 +156,20 @@ namespace MentorRouletteTracker
                     (!table.StartsWith("Statistics: ", StringComparison.Ordinal) || index != 1 || showDetail));
             if (!includePvp) id += "##NoPvp";
             var availableWidth = Math.Max(1f, ImGui.GetContentRegionAvail().X);
-            var minimumWidth = ImGui.GetFontSize() * (9f + Math.Max(0, visibleCount - 1) * 4.25f);
+            var minimumWidth = ImGui.GetFontSize() * (table == "Familiar Players"
+                ? 12f + Math.Max(0, visibleCount - 1) * 7f
+                : 9f + Math.Max(0, visibleCount - 1) * 4.25f);
+            if (table == "Familiar Players" && visibleCount <= 4)
+                minimumWidth = availableWidth;
             var horizontalScroll = minimumWidth > availableWidth;
+            var cellPadding = table == "Familiar Players"
+                ? new Vector2(4, PartyInfoCellVerticalPadding)
+                : new Vector2(8, TableCellVerticalPadding);
             var order = GetConfiguredColumnOrder(table);
             var tableId = order.Where((index, position) => index != position).Any()
                 ? id + "##order:" + string.Join(',', order) : id;
             if (fitRows.HasValue)
-                height = FittedTableHeight(tableId, fitRows.Value, horizontalScroll, height);
+                height = FittedTableHeight(tableId, fitRows.Value, horizontalScroll, height, cellPadding.Y);
             var flags = ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerH |
                 ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.Sortable |
                 ImGuiTableFlags.SizingStretchProp;
@@ -166,7 +181,7 @@ namespace MentorRouletteTracker
                 flags |= ImGuiTableFlags.ScrollX;
 
             if (!BeginStyledTable(tableId, TableColumnOptions[table].Length, flags,
-                new Vector2(0, height), horizontalScroll ? minimumWidth : 0))
+                new Vector2(0, height), horizontalScroll ? minimumWidth : 0, cellPadding))
                 return false;
             configuredTableId = tableId;
             configuredColumnOrder = order;
@@ -252,10 +267,10 @@ namespace MentorRouletteTracker
             ImGui.TableSetColumnIndex(configuredColumnPositions == null ? index : configuredColumnPositions[index]);
 
         private bool BeginStyledTable(string id, int columns, ImGuiTableFlags flags,
-            Vector2 size = default, float innerWidth = 0)
+            Vector2 size = default, float innerWidth = 0, Vector2? cellPadding = null)
         {
             flags = (flags & ~ImGuiTableFlags.BordersInnerV) | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerH;
-            ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(8, TableCellVerticalPadding));
+            ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, cellPadding ?? new Vector2(8, TableCellVerticalPadding));
             var customColors = WindowAppearance.SelectedTheme(config) == "Custom";
             ImGui.PushStyleColor(ImGuiCol.TableHeaderBg, (customColors ? config.TableHeaderBackgroundColor : null) ??
                 ImGui.ColorConvertFloat4ToU32(WindowAppearance.DefaultTableHeader));
@@ -339,7 +354,16 @@ namespace MentorRouletteTracker
                 if (table.StartsWith("Statistics: ", StringComparison.Ordinal) && i == 1)
                     label = "Gender";
                 labels[i] = label;
-                ImGui.TableSetupColumn(label, flags, i == 0 ? 2f : 1f, (uint)i + 1);
+                var weight = i == 0 ? 2f : 1f;
+                if (table == "Familiar Players")
+                    weight = columns[i].Id switch
+                    {
+                        "name" => 2.5f,
+                        "world" => 1.4f,
+                        "job" => 0.8f,
+                        _ => 1.2f
+                    };
+                ImGui.TableSetupColumn(label, flags, weight, (uint)i + 1);
             }
             if (scrollable)
                 ImGui.TableSetupScrollFreeze(1, 1);

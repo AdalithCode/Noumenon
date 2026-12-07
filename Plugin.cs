@@ -41,7 +41,8 @@ namespace MentorRouletteTracker
             IFramework framework,
             IPluginLog log,
             IChatGui chat,
-            IContextMenu contextMenu)
+            IContextMenu contextMenu,
+            ITextureProvider textureProvider)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
@@ -116,6 +117,7 @@ namespace MentorRouletteTracker
                         log.Warning($"Could not register {command}; another plugin is using it.");
                 }
 
+                mainWindow.PartyTextures = textureProvider;
                 previousPlayerNotifications = new PreviousPlayerNotifications(
                     config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPreviousParty);
 

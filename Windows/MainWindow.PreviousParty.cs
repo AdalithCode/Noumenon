@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Plugin.Services;
 using MentorRouletteTracker.DutyTracking;
 using System.Numerics;
 
@@ -6,17 +7,20 @@ namespace MentorRouletteTracker;
 
 public partial class MainWindow
 {
+    internal ITextureProvider? PartyTextures { get; set; }
+    private readonly Dictionary<string, (int Column, bool Ascending)> previousPartySort = new();
+    private readonly HashSet<string> previousPartySortTables = new();
     private bool showPreviousParty;
     private bool focusPreviousParty;
     private DutyRecord? previousPartyDuty;
     private IReadOnlyList<PreviousPartyPlayer> previousParty = Array.Empty<PreviousPartyPlayer>();
 
-    internal void OpenPreviousParty(IReadOnlyList<PreviousPartyPlayer> players)
+    internal void OpenPreviousParty(IReadOnlyList<PreviousPartyPlayer> players, bool focus = true)
     {
         previousParty = players;
         previousPartyDuty = tracker?.ActiveDuty;
         showPreviousParty = true;
-        focusPreviousParty = true;
+        focusPreviousParty = focus;
     }
 
     private readonly Dictionary<(string Name, string World), PeopleTableRow?> familiarPlayerDetails = new();
@@ -49,9 +53,22 @@ public partial class MainWindow
             previousPartyDuty = null;
         }
         if (!showPreviousParty) return;
-        ImGui.SetNextWindowSize(new Vector2(480, 0), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(ImGui.GetFontSize() * 26, 0),
-            new Vector2(float.MaxValue, float.MaxValue));
+        var fontSize = ImGui.GetFontSize();
+        var viewport = ImGui.GetMainViewport();
+        var hasAlliance = previousParty.Any(player => player.IsAlliance);
+        var initialRows = previousParty.Count(player => !player.IsAlliance &&
+            (config.IncludeNewPartyPlayers || player.Duties > 0));
+        var rowHeight = config.PartyInfoDetailedView
+            ? ImGui.GetTextLineHeight() + PartyInfoCellVerticalPadding * 2
+            : ImGui.GetTextLineHeight() * 1.4f + 2 + ImGui.GetStyle().ItemSpacing.Y;
+        var initialHeight = rowHeight * (Math.Clamp(initialRows, 1, config.PartyInfoDetailedView ? 7 : 5) + 1) +
+            ImGui.GetFrameHeightWithSpacing() * (hasAlliance ? 3 : 2) +
+            ImGui.GetStyle().WindowPadding.Y * 2 + ImGui.GetStyle().ItemSpacing.Y;
+        ImGui.SetNextWindowSize(new Vector2(fontSize * 30, initialHeight), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSizeConstraints(
+            new Vector2(Math.Min(fontSize * 22, viewport.WorkSize.X * 0.95f),
+                ImGui.GetFrameHeightWithSpacing() * 3),
+            viewport.WorkSize * 0.95f);
         if (focusPreviousParty)
         {
             ImGui.SetNextWindowCollapsed(false);
@@ -60,9 +77,21 @@ public partial class MainWindow
         }
         try
         {
-            if (!ImGui.Begin((config.IncludeNewPartyPlayers ? "Party Players" : "Familiar Players") + "###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.AlwaysAutoResize))
+            if (!ImGui.Begin("Party Player Info###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollbar))
                 return;
-            ImGui.TextDisabled("Select a player to view your past duties together.");
+
+            ImGui.TextUnformatted($"{previousParty.Count} players");
+            var detailed = config.PartyInfoDetailedView;
+            var toggleWidth = ImGui.CalcTextSize("Detailed view").X + ImGui.GetFrameHeight() +
+                ImGui.GetStyle().ItemInnerSpacing.X;
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),
+                ImGui.GetWindowSize().X - ImGui.GetStyle().WindowPadding.X - toggleWidth));
+            if (ImGui.Checkbox("Detailed view", ref detailed))
+            {
+                config.PartyInfoDetailedView = detailed;
+                config.Save();
+            }
             ImGui.Spacing();
             var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();
             if (visiblePlayers.Count == 0)
@@ -71,42 +100,128 @@ public partial class MainWindow
                 return;
             }
 
-            if (previousParty.Any(player => player.IsAlliance))
+            if (hasAlliance)
             {
                 var partyPlayers = visiblePlayers.Where(player => !player.IsAlliance).ToList();
                 var alliancePlayers = visiblePlayers.Where(player => player.IsAlliance).ToList();
-                DrawSectionHeading($"Your Party ({partyPlayers.Count})");
-                ImGui.Separator();
-                DrawPreviousPartyTable(partyPlayers, "FamiliarPlayers");
-                ImGui.Spacing();
-                DrawSectionHeading($"Alliance ({alliancePlayers.Count})");
-                ImGui.Separator();
-                DrawPreviousPartyTable(alliancePlayers, "FamiliarPlayersAlliance");
+                if (ImGui.BeginTabBar("PartyInfoGroups"))
+                {
+                    try
+                    {
+                        if (ImGui.BeginTabItem($"Your Party ({partyPlayers.Count})###PartyInfoParty"))
+                        {
+                            try { DrawPreviousPartyContent(partyPlayers, "FamiliarPlayers"); }
+                            finally { ImGui.EndTabItem(); }
+                        }
+                        if (ImGui.BeginTabItem($"Alliance ({alliancePlayers.Count})###PartyInfoAlliance"))
+                        {
+                            try { DrawPreviousPartyContent(alliancePlayers, "FamiliarPlayersAlliance"); }
+                            finally { ImGui.EndTabItem(); }
+                        }
+                    }
+                    finally { ImGui.EndTabBar(); }
+                }
             }
             else
-                DrawPreviousPartyTable(visiblePlayers, "FamiliarPlayers");
+                DrawPreviousPartyContent(visiblePlayers, "FamiliarPlayers");
         }
         finally { ImGui.End(); }
     }
-    private void DrawPreviousPartyTable(List<PreviousPartyPlayer> visiblePlayers, string tableId)
+
+    private void DrawPreviousPartyContent(List<PreviousPartyPlayer> players, string id)
     {
-        if (visiblePlayers.Count == 0)
+        if (config.PartyInfoDetailedView)
         {
-            ImGui.TextDisabled("No familiar players in this group.");
+            DrawPreviousPartyTable(players, id);
             return;
         }
-        var includePvp = config.ShowPartyPvpOptionsInPve || tracker?.ActiveContentTypeId == 6;
-        if (!BeginConfiguredTable("Familiar Players", tableId, verticalScroll: true,
-                height: ImGui.GetTextLineHeightWithSpacing() * 10, fitRows: visiblePlayers.Count, includePvp: includePvp))
+        players = GetOrderedPreviousPartyPlayers(players, id);
+        if (!ImGui.BeginChild(id + "Roster", Vector2.Zero, false))
+        {
+            ImGui.EndChild();
             return;
+        }
         try
         {
-            SetupConfiguredColumns("Familiar Players", scrollable: true, includePvp: includePvp);
-            var sortSpecs = ImGui.TableGetSortSpecs();
-            var column = sortSpecs.SpecsCount > 0 ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
-            var ascending = sortSpecs.SpecsCount == 0 ||
-                sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
-            var players = sortSpecs.SpecsCount == 0 ? visiblePlayers : SortTableRows(visiblePlayers, player => column switch
+            if (players.Count == 0)
+            {
+                ImGui.TextDisabled("No familiar players in this group.");
+                return;
+            }
+            static string PastDuties(PreviousPartyPlayer player) => player.Duties == 0 ? "New" :
+                player.Duties == 1 ? "1 past duty" : $"{player.Duties} past duties";
+            var width = Math.Max(1, ImGui.GetContentRegionAvail().X);
+            var lineHeight = ImGui.GetTextLineHeight();
+            var iconSize = lineHeight * 1.4f;
+            var spacing = ImGui.GetStyle().ItemSpacing.X;
+            var nameWidth = players.Max(player =>
+                ImGui.CalcTextSize(DisplayPlayerName(player.Name, player.World, player.Job)).X);
+            var worldWidth = players.Max(player => ImGui.CalcTextSize(DisplayPlayerWorld(player.World)).X);
+            var labelWidth = players.Max(player => ImGui.CalcTextSize(PastDuties(player)).X);
+            var inlineWorld = iconSize + nameWidth + worldWidth + labelWidth + spacing * 3 + 12 <= width;
+            foreach (var player in players)
+            {
+                ImGui.PushID(player.Name + "@" + player.World);
+                try
+                {
+                    var start = ImGui.GetCursorScreenPos();
+                    var rowHeight = inlineWorld ? iconSize + 2 : lineHeight * 2 + 2;
+                    var textY = inlineWorld ? MathF.Floor((rowHeight - lineHeight) / 2) : 1;
+                    if (ImGui.Selectable("##Player", false, ImGuiSelectableFlags.None, new Vector2(width, rowHeight)))
+                        OpenPlayerHistory(player.Name, player.World);
+                    var next = ImGui.GetCursorScreenPos();
+                    if (ImGui.IsItemHovered())
+                        ImGui.SetTooltip("Open duty history for " + DisplayPlayerIdentity(player.Name, player.World));
+                    var iconY = inlineWorld ? MathF.Floor((rowHeight - iconSize) / 2) : 1;
+                    ImGui.SetCursorScreenPos(start + new Vector2(2, iconY));
+                    var icon = player.JobId == 0 ? null : PartyTextures?.GetFromGameIcon(62000 + player.JobId).GetWrapOrDefault();
+                    if (icon != null)
+                        ImGui.Image(icon.Handle, new Vector2(iconSize));
+                    else
+                        ImGui.TextDisabled(string.IsNullOrEmpty(player.Job) ? "?" : player.Job);
+                    var label = PastDuties(player);
+                    var labelX = start.X + width - ImGui.CalcTextSize(label).X - 4;
+                    var nameX = start.X + iconSize + spacing + 4;
+                    var worldX = inlineWorld ? nameX + nameWidth + spacing : nameX;
+                    var nameEnd = inlineWorld ? worldX - spacing : labelX - spacing;
+                    ImGui.PushClipRect(new Vector2(nameX, start.Y),
+                        new Vector2(Math.Max(nameX, nameEnd), start.Y + rowHeight), true);
+                    try
+                    {
+                        ImGui.SetCursorScreenPos(new Vector2(nameX, start.Y + textY));
+                        ImGui.TextUnformatted(DisplayPlayerName(player.Name, player.World, player.Job));
+                    }
+                    finally { ImGui.PopClipRect(); }
+                    ImGui.PushClipRect(new Vector2(worldX, start.Y),
+                        new Vector2(Math.Max(worldX, labelX - spacing), start.Y + rowHeight), true);
+                    try
+                    {
+                        ImGui.SetCursorScreenPos(new Vector2(worldX,
+                            start.Y + (inlineWorld ? textY : lineHeight + 1)));
+                        ImGui.TextDisabled(DisplayPlayerWorld(player.World));
+                    }
+                    finally { ImGui.PopClipRect(); }
+                    ImGui.SetCursorScreenPos(new Vector2(labelX, start.Y + textY));
+                    ImGui.TextDisabled(label);
+                    ImGui.SetCursorScreenPos(next);
+                }
+                finally { ImGui.PopID(); }
+            }
+        }
+        finally { ImGui.EndChild(); }
+    }
+    private List<PreviousPartyPlayer> GetOrderedPreviousPartyPlayers(List<PreviousPartyPlayer> players, string id)
+    {
+        if (!previousPartySort.TryGetValue(id, out var sort))
+            return players;
+        if (sort.Column >= 8 && !config.ShowPartyPvpOptionsInPve && tracker?.ActiveContentTypeId != 6)
+        {
+            previousPartySort.Remove(id);
+            return players;
+        }
+        var column = sort.Column;
+        var ascending = sort.Ascending;
+        return SortTableRows(players, player => column switch
             {
                 0 => DisplayPlayerName(player.Name, player.World),
                 1 => DisplayPlayerWorld(player.World),
@@ -120,6 +235,40 @@ public partial class MainWindow
                     ? PvpTableStatisticValue(pvp, column - 8) : null,
                 _ => DisplayPlayerName(player.Name, player.World)
             }, ascending, player => DisplayPlayerName(player.Name, player.World));
+    }
+
+    private void DrawPreviousPartyTable(List<PreviousPartyPlayer> visiblePlayers, string tableId)
+    {
+        if (visiblePlayers.Count == 0)
+        {
+            ImGui.PushTextWrapPos();
+            try { ImGui.TextDisabled("No familiar players in this group."); }
+            finally { ImGui.PopTextWrapPos(); }
+            return;
+        }
+        var includePvp = config.ShowPartyPvpOptionsInPve || tracker?.ActiveContentTypeId == 6;
+        if (!BeginConfiguredTable("Familiar Players", tableId, verticalScroll: true,
+                height: Math.Max(1, ImGui.GetContentRegionAvail().Y),
+                fitRows: visiblePlayers.Count, includePvp: includePvp))
+            return;
+        try
+        {
+            SetupConfiguredColumns("Familiar Players", scrollable: true, includePvp: includePvp);
+            if (configuredTableId != null && previousPartySortTables.Add(configuredTableId))
+            {
+                if (previousPartySort.TryGetValue(tableId, out var savedSort))
+                    ImGuiP.TableSetColumnSortDirection(configuredColumnPositions![savedSort.Column],
+                        savedSort.Ascending ? ImGuiSortDirection.Ascending : ImGuiSortDirection.Descending, false);
+                else
+                    ImGuiP.TableSetColumnSortDirection(0, ImGuiSortDirection.None, false);
+            }
+            var sortSpecs = ImGui.TableGetSortSpecs();
+            if (sortSpecs.SpecsCount == 0)
+                previousPartySort.Remove(tableId);
+            else
+                previousPartySort[tableId] = (ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex),
+                    sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending);
+            var players = GetOrderedPreviousPartyPlayers(visiblePlayers, tableId);
             var showPvp = includePvp && Enumerable.Range(8, 18).Any(index => IsTableColumnVisible("Familiar Players", index));
             sortSpecs.SpecsDirty = false;
             foreach (var player in players)
