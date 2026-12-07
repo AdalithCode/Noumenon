@@ -205,6 +205,17 @@ namespace MentorRouletteTracker
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Show party info once per duty, after players have had time to load. Includes your alliance when Track alliance members is on.");
             ImGui.Spacing();
+            ImGui.TextUnformatted("Default view");
+            var defaultView = config.PartyInfoDetailedView ? 1 : 0;
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+            if (ImGui.Combo("##PartyPlayerDefaultView", ref defaultView, ["Roster", "Detailed"], 2))
+            {
+                config.PartyInfoDetailedView = defaultView == 1;
+                config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Used whenever Party Player Info opens.");
+            ImGui.Spacing();
             var includeNew = config.IncludeNewPartyPlayers;
             if (DrawSettingsCheckbox("Include new players", ref includeNew))
             {
@@ -229,7 +240,7 @@ namespace MentorRouletteTracker
             DrawDutyTypeOptions(SettingsContentTypes, config.PartyInfoContentTypeIds,
                 "PartyInfoDutyTypes", "PartyInfo");
             ImGui.Spacing();
-            DrawSettingsGroupHeading("Table columns");
+            DrawSettingsGroupHeading("Detailed View Columns");
             DrawTableColumnSettings("Familiar Players");
         }
 

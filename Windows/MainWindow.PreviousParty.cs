@@ -12,6 +12,8 @@ public partial class MainWindow
     private readonly HashSet<string> previousPartySortTables = new();
     private bool showPreviousParty;
     private bool focusPreviousParty;
+    private bool? previousPartyDetailedView;
+    private bool PartyInfoIsDetailed => previousPartyDetailedView ?? config.PartyInfoDetailedView;
     private DutyRecord? previousPartyDuty;
     private IReadOnlyList<PreviousPartyPlayer> previousParty = Array.Empty<PreviousPartyPlayer>();
 
@@ -22,6 +24,7 @@ public partial class MainWindow
             previousPartySort.Clear();
             previousPartySortTables.Clear();
         }
+        previousPartyDetailedView = config.PartyInfoDetailedView;
         previousParty = players;
         previousPartyDuty = tracker?.ActiveDuty;
         showPreviousParty = true;
@@ -63,10 +66,10 @@ public partial class MainWindow
         var hasAlliance = previousParty.Any(player => player.IsAlliance);
         var initialRows = previousParty.Count(player => !player.IsAlliance &&
             (config.IncludeNewPartyPlayers || player.Duties > 0));
-        var rowHeight = config.PartyInfoDetailedView
+        var rowHeight = PartyInfoIsDetailed
             ? ImGui.GetTextLineHeight() + PartyInfoCellVerticalPadding * 2
             : ImGui.GetTextLineHeight() * 1.4f + 2 + ImGui.GetStyle().ItemSpacing.Y;
-        var initialHeight = rowHeight * (Math.Clamp(initialRows, 1, config.PartyInfoDetailedView ? 7 : 5) + 1) +
+        var initialHeight = rowHeight * (Math.Clamp(initialRows, 1, PartyInfoIsDetailed ? 7 : 5) + 1) +
             ImGui.GetFrameHeightWithSpacing() * (hasAlliance ? 3 : 2) +
             ImGui.GetStyle().WindowPadding.Y * 2 + ImGui.GetStyle().ItemSpacing.Y;
         ImGui.SetNextWindowSize(new Vector2(fontSize * 30, initialHeight), ImGuiCond.FirstUseEver);
@@ -86,7 +89,7 @@ public partial class MainWindow
                 return;
 
             ImGui.TextUnformatted($"{previousParty.Count} players");
-            var detailed = config.PartyInfoDetailedView;
+            var detailed = PartyInfoIsDetailed;
             var toggleWidth = ImGui.CalcTextSize("Detailed view").X + ImGui.GetFrameHeight() +
                 ImGui.GetStyle().ItemInnerSpacing.X;
             ImGui.SameLine();
@@ -94,8 +97,7 @@ public partial class MainWindow
                 ImGui.GetWindowSize().X - ImGui.GetStyle().WindowPadding.X - toggleWidth));
             if (ImGui.Checkbox("Detailed view", ref detailed))
             {
-                config.PartyInfoDetailedView = detailed;
-                config.Save();
+                previousPartyDetailedView = detailed;
             }
             ImGui.Spacing();
             var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();
@@ -135,7 +137,7 @@ public partial class MainWindow
 
     private void DrawPreviousPartyContent(List<PreviousPartyPlayer> players, string id)
     {
-        if (config.PartyInfoDetailedView)
+        if (PartyInfoIsDetailed)
         {
             DrawPreviousPartyTable(players, id);
             return;
