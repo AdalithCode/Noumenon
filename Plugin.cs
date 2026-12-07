@@ -42,7 +42,8 @@ namespace MentorRouletteTracker
             IPluginLog log,
             IChatGui chat,
             IContextMenu contextMenu,
-            ITextureProvider textureProvider)
+            ITextureProvider textureProvider,
+            IGameGui gameGui)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
@@ -119,7 +120,7 @@ namespace MentorRouletteTracker
 
                 mainWindow.PartyTextures = textureProvider;
                 previousPlayerNotifications = new PreviousPlayerNotifications(
-                    config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPreviousParty);
+                    config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPreviousParty, log, gameGui);
 
                 contextMenu.OnMenuOpened += OnContextMenuOpened;
                 contextMenuSubscribed = true;

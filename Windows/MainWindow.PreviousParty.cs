@@ -17,6 +17,11 @@ public partial class MainWindow
 
     internal void OpenPreviousParty(IReadOnlyList<PreviousPartyPlayer> players, bool focus = true)
     {
+        if (!ReferenceEquals(previousParty, players))
+        {
+            previousPartySort.Clear();
+            previousPartySortTables.Clear();
+        }
         previousParty = players;
         previousPartyDuty = tracker?.ActiveDuty;
         showPreviousParty = true;
