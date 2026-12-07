@@ -120,7 +120,7 @@ namespace MentorRouletteTracker
 
                 mainWindow.PartyTextures = textureProvider;
                 previousPlayerNotifications = new PreviousPlayerNotifications(
-                    config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.OpenPreviousParty, log, gameGui);
+                    config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.HandlePreviousPartyNotification, log, gameGui);
 
                 contextMenu.OnMenuOpened += OnContextMenuOpened;
                 contextMenuSubscribed = true;

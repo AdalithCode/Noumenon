@@ -17,6 +17,16 @@ public partial class MainWindow
     private DutyRecord? previousPartyDuty;
     private IReadOnlyList<PreviousPartyPlayer> previousParty = Array.Empty<PreviousPartyPlayer>();
 
+    internal void HandlePreviousPartyNotification(IReadOnlyList<PreviousPartyPlayer> players, bool clicked)
+    {
+        if (clicked && showPreviousParty && ReferenceEquals(previousParty, players))
+        {
+            showPreviousParty = false;
+            focusPreviousParty = false;
+            return;
+        }
+        OpenPreviousParty(players, focus: clicked);
+    }
     internal void OpenPreviousParty(IReadOnlyList<PreviousPartyPlayer> players, bool focus = true)
     {
         if (!ReferenceEquals(previousParty, players))
