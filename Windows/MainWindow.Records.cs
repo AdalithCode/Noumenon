@@ -100,6 +100,7 @@ namespace MentorRouletteTracker
             var elapsed = DateTime.UtcNow - duty.Timestamp.ToUniversalTime();
             if (elapsed < TimeSpan.Zero)
                 elapsed = TimeSpan.Zero;
+            ImGui.BeginGroup();
             ImGui.PushTextWrapPos();
             try
             {
@@ -108,6 +109,17 @@ namespace MentorRouletteTracker
                 ImGui.TextDisabled($"{FormatDuration(elapsed)} in duty · {players}");
             }
             finally { ImGui.PopTextWrapPos(); }
+            ImGui.EndGroup();
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                ImGui.SetTooltip("Click to view live duty details.");
+            }
+            if (ImGui.IsItemClicked())
+            {
+                selectedRecord = duty;
+                showDetailWindow = true;
+            }
             ImGui.Separator();
             ImGui.Spacing();
         }
@@ -569,6 +581,9 @@ namespace MentorRouletteTracker
                 return;
 
             var r = selectedRecord;
+            var inProgress = ReferenceEquals(r, tracker.ActiveDuty);
+            var duration = inProgress ? DateTime.UtcNow - r.Timestamp.ToUniversalTime() : r.TimeInDuty;
+            if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
 
             ImGui.SetNextWindowSize(
                 new Vector2(600, 450),
@@ -588,7 +603,7 @@ namespace MentorRouletteTracker
 
                     ImGui.Separator();
 
-                    DrawRecordDataWarnings(r);
+                    if (!inProgress) DrawRecordDataWarnings(r);
 
                     ImGui.Text($"Type: {DutyClassification.DisplayType(r)}");
                     ImGui.Text($"Your job: {r.PlayerJob}");
@@ -597,7 +612,7 @@ namespace MentorRouletteTracker
                         $"Started: {r.Timestamp:yyyy-MM-dd HH:mm:ss}");
 
                     ImGui.Text(
-                        $"Time in duty: {FormatDuration(r.TimeInDuty)}");
+                        $"Time in duty: {FormatDuration(duration)}");
 
                     ImGui.Text(
                         $"Joined in progress: {(r.JoinedInProgress ? "Yes" : "No")}");
@@ -605,8 +620,8 @@ namespace MentorRouletteTracker
                     ImGui.Text($"Wipes: {r.WipeCount}");
                     ImGui.Text($"{EncounterTargetLabel} count: {GetDutyPlayerCounts(r).TargetPlayers}");
 
-                    ImGui.Text(
-                        $"Completed: {(r.Completed ? "Yes" : "No")}");
+                    if (inProgress) ImGui.TextUnformatted("Status: In progress");
+                    else ImGui.Text($"Completed: {(r.Completed ? "Yes" : "No")}");
                     if (r.DutyType == "PvP")
                         ImGui.Text($"Your team's placement: {PvpPlacementLabel(r.PvPPlacement)}");
 
@@ -736,7 +751,8 @@ namespace MentorRouletteTracker
 
                     DrawDeathTimeline(r);
 
-                    if (config.AnonymousMode) ImGui.TextDisabled("Notes hidden in Anonymous mode.");
+                    if (inProgress) ImGui.TextDisabled("Notes can be edited after the duty ends.");
+                    else if (config.AnonymousMode) ImGui.TextDisabled("Notes hidden in Anonymous mode.");
                     else
                     {
                         if (ImGuiComponents.IconButton("EditDutyNote", FontAwesomeIcon.Edit))

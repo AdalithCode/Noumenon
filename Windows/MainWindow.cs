@@ -194,7 +194,8 @@ namespace MentorRouletteTracker
         {
             if (!config.StorageAvailable)
                 return;
-            if (selectedRecord != null && !config.History.Records.Contains(selectedRecord))
+            if (selectedRecord != null && !ReferenceEquals(selectedRecord, tracker.ActiveDuty) &&
+                !config.History.Records.Contains(selectedRecord))
             {
                 selectedRecord = null;
                 showDetailWindow = false;
