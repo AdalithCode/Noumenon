@@ -51,6 +51,18 @@ up the duty timer, and change the theme or colors.
 The introduction appears once. Read it again under **Settings → Help**, where
 you'll also find the repository and issue-report links.
 
+## Party Player Info
+
+See who's in your duty, their job and world, and how many past duties you've
+shared. Click someone to open their history. Party and alliance members have
+separate tabs, and you can resize the card.
+
+Under **Settings → Party Player Info**, choose a chat message, automatic opening,
+both, or neither. Pick which duties show it, whether to include new players, and
+whether it opens in Roster or Detailed view. Detailed view has configurable
+columns, including optional PvP stats. The chat link toggles the card open or
+closed, and the card closes when the duty completes.
+
 ## Anonymous mode
 
 Use **Settings → Privacy** to replace character names with Player 1/Player 2 or
