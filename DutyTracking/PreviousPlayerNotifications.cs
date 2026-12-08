@@ -26,12 +26,9 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private readonly ICondition condition;
     private readonly IFramework framework;
     private readonly IChatGui chat;
-    private readonly IPluginLog log;
     private readonly IGameGui gameGui;
-    private string partyOrderTrace = string.Empty;
     private string? partyOrderAddon;
     private DateTime nextPartyAddonSearch;
-    private string partyAddonTrace = string.Empty;
     private DutyRecord? duty;
     private readonly HashSet<(string Name, string World)> notified = new();
     private readonly Dictionary<(string Name, string World), int> previousDuties = new();
@@ -51,7 +48,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
 
     public PreviousPlayerNotifications(Configuration config, DutyTrackerService tracker,
         IPartyList partyList, IObjectTable objectTable, ICondition condition,
-        IFramework framework, IChatGui chat, Action<IReadOnlyList<PreviousPartyPlayer>, bool> openHistory, IPluginLog log, IGameGui gameGui)
+        IFramework framework, IChatGui chat, Action<IReadOnlyList<PreviousPartyPlayer>, bool> openHistory, IGameGui gameGui)
     {
         this.config = config;
         this.tracker = tracker;
@@ -60,7 +57,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         this.condition = condition;
         this.framework = framework;
         this.chat = chat;
-        this.log = log;
         this.gameGui = gameGui;
         this.openHistory = openHistory;
         framework.Update += Update;
@@ -206,7 +202,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             (knownCount == 0 && !config.IncludeNewPartyPlayers))
             return;
 
-        log.Information("Party order trace | " + partyOrderTrace);
         announced = true;
         var partyHistory = familiarPlayers.AsReadOnly();
         if (config.AutoOpenPartyPlayers)
@@ -241,8 +236,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         var renderedRows = ReadRenderedPartyRows(gameGui.GetAddonByName<AddonPartyList>("_PartyList"), knownNames);
         if (renderedRows.Count == 0)
             renderedRows = FindVisiblePartyRows(knownNames);
-        else
-            partyAddonTrace = "_PartyList";
         var ranks = new Dictionary<ulong, int>(renderedRows);
         var displayedRows = ReadDisplayedPartyRows(PartyListNumberArray.Instance());
         displayedPartyOrderAvailable = indexed.Length > 0 &&
@@ -271,15 +264,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             if (ranks.TryGetValue(entry.Key, out var row))
                 order.TryAdd(PartyMemberIdentity(entry.Member), row);
         }
-        partyOrderTrace = "addon=" + partyAddonTrace + " | " + string.Join(" | ", indexed.Select(entry =>
-        {
-            var member = entry.Member;
-            var rendered = renderedRows.TryGetValue(entry.Key, out var visualRow) ? visualRow.ToString() : "?";
-            var ui = displayedRows.TryGetValue(member.EntityId, out var uiRow) ? uiRow.ToString() : "?";
-            var hudRow = hudRows.TryGetValue((ulong)member.ContentId, out var slot) ? slot.ToString() : "?";
-            var chosen = ranks.TryGetValue(entry.Key, out var rank) ? rank.ToString() : "?";
-            return $"{member.Name.TextValue}: ID={(member.ContentId == 0 ? "missing" : "present")}, rendered={rendered}, UI={ui}, HUD={hudRow}, chosen={chosen}";
-        }));
         return order;
     }
     private unsafe Dictionary<ulong, int> FindVisiblePartyRows(Dictionary<string, ulong> knownNames)
@@ -291,7 +275,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             var cached = ReadVisibleAddonPartyRows(gameGui.GetAddonByName<AtkUnitBase>(partyOrderAddon), knownNames);
             if (cached.Count != 0)
             {
-                partyAddonTrace = partyOrderAddon;
                 return cached;
             }
         }
@@ -323,10 +306,8 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             if (rows.Count == 0)
                 continue;
             partyOrderAddon = candidate.Name;
-            partyAddonTrace = candidate.Name;
             return rows;
         }
-        partyAddonTrace = "not found; candidates=" + string.Join(",", candidates.Select(candidate => candidate.Name));
         return new();
     }
 
