@@ -107,6 +107,9 @@ namespace MentorRouletteTracker
                 DrawSectionHeading($"In progress: {duty.DutyName}");
                 var players = duty.Party.Count == 1 ? "1 player recorded" : $"{duty.Party.Count} players recorded";
                 ImGui.TextDisabled($"{FormatDuration(elapsed)} in duty · {players}");
+                var job = string.IsNullOrWhiteSpace(duty.PlayerJob) ? "Unknown" : duty.PlayerJob;
+                var deaths = TotalKnownDeaths(duty.Party.Select(player => EffectiveDeaths(duty, player)));
+                ImGui.TextDisabled($"Your job: {job} · Wipes: {duty.WipeCount} · Known deaths: {deaths?.ToString() ?? "-"}");
             }
             finally { ImGui.PopTextWrapPos(); }
             ImGui.EndGroup();
