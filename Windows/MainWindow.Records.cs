@@ -50,6 +50,8 @@ namespace MentorRouletteTracker
             finally { ImGui.PopTextWrapPos(); }
             ImGui.Spacing();
 
+            DrawActiveDutySummary();
+
             if (!RecordsCategories.Contains(recordsCategory) || openDutyHistory)
                 recordsCategory = RecordsCategories[0];
             var requested = recordsCategory;
@@ -90,6 +92,25 @@ namespace MentorRouletteTracker
             finally { ImGui.EndTabBar(); }
         }
 
+        private void DrawActiveDutySummary()
+        {
+            var duty = tracker.ActiveDuty;
+            if (duty == null || duty.Completed)
+                return;
+            var elapsed = DateTime.UtcNow - duty.Timestamp.ToUniversalTime();
+            if (elapsed < TimeSpan.Zero)
+                elapsed = TimeSpan.Zero;
+            ImGui.PushTextWrapPos();
+            try
+            {
+                DrawSectionHeading($"In progress: {duty.DutyName}");
+                var players = duty.Party.Count == 1 ? "1 player recorded" : $"{duty.Party.Count} players recorded";
+                ImGui.TextDisabled($"{FormatDuration(elapsed)} in duty · {players}");
+            }
+            finally { ImGui.PopTextWrapPos(); }
+            ImGui.Separator();
+            ImGui.Spacing();
+        }
         private readonly Dictionary<bool, RecordsViewData> recordsViews = new();
         private (string PlayerFilters, string? DutyHistory, bool FullRunsOnly)? recordsViewFilterKey;
         private long recordsViewHistoryVersion = -1;
