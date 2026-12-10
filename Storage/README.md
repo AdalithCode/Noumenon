@@ -61,7 +61,7 @@ Unload Noumenon before replacing the history database with a backup.
 
 ## Schema
 
-New databases create schema 15 directly:
+New databases create schema 16 directly:
 
 - `duty_runs`: duty records, including the pending duty and its checkpoint.
 - `duty_players`: party snapshots in their recorded order.
@@ -119,8 +119,11 @@ lookup before they stop.
 
 ## Database upgrades
 
-Schemas 6 through 14 upgrade to schema 15. Before upgrading, the plugin saves a
-complete backup under `backups/history-before-v15-*.sqlite`. If the backup fails,
+Favorites are stored per duty in `is_favorite`. Existing records start unfavorited.
+Favorites are included in backups and recovery copies.
+
+Schemas 6 through 15 upgrade to schema 16. Before upgrading, the plugin saves a
+complete backup under `backups/history-before-v16-*.sqlite`. If the backup fails,
 the upgrade stops.
 
 Upgrades keep existing records, IDs, player order, and the write revision. They add

@@ -4,7 +4,7 @@ namespace MentorRouletteTracker.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 15;
+        public const int CurrentSchemaVersion = 16;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -31,7 +31,7 @@ namespace MentorRouletteTracker.Storage
 
             var applicationId = ReadInteger(connection, null, "PRAGMA application_id;");
             var version = ReadInteger(connection, null, "PRAGMA user_version;");
-            if (applicationId == ApplicationId && version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14)
+            if (applicationId == ApplicationId && version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15)
                 BackupBeforeUpgrade(connection);
 
             using (var transaction = connection.BeginTransaction())
@@ -50,7 +50,7 @@ namespace MentorRouletteTracker.Storage
                 }
                 else
                 {
-                    if (applicationId != ApplicationId || version is not (6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or CurrentSchemaVersion))
+                    if (applicationId != ApplicationId || version is not (6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or CurrentSchemaVersion))
                         throw new InvalidDataException("The history database version is not supported.");
 
                     if (version is 6 or 7)
@@ -155,6 +155,17 @@ namespace MentorRouletteTracker.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1));
+                        PRAGMA user_version = 16;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state');
@@ -210,6 +221,7 @@ namespace MentorRouletteTracker.Storage
                 recorder_world TEXT NOT NULL DEFAULT '',
                 duration_ticks INTEGER NOT NULL DEFAULT 0,
                 note TEXT NOT NULL DEFAULT '',
+                is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1)),
                 legacy_pvp_deaths INTEGER,
                 pvp_roster_complete INTEGER CHECK (pvp_roster_complete IN (0, 1)),
                 track_pvp_enemies INTEGER NOT NULL DEFAULT 1 CHECK (track_pvp_enemies IN (0, 1)),

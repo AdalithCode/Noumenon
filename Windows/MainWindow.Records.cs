@@ -330,6 +330,12 @@ namespace MentorRouletteTracker
                                         }
                                         finally { ImGui.EndDisabled(); }
 
+                                        if (ImGui.MenuItem(r.IsFavorite ? "Remove from favorites" : "Add to favorites"))
+                                        {
+                                            r.IsFavorite = !r.IsFavorite;
+                                            config.History.Save();
+                                        }
+
                                         if (ImGui.MenuItem("Delete record"))
                                         {
                                             recordPendingDeletion = r;

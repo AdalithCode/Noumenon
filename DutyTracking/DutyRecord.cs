@@ -20,6 +20,7 @@ namespace MentorRouletteTracker.DutyTracking
         public List<DutyPull> Pulls { get; set; } = new();
         public bool PullsRecorded { get; set; }
         public string Note { get; set; } = string.Empty;
+        public bool IsFavorite { get; set; }
         public int? PvPDeaths { get; set; }
         public bool? PvPRosterComplete { get; set; }
         public bool TrackPvpEnemies { get; set; } = true;
