@@ -36,6 +36,11 @@ and `/nom arm`.
   separate window. Choose their most observed or most recently seen race in Settings.
 - **Summary:** milestones, streaks, and your lifetime PvP totals and personal bests.
 
+While you're recording a duty, **Records** shows an **In progress** strip with
+the timer, your job, player count, wipes, and known deaths. Click it to see the
+players and details recorded so far. These update during the duty; editing
+becomes available after it ends.
+
 Statistics, Duty Analysis, Summary, and Settings show one category at a time.
 Pick one on the left; in smaller windows, the category buttons move to the top.
 
