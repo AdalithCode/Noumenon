@@ -8,6 +8,7 @@ namespace MentorRouletteTracker
     public partial class MainWindow
     {
         private bool filtersExpanded;
+        private bool favoritesOnly;
         private readonly Dictionary<string, DateFields> dateInputs = new();
 
         private sealed class DateFields
@@ -39,6 +40,7 @@ namespace MentorRouletteTracker
             selectedPlayerJobs.Clear();
             selectedPlayerWorlds.Clear();
             selectedTimeRange = 0;
+            favoritesOnly = false;
             minimumEncounters = 1;
             dutyHistoryFilter = null;
             dutyHistoryFullRunsOnly = false;
@@ -50,7 +52,7 @@ namespace MentorRouletteTracker
             var activeCount = Active(selectedDutyTypes) +
                 (selectedPvpModes.Count > 0 ? 1 : 0) +
                 (string.IsNullOrWhiteSpace(globalDutySearchText) ? 0 : 1) +
-                (selectedTimeRange == 0 ? 0 : 1);
+                (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0);
             if (playerFilters)
             {
                 activeCount += Active(selectedPlayerRaces) + Active(selectedPlayerGenders) +
@@ -161,6 +163,9 @@ namespace MentorRouletteTracker
             var dutyTypes = config.History.Records.Select(DutyClassification.DutyType)
                 .Where(type => !string.IsNullOrWhiteSpace(type));
             DrawDutyTypeFilter(dutyTypes);
+
+            ImGui.Checkbox("Favorites only", ref favoritesOnly);
+            ImGui.Spacing();
 
             ImGui.TextUnformatted("Date range");
             ImGui.SetNextItemWidth(-1);

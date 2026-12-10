@@ -270,6 +270,15 @@ namespace MentorRouletteTracker
 
                                 SetConfiguredColumnIndex(0);
 
+                                if (r.IsFavorite)
+                                {
+                                    ImGui.PushFont(UiBuilder.IconFont);
+                                    try { ImGui.TextColored(new Vector4(1f, 0.8f, 0.25f, 1f), FontAwesomeIcon.Star.ToIconString()); }
+                                    finally { ImGui.PopFont(); }
+                                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Favorite");
+                                    ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                                }
+
                                 var noteHovered = false;
                                 if (!config.AnonymousMode && !string.IsNullOrWhiteSpace(r.Note))
                                 {

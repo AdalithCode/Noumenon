@@ -68,6 +68,7 @@ namespace MentorRouletteTracker
                 DutySearch = globalDutySearchText.Trim(),
                 PlayerSearch = globalPlayerSearchText.Trim(),
                 selectedTimeRange,
+                favoritesOnly,
                 StartDate = customStartDate.Date,
                 EndDate = customEndDate.Date,
                 minimumEncounters,

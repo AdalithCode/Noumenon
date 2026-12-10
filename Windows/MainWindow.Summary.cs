@@ -32,6 +32,7 @@ namespace MentorRouletteTracker
                 string.Join(",", selectedPvpModes.Order()),
                 globalDutySearchText.Trim(),
                 selectedTimeRange.ToString(),
+                favoritesOnly.ToString(),
                 customStartDate.Date.ToString("yyyyMMdd"),
                 customEndDate.Date.ToString("yyyyMMdd"), EncounterTargetRace, EncounterTargetGender,
                 config.AnonymousMode.ToString(), config.AnonymousUseJobs.ToString(), config.AnonymousHideWorlds.ToString());
