@@ -45,19 +45,25 @@ namespace MentorRouletteTracker
         private List<PlayerEncounter> GetMatchingPlayerEncounters(IEnumerable<DutyRecord> records)
         {
             var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
-            var encounters = records
-                .SelectMany(record => record.Party.Select(player => new PlayerEncounter
+            var encounters = new List<PlayerEncounter>();
+            var seenByRecord = new Dictionary<DutyRecord, HashSet<(string Name, string World)>>();
+            foreach (var record in records)
+            {
+                if (!seenByRecord.TryGetValue(record, out var seen))
                 {
-                    Record = record,
-                    Player = player
-                }))
-                .Where(encounter =>
-                    (config.IncludeSelfInStatistics ||
-                     !IsRecordingPlayer(encounter.Record, encounter.Player, localPlayerName)) &&
-                    MatchesPlayerFilters(encounter.Player))
-                .GroupBy(encounter => (encounter.Record,
-                    Identity: PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World)))
-                .Select(group => group.First()).ToList();
+                    seen = new HashSet<(string Name, string World)>(record.Party.Count);
+                    seenByRecord.Add(record, seen);
+                }
+                foreach (var player in record.Party)
+                {
+                    if ((!config.IncludeSelfInStatistics && IsRecordingPlayer(record, player, localPlayerName)) ||
+                        !MatchesPlayerFilters(player))
+                        continue;
+                    var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+                    if (seen.Add(identity))
+                        encounters.Add(new PlayerEncounter { Record = record, Player = player });
+                }
+            }
             if (minimumEncounters <= 1)
                 return encounters;
 
