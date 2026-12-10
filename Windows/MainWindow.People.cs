@@ -98,28 +98,52 @@ namespace MentorRouletteTracker
                 .GroupBy(x => PlayerIdentityLinks.Resolve(config, x.Player.Name, x.Player.World))
                 .Select(group =>
                 {
-                    var entries = group.ToList();
-                    var pvp = BuildPvpStatistics(entries);
+                    int knownDeaths = 0, totalDeaths = 0, deathless = 0;
+                    int sprouts = 0, mentors = 0, teammates = 0, enemies = 0;
+                    bool hasPvp = false;
+                    var duties = new HashSet<string>();
+                    string? gender = null;
+                    foreach (var entry in group)
+                    {
+                        var deaths = EffectiveDeaths(entry.Record, entry.Player);
+                        if (deaths.HasValue)
+                        {
+                            knownDeaths++;
+                            totalDeaths = checked(totalDeaths + deaths.Value);
+                            if (deaths.Value == 0) deathless++;
+                        }
+                        duties.Add(entry.Record.DutyName);
+                        if (gender == null && !string.IsNullOrWhiteSpace(entry.Player.Gender) && entry.Player.Gender != "Unknown")
+                            gender = entry.Player.Gender;
+                        if (GetPlayerStatus(entry.Player) == "Sprout") sprouts++;
+                        if (IsMentor(entry.Player)) mentors++;
+                        if (entry.Record.DutyType == "PvP")
+                        {
+                            hasPvp = true;
+                            if (entry.Player.PvPIsEnemy == false) teammates++;
+                            if (entry.Player.PvPIsEnemy == true) enemies++;
+                        }
+                    }
+                    var pvp = hasPvp ? BuildPvpStatistics(group) : new PvpStatistics();
                     return new PeopleTableRow
                     {
                         Name = group.Key.Name,
                         World = group.Key.World,
-                        Race = GetPlayerRace(entries),
-                        Gender = entries.Select(x => x.Player.Gender)
-                            .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && x != "Unknown") ?? "Unknown",
-                        Encounters = entries.OrderByDescending(entry => entry.Record.Timestamp).ToList(),
-                        KnownDeathEncounters = entries.Count(entry => EffectiveDeaths(entry.Record, entry.Player).HasValue),
-                        TotalDeaths = TotalKnownDeaths(entries.Select(x => EffectiveDeaths(x.Record, x.Player))),
-                        DifferentDuties = entries.Select(entry => entry.Record.DutyName).Distinct().Count(),
-                        DeathlessEncounters = entries.Count(entry => EffectiveDeaths(entry.Record, entry.Player) == 0),
-                        SproutEncounters = entries.Count(entry => GetPlayerStatus(entry.Player) == "Sprout"),
-                        MentorEncounters = entries.Count(entry => IsMentor(entry.Player)),
+                        Race = GetPlayerRace(group),
+                        Gender = gender ?? "Unknown",
+                        Encounters = group.OrderByDescending(entry => entry.Record.Timestamp).ToList(),
+                        KnownDeathEncounters = knownDeaths,
+                        TotalDeaths = knownDeaths == 0 ? null : totalDeaths,
+                        DifferentDuties = duties.Count,
+                        DeathlessEncounters = deathless,
+                        SproutEncounters = sprouts,
+                        MentorEncounters = mentors,
                         Pvp = pvp,
                         PvpDamage = pvp.Damage,
                         PvpKills = pvp.Kills,
                         PvpAssists = pvp.Assists,
-                        TeammateEncounters = entries.Count(entry => entry.Record.DutyType == "PvP" && entry.Player.PvPIsEnemy == false),
-                        EnemyEncounters = entries.Count(entry => entry.Record.DutyType == "PvP" && entry.Player.PvPIsEnemy == true)
+                        TeammateEncounters = teammates,
+                        EnemyEncounters = enemies
                     };
                 })
                 .ToList();
