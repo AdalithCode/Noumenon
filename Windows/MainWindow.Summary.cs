@@ -11,6 +11,7 @@ namespace MentorRouletteTracker
     public partial class MainWindow
     {
         private int milestoneDateIndex;
+        private DateTime milestoneDay;
         private long milestoneHistoryVersion = -1;
         private Dictionary<string, string>? milestoneAliases;
         private int milestoneRecordCount = -1;
@@ -43,12 +44,14 @@ namespace MentorRouletteTracker
                 milestoneHistoryVersion != config.History.ChangeVersion ||
                 milestoneRecordCount != config.History.Records.Count ||
                 milestoneDateIndex != dateIndex ||
+                milestoneDay != now.Date ||
                 dutyFilterKey != milestoneFilterKey ||
                 localName != milestonePlayerName ||
                 milestonesIncludeSelf != config.IncludeSelfInStatistics)
             {
                 RebuildMilestones(localName, now);
                 milestoneDateIndex = dateIndex;
+                milestoneDay = now.Date;
                 milestoneFilterKey = dutyFilterKey;
                 milestonePlayerName = localName;
                 milestonesIncludeSelf = config.IncludeSelfInStatistics;
@@ -125,6 +128,8 @@ namespace MentorRouletteTracker
             DrawSectionHeading(MilestoneTitle(section.Title));
             if (section.Title == "PvP player stats")
                 ImGui.TextDisabled("All dates. Duty filters still apply.");
+            if (section.Title == "Today")
+                ImGui.TextWrapped("Saved runs started today, using your local time. Duty and date filters apply.");
             ImGui.Spacing();
             if (!BeginStyledTable("SummaryRecords##" + section.Title, 2,
                     ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable)) return;
@@ -175,6 +180,15 @@ namespace MentorRouletteTracker
         private void RebuildMilestones(string? localName, DateTime now)
         {
             milestoneSections.Clear();
+
+            var today = FilterDutyRecords(now, completed: null, applyPlayerFilters: false)
+                .Where(record => record.Timestamp.Date == now.Date).ToList();
+            milestoneSections.Add(("Today", new()
+            {
+                ("Duties completed", today.Count(record => record.Completed).ToString()),
+                ("Incomplete duties", today.Count(record => !record.Completed).ToString()),
+                ("Time in duties", FormatMilestoneDuration(TimeSpan.FromTicks(today.Sum(record => record.TimeInDuty.Ticks))))
+            }));
 
             var records = FilterDutyRecords(now, applyPlayerFilters: false)
                 .OrderBy(r => r.Timestamp)
