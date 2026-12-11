@@ -26,15 +26,21 @@ Your choice is saved between reloads and restarts. You can also use `/nom disarm
 and `/nom arm`.
 
 - **Records:** past runs, players, deaths, wipes, notes, and PvE death timestamps
-  grouped by pull. Click a duty for details; right-click to edit or delete it.
+  grouped by pull. Click a duty for details; right-click to favorite, edit, or delete
+  it. Starred duties are easy to spot, and **Favorites only** filters to those runs.
 - **Statistics:** your recorded encounters grouped by race, gender, job, status,
   home world, and datacenter.
 - **Duty Analysis:** run times, wipes, a day/time heatmap, and recent versus overall
   performance. Type a recent-run count, use -/+, or pick 5, 10, 25, or 50.
 - **People:** players you've met, how often you've met them, and your shared duty
   history. Select a player for details beside the list, or open their history in a
-  separate window. Choose their most observed or most recently seen race in Settings.
+  separate window. Right-click to add a player note; notes follow known name/world
+  links and appear in their details. Choose their most observed or most recently
+  seen race in Settings.
 - **Summary:** milestones, streaks, and your lifetime PvP totals and personal bests.
+  **Today** shows saved runs started today in your local time: duty counts, time,
+  your deaths, players met, and PvP results. New players have no earlier encounter
+  in your saved history. Choose which rows to show under **Settings → Milestones → Today**.
 
 While you're recording a duty, **Records** shows an **In progress** strip with
 the timer, your job, player count, wipes, and known deaths. Click it to see the
