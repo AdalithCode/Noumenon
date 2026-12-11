@@ -183,7 +183,7 @@ namespace MentorRouletteTracker
 
             var today = FilterDutyRecords(now, completed: null, applyPlayerFilters: false)
                 .Where(record => record.Timestamp.Date == now.Date).ToList();
-            milestoneSections.Add(("Today", BuildTodayRecap(today, localName)));
+            milestoneSections.Add(("Today", BuildTodayRecap(today, localName, now)));
 
             var records = FilterDutyRecords(now, applyPlayerFilters: false)
                 .OrderBy(r => r.Timestamp)

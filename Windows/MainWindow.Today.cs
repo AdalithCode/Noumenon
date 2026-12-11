@@ -5,9 +5,26 @@ namespace MentorRouletteTracker;
 
 public partial class MainWindow
 {
-    private static List<(string Label, MilestoneResult Value)> BuildTodayRecap(
-        List<DutyRecord> today, string? localName)
+    private List<(string Label, MilestoneResult Value)> BuildTodayRecap(
+        List<DutyRecord> today, string? localName, DateTime now)
     {
+        IEnumerable<(string Name, string World)> PlayersIn(IEnumerable<DutyRecord> records) => records
+            .SelectMany(record => record.Party.Where(player =>
+                !string.IsNullOrWhiteSpace(player.Name) && !string.IsNullOrWhiteSpace(player.World) &&
+                !IsRecordingPlayer(record, player, localName)))
+            .Select(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World));
+
+        var playersMet = PlayersIn(today).ToHashSet();
+        var newPlayers = new HashSet<(string Name, string World)>(playersMet);
+        if (newPlayers.Count > 0)
+        {
+            foreach (var player in PlayersIn(config.History.Records.Where(record => record.Timestamp < now.Date)))
+            {
+                newPlayers.Remove(player);
+                if (newPlayers.Count == 0) break;
+            }
+        }
+
         var deaths = today.Select(record =>
         {
             var player = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName));
@@ -20,6 +37,9 @@ public partial class MainWindow
             ("Duties completed", today.Count(record => record.Completed).ToString()),
             ("Incomplete duties", today.Count(record => !record.Completed).ToString()),
             ("Time in duties", FormatMilestoneDuration(TimeSpan.FromTicks(today.Sum(record => record.TimeInDuty.Ticks)))),
+            ("Players met", playersMet.Count.ToString()),
+            ("New players", newPlayers.Count.ToString()),
+            ("Met before", (playersMet.Count - newPlayers.Count).ToString()),
             ("Your deaths", today.Count == 0 ? "0" : knownDeaths == today.Count
                 ? deathTotal : $"{deathTotal} ({knownDeaths}/{today.Count} duties known)")
         };
