@@ -264,6 +264,15 @@ namespace MentorRouletteTracker
                                             }
                                             if (ImGui.MenuItem("Open history window"))
                                                 OpenPeopleHistoryWindow(player);
+                                            ImGui.BeginDisabled(config.AnonymousMode);
+                                            try
+                                            {
+                                                var noteAction = config.AnonymousMode ? "Player note"
+                                                    : string.IsNullOrEmpty(GetPlayerNote(player.Name, player.World)) ? "Add note" : "Edit note";
+                                                if (ImGui.MenuItem(noteAction))
+                                                    OpenPlayerNote(player.Name, player.World);
+                                            }
+                                            finally { ImGui.EndDisabled(); }
                                         }
                                         finally { ImGui.EndPopup(); }
                                     }

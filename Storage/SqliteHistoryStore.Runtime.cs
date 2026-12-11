@@ -10,6 +10,7 @@ public sealed partial class SqliteHistoryStore
     private Dictionary<string, DutyWrite> savedDuties = new();
     private long revision;
     private string? pendingDutyId;
+    private List<PlayerNote> savedPlayerNotes = new();
     internal long Revision => revision;
 
     public HistoryData LoadHistory()
@@ -105,7 +106,12 @@ public sealed partial class SqliteHistoryStore
                 });
             }
         }
+        command.CommandText = "SELECT name, world, note FROM player_notes ORDER BY rowid;";
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+                data.PlayerNotes.Add(new PlayerNote(reader.GetString(0), reader.GetString(1), reader.GetString(2)));
         transaction.Commit();
+        savedPlayerNotes = data.PlayerNotes.ToList();
         savedDuties = identities.ToDictionary(entry => entry.Key, entry =>
             DutyWrite.Capture(entry.Key, entry.Value, pendingIds.Contains(entry.Key)));
         pendingDutyId = data.PendingDuty == null ? null : data.RecordIds[data.PendingDuty];
@@ -131,7 +137,7 @@ public sealed partial class SqliteHistoryStore
         if (data.PendingDuty != null) retained.Add(data.PendingDuty);
         foreach (var removed in data.RecordIds.Keys.Where(record => !retained.Contains(record)).ToArray())
             data.RecordIds.Remove(removed);
-        return new(rows);
+        return new(rows, PlayerNotes: data.PlayerNotes.ToArray());
     }
 
     internal static HistoryWrite CapturePending(HistoryData data)
@@ -170,7 +176,19 @@ public sealed partial class SqliteHistoryStore
             desired.Add(row.Id, row);
         var deleted = (replaceAll ? savedDuties.Keys : savedDuties.Keys.Except(desired.Keys)).ToArray();
         var changed = snapshot.Duties.Where(row => replaceAll || !savedDuties.TryGetValue(row.Id, out var previous) || !row.SameValues(previous)).ToArray();
-        if (deleted.Length == 0 && changed.Length == 0) { transaction.Commit(); return; }
+        var notesChanged = snapshot.PlayerNotes != null && !savedPlayerNotes.SequenceEqual(snapshot.PlayerNotes);
+        if (deleted.Length == 0 && changed.Length == 0 && !notesChanged) { transaction.Commit(); return; }
+
+        if (notesChanged)
+        {
+            Execute(connection, transaction, "DELETE FROM player_notes;", new());
+            foreach (var note in snapshot.PlayerNotes!)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Execute(connection, transaction, "INSERT INTO player_notes(name, world, note) VALUES($name, $world, $note);",
+                    new() { ["name"] = note.Name, ["world"] = note.World, ["note"] = note.Text });
+            }
+        }
 
         foreach (string id in deleted)
         {
@@ -236,6 +254,7 @@ public sealed partial class SqliteHistoryStore
         transaction.Commit();
         revision++;
         savedDuties = desired;
+        if (notesChanged) savedPlayerNotes = snapshot.PlayerNotes!.ToList();
         pendingDutyId = snapshot.Duties.SingleOrDefault(row => row.Pending)?.Id;
     }
 

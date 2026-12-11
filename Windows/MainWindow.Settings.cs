@@ -479,7 +479,7 @@ namespace MentorRouletteTracker
                     try
                     {
                         ImGui.TextUnformatted("Clear all saved duty records?");
-                        ImGui.TextWrapped("This removes saved duties, player details, and notes from your history. You can't undo it here.");
+                        ImGui.TextWrapped("This removes saved duties, player details, duty notes, and player notes from your history. You can't undo it here.");
                         ImGui.Spacing();
                         ImGui.TextWrapped("Your current duty and settings stay. CSV exports, backups, and older recovery copies aren't deleted.");
                     }
@@ -493,6 +493,8 @@ namespace MentorRouletteTracker
                     if (ImGui.Button("Yes, clear"))
                     {
                         config.History.Records.Clear();
+                        config.History.PlayerNotes.Clear();
+                        ClosePlayerNote();
                         config.History.Save();
 
                         selectedRecord = null;

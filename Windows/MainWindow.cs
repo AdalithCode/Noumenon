@@ -121,6 +121,7 @@ namespace MentorRouletteTracker
             dashboardFont?.Dispose();
             showDetailWindow = false;
             showNoteWindow = false;
+            ClosePlayerNote();
             showPreviousParty = false;
             showPlayerHistory = false;
             selectedRecord = null;
@@ -206,7 +207,7 @@ namespace MentorRouletteTracker
                 noteRecord = null;
                 showNoteWindow = false;
             }
-            if (!showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow)
+            if (!showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null)
                 return;
             var colorCount = WindowAppearance.Push(config);
             try
@@ -220,6 +221,7 @@ namespace MentorRouletteTracker
                 DrawPreviousPartyWindow();
                 DrawDetailWindow();
                 DrawNoteWindow();
+                DrawPlayerNoteWindow();
             }
             finally
             {

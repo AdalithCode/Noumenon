@@ -122,6 +122,7 @@ public partial class MainWindow
             var safetyBackup = config.History.RestoreBackup(restorePreview);
             selectedRecord = noteRecord = recordToEdit = recordPendingDeletion = null;
             showDetailWindow = showNoteWindow = openEditRecord = openDeleteConfirmation = false;
+            ClosePlayerNote();
             backupFailed = false;
             lastBackupMessage = $"History restored. Your previous history is backed up at {safetyBackup}";
             restorePreview = null;

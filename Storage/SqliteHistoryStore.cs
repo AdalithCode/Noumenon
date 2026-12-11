@@ -4,7 +4,7 @@ namespace MentorRouletteTracker.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 16;
+        public const int CurrentSchemaVersion = 17;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -31,7 +31,7 @@ namespace MentorRouletteTracker.Storage
 
             var applicationId = ReadInteger(connection, null, "PRAGMA application_id;");
             var version = ReadInteger(connection, null, "PRAGMA user_version;");
-            if (applicationId == ApplicationId && version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15)
+            if (applicationId == ApplicationId && version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16)
                 BackupBeforeUpgrade(connection);
 
             using (var transaction = connection.BeginTransaction())
@@ -43,14 +43,14 @@ namespace MentorRouletteTracker.Storage
                 {
                     using var command = connection.CreateCommand();
                     command.Transaction = transaction;
-                    command.CommandText = Schema;
+                    command.CommandText = Schema + PlayerNotesSchema;
                     command.ExecuteNonQuery();
                     command.CommandText = $"PRAGMA application_id = {ApplicationId}; PRAGMA user_version = {CurrentSchemaVersion};";
                     command.ExecuteNonQuery();
                 }
                 else
                 {
-                    if (applicationId != ApplicationId || version is not (6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or CurrentSchemaVersion))
+                    if (applicationId != ApplicationId || version is not (6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or CurrentSchemaVersion))
                         throw new InvalidDataException("The history database version is not supported.");
 
                     if (version is 6 or 7)
@@ -166,11 +166,19 @@ namespace MentorRouletteTracker.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = PlayerNotesSchema + "PRAGMA user_version = 17;";
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
-                    WHERE type='table' AND name IN ('duty_runs','duty_players','history_state');
+                    WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
                     """);
-                if (tableCount != 3 || ReadInteger(connection, transaction, "SELECT COUNT(*) FROM history_state WHERE id=1;") != 1)
+                if (tableCount != 4 || ReadInteger(connection, transaction, "SELECT COUNT(*) FROM history_state WHERE id=1;") != 1)
                     throw new InvalidDataException("History database tables or state are missing.");
                 transaction.Commit();
             }
@@ -205,6 +213,15 @@ namespace MentorRouletteTracker.Storage
             command.CommandText = sql;
             return Convert.ToInt32(command.ExecuteScalar());
         }
+
+        private const string PlayerNotesSchema = """
+            CREATE TABLE player_notes (
+                name TEXT NOT NULL,
+                world TEXT NOT NULL,
+                note TEXT NOT NULL,
+                PRIMARY KEY (name, world)
+            ) STRICT;
+            """;
 
         private const string Schema = """
             CREATE TABLE duty_runs (

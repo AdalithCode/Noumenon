@@ -6,6 +6,7 @@ public sealed class HistoryData
 {
     public List<DutyRecord> Records { get; init; } = new();
     public DutyRecord? PendingDuty { get; set; }
+    public List<PlayerNote> PlayerNotes { get; init; } = new();
     internal Dictionary<DutyRecord, string> RecordIds { get; } = new(ReferenceEqualityComparer.Instance);
 }
 
@@ -174,4 +175,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
     }
 }
 
-internal sealed record HistoryWrite(List<DutyWrite> Duties, bool PendingOnly = false);
+public sealed record PlayerNote(string Name, string World, string Text);
+
+internal sealed record HistoryWrite(List<DutyWrite> Duties, bool PendingOnly = false,
+    IReadOnlyList<PlayerNote>? PlayerNotes = null);

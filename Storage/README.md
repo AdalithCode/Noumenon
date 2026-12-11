@@ -44,7 +44,7 @@ it started with.
 
 | File | When it's kept or removed |
 | --- | --- |
-| `history.sqlite` | The database stays in place. Clearing records removes saved duty/player rows but keeps the current duty. |
+| `history.sqlite` | The database stays in place. Clearing records removes saved duties, player snapshots, and player notes, but keeps the current duty. |
 | `backups/history-before-v*.sqlite` | Created before supported database upgrades. Kept until removed manually; there is no age limit or scheduled cleanup. These aren't regular, per-duty backups. |
 | `backups/history-manual-*.sqlite` | Created with the backup button. Kept until removed manually, including after clearing records. |
 | `backups/history-before-restore-*.sqlite` | Safety copy created before restoring. Kept until removed manually; it can be restored with the same controls. |
@@ -61,10 +61,11 @@ Unload Noumenon before replacing the history database with a backup.
 
 ## Schema
 
-New databases create schema 16 directly:
+New databases create schema 17 directly:
 
 - `duty_runs`: duty records, including the pending duty and its checkpoint.
 - `duty_players`: party snapshots in their recorded order.
+- `player_notes`: notes saved for a player's name and home world.
 - `history_state`: the write revision used to detect another database writer.
 
 Duty IDs stay stable. Updating a duty keeps its row ID, and deleting a duty removes
@@ -122,8 +123,12 @@ lookup before they stop.
 Favorites are stored per duty in `is_favorite`. Existing records start unfavorited.
 Favorites are included in backups and recovery copies.
 
-Schemas 6 through 15 upgrade to schema 16. Before upgrading, the plugin saves a
-complete backup under `backups/history-before-v16-*.sqlite`. If the backup fails,
+Player notes are kept separately from duty notes. Known name/world links are used
+when opening them, and separate notes for linked names are shown together.
+Backups and recovery copies include player notes. Clearing all records removes them too.
+
+Schemas 6 through 16 upgrade to schema 17. Before upgrading, the plugin saves a
+complete backup under `backups/history-before-v17-*.sqlite`. If the backup fails,
 the upgrade stops.
 
 Upgrades keep existing records, IDs, player order, and the write revision. They add

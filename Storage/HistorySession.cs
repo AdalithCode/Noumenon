@@ -26,6 +26,7 @@ public sealed class HistorySession : IDisposable
     private Exception? lastError;
 
     public List<DutyRecord> Records => data.Records;
+    internal List<PlayerNote> PlayerNotes => data.PlayerNotes;
     internal long ChangeVersion { get; private set; }
     internal long ReplacementVersion { get; private set; }
     public DutyRecord? PendingDuty { get => data.PendingDuty; set => data.PendingDuty = value; }
@@ -102,6 +103,8 @@ public sealed class HistorySession : IDisposable
                 data.Records.Clear();
                 data.Records.AddRange(recovery.Data.Records);
                 data.PendingDuty = recovery.Data.PendingDuty;
+                data.PlayerNotes.Clear();
+                data.PlayerNotes.AddRange(recovery.Data.PlayerNotes);
                 data.RecordIds.Clear();
                 foreach (var (record, id) in recovery.Data.RecordIds)
                     data.RecordIds.Add(record, id);
@@ -119,6 +122,9 @@ public sealed class HistorySession : IDisposable
             ?? throw new InvalidDataException($"Recovery file {path} has no records array.");
         var pendingDuty = root.GetProperty("PendingDuty").Deserialize<DutyRecord>();
         var recovered = new HistoryData { Records = records, PendingDuty = pendingDuty };
+        if (root.TryGetProperty("PlayerNotes", out var notes))
+            recovered.PlayerNotes.AddRange(notes.Deserialize<List<PlayerNote>>()
+                ?? throw new InvalidDataException($"Recovery file {path} has no player notes array."));
         foreach (var record in records.Concat(pendingDuty == null ? Enumerable.Empty<DutyRecord>() : new[] { pendingDuty }))
         {
             record.Timestamp = record.Timestamp.ToUniversalTime().ToLocalTime();
@@ -209,6 +215,8 @@ public sealed class HistorySession : IDisposable
         store.SaveHistory(snapshot, replaceAll: true);
         data.Records.Clear();
         data.Records.AddRange(restored.Records);
+        data.PlayerNotes.Clear();
+        data.PlayerNotes.AddRange(restored.PlayerNotes);
         data.RecordIds.Clear();
         foreach (var (record, id) in restored.RecordIds)
             data.RecordIds.Add(record, id);
@@ -246,7 +254,8 @@ public sealed class HistorySession : IDisposable
             {
                 // Merge on the worker so the game thread only copies the active duty.
                 recoverySnapshot = new HistoryWrite(
-                    recoverySnapshot!.Duties.Where(row => !row.Pending).Concat(active.Duties).ToList());
+                    recoverySnapshot!.Duties.Where(row => !row.Pending).Concat(active.Duties).ToList(),
+                    PlayerNotes: recoverySnapshot.PlayerNotes);
             }
             snapshot = full != null || retryFullSave ? recoverySnapshot! : active!;
             try
@@ -326,6 +335,8 @@ public sealed class HistorySession : IDisposable
             foreach (var row in snapshot.Duties.Where(row => !row.Pending))
                 JsonSerializer.Serialize(writer, row.ToRecord());
             writer.WriteEndArray();
+            writer.WritePropertyName("PlayerNotes");
+            JsonSerializer.Serialize(writer, snapshot.PlayerNotes ?? Array.Empty<PlayerNote>());
             writer.WritePropertyName("PendingDuty");
             var active = snapshot.Duties.SingleOrDefault(row => row.Pending);
             if (active == null)
