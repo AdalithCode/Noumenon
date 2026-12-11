@@ -152,6 +152,7 @@ public partial class MainWindow
             if (ImGui.SmallButton("Open history window")) OpenPeopleHistoryWindow(selected);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Open this player's recorded duties in a separate window.");
             ImGui.Spacing();
+            DrawPlayerNotePreview(selected);
 
             if (ImGui.BeginTable("PlayerSummary", 2, ImGuiTableFlags.SizingStretchProp))
             {

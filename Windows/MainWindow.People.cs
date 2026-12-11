@@ -244,6 +244,7 @@ namespace MentorRouletteTracker
                                     var player = people[i];
                                     ImGui.TableNextRow();
                                     SetConfiguredColumnIndex(0);
+                                    DrawPlayerNoteIcon(GetPlayerNote(player.Name, player.World));
                                     if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}", ReferenceEquals(player, selected), ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowDoubleClick))
                                     {
                                         var samePlayer = selectedPeopleName == player.Name && selectedPeopleWorld == player.World;
@@ -404,6 +405,7 @@ namespace MentorRouletteTracker
                     {
                         ImGui.Text($"Encounters: {selected.TimesSeen}    Known death counts: {selected.KnownDeathEncounters}    Total deaths: {selected.TotalDeaths?.ToString() ?? "-"}    Average: {selected.AverageDeaths?.ToString("F2") ?? "-"}");
                         ImGui.Spacing();
+                        DrawPlayerNotePreview(selected);
 
                         var history = GetHistorySearchResults(selected.Encounters);
                         if (!string.IsNullOrWhiteSpace(historyDutySearch))
