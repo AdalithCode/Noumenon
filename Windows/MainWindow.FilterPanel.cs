@@ -286,9 +286,9 @@ namespace MentorRouletteTracker
         {
             DrawSectionHeading("Players");
             ImGui.Separator();
-            ImGui.TextUnformatted("Player name or home world");
+            ImGui.TextUnformatted(config.AnonymousMode ? "Player label" : "Player name, home world, or note");
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##GlobalPlayerSearch", "Search players...", ref globalPlayerSearchText, 100);
+            ImGui.InputTextWithHint("##GlobalPlayerSearch", config.AnonymousMode ? "Search player labels..." : "Search players or notes...", ref globalPlayerSearchText, 100);
             ImGui.Spacing();
 
             DrawPlayerAttributeFilters();

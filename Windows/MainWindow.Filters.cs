@@ -183,7 +183,8 @@ namespace MentorRouletteTracker
                 player.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 player.World.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 $"{player.Name}@{player.World}".Contains(
-                    search, StringComparison.OrdinalIgnoreCase);
+                    search, StringComparison.OrdinalIgnoreCase) ||
+                GetPlayerNote(player.Name, player.World).Contains(search, StringComparison.OrdinalIgnoreCase);
         }
         private bool MatchesGlobalDutySearch(DutyRecord record)
         {
