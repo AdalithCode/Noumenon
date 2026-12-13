@@ -27,6 +27,7 @@ namespace MentorRouletteTracker
             public List<DutyAnalysisRow>? SortedRows { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
             public List<ActivityYear> Calendar { get; init; } = new();
+            public List<DutyTime> TimeByType { get; init; } = new();
             public DutyPerformance? Performance { get; set; }
             public ClearTimeDistribution? ClearTimes { get; set; }
             public WipeDistribution? WipesBeforeClear { get; set; }
@@ -44,7 +45,8 @@ namespace MentorRouletteTracker
                 dutyAnalysisDateIndex == dateIndex)
                 return dutyAnalysisData;
 
-            var records = FilterDutyRecords(now).OrderBy(record => record.Timestamp).ToList();
+            var allRuns = FilterDutyRecords(now, completed: null).ToList();
+            var records = allRuns.Where(record => record.Completed).OrderBy(record => record.Timestamp).ToList();
             var fullRuns = records.Where(record => !record.JoinedInProgress).ToList();
             var typeCounts = records.GroupBy(DutyClassification.DisplayType)
                 .Select(group => new DutyCount(group.Key, group.Count()))
@@ -67,6 +69,10 @@ namespace MentorRouletteTracker
                 BuildDutyAnalysisRows(records))
             {
                 FullRuns = fullRuns,
+                TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
+                    .GroupBy(DutyClassification.DisplayType)
+                    .Select(group => new DutyTime(group.Key, group.Count(), TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks))))
+                    .OrderByDescending(row => row.Time).ThenBy(row => row.Type).ToList(),
                 Calendar = records.GroupBy(record => record.Timestamp.Year)
                     .Select(group => new ActivityYear(group.Key, group.Count(),
                         group.GroupBy(record => record.Timestamp.Date).ToDictionary(day => day.Key, day => day.Count())))
@@ -80,7 +86,7 @@ namespace MentorRouletteTracker
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Time Investment", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
 
         private void DrawDutyAnalysisTab()
         {
@@ -88,7 +94,7 @@ namespace MentorRouletteTracker
             try
             {
                 if (!ImGui.BeginChild("DutyAnalysisContent", Vector2.Zero, false)) return;
-                if (data.CompletedDuties == 0)
+                if (data.CompletedDuties == 0 && data.TimeByType.Count == 0)
                 {
                     ImGui.TextWrapped("No completed duties with these filters.");
                     return;
@@ -103,6 +109,16 @@ namespace MentorRouletteTracker
                 ImGui.Spacing();
                 dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", DutyAnalysisCategories, dutyAnalysisCategory, title =>
                 {
+                    if (title == "Time Investment")
+                    {
+                        DrawTimeInvestment(data.TimeByType);
+                        return;
+                    }
+                    if (data.CompletedDuties == 0)
+                    {
+                        ImGui.TextWrapped("No completed duties with these filters.");
+                        return;
+                    }
                     switch (title)
                     {
                         case "Overview": DrawMostCommonDuty(data.MostCommon!); break;
@@ -123,6 +139,80 @@ namespace MentorRouletteTracker
                 });
             }
             finally { ImGui.EndChild(); }
+        }
+
+        private sealed record DutyTime(string Type, int Runs, TimeSpan Time);
+
+        private void DrawTimeInvestment(List<DutyTime> rows)
+        {
+            DrawSectionHeading("Time Investment");
+            if (rows.Count == 0)
+            {
+                ImGui.TextWrapped("No recorded time with these filters.");
+                return;
+            }
+            var total = TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks));
+            var runs = rows.Sum(row => row.Runs);
+            ImGui.TextWrapped($"{FormatMilestoneDuration(total)} across {runs} {(runs == 1 ? "run" : "runs")}  ·  Includes incomplete duties");
+            ImGui.Spacing();
+
+            var line = ImGui.GetTextLineHeight();
+            var available = ImGui.GetContentRegionAvail();
+            var diameter = Math.Min(line * 15, Math.Min(available.X * 0.39f, available.Y - 6));
+            var beside = available.X >= line * 42;
+            if (!beside) diameter = Math.Min(diameter, line * 10);
+            diameter = Math.Max(line * 5, diameter);
+            var center = ImGui.GetCursorScreenPos() + new Vector2(diameter / 2);
+            var draw = ImGui.GetWindowDrawList();
+            var angle = -MathF.PI / 2;
+            var thickness = diameter * 0.14f;
+            var radius = (diameter - thickness) / 2;
+            var accent = WindowAppearance.Accent;
+            float hue = 0, saturation = 0, brightness = 0;
+            ImGui.ColorConvertRGBtoHSV(accent.X, accent.Y, accent.Z, ref hue, ref saturation, ref brightness);
+            uint Color(int i)
+            {
+                if (i == 0) return ImGui.GetColorU32(accent);
+                var color = Vector4.One;
+                ImGui.ColorConvertHSVtoRGB((hue + i * 0.618034f) % 1, 0.58f, 0.87f, ref color.X, ref color.Y, ref color.Z);
+                return ImGui.GetColorU32(color);
+            }
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var arc = MathF.Tau * (float)(rows[i].Time.TotalSeconds / total.TotalSeconds);
+                var gap = rows.Count == 1 ? 0 : Math.Min(arc * 0.12f, 1 / radius);
+                draw.PathArcTo(center, radius, angle + gap, angle + arc - gap, Math.Max(2, (int)(arc * 24)));
+                draw.PathStroke(Color(i), ImDrawFlags.None, thickness);
+                angle += arc;
+            }
+            var duration = FormatDuration(total);
+            draw.AddText(center - ImGui.CalcTextSize(duration) / 2, ImGui.GetColorU32(ImGuiCol.Text), duration);
+            ImGui.Dummy(new Vector2(diameter));
+            if (beside) ImGui.SameLine(0, line);
+            if (!BeginStyledTable("TimeInvestment", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+            try
+            {
+                ImGui.TableSetupColumn("Duty type", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed);
+                ImGui.TableSetupColumn("Share", ImGuiTableColumnFlags.WidthFixed);
+                ImGui.TableHeadersRow();
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i];
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    var pos = ImGui.GetCursorScreenPos();
+                    draw.AddRectFilled(pos, pos + new Vector2(line), Color(i), 2);
+                    ImGui.Dummy(new Vector2(line));
+                    ImGui.SameLine();
+                    ImGui.TextWrapped(row.Type);
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(FormatMilestoneDuration(row.Time));
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{row.Time.TotalSeconds / total.TotalSeconds:0.#%}");
+                }
+            }
+            finally { EndStyledTable(); }
         }
 
         private sealed record ActivityYear(int Year, int Clears, Dictionary<DateTime, int> Days);
