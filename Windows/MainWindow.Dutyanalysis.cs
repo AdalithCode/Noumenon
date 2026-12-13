@@ -75,7 +75,7 @@ namespace MentorRouletteTracker
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Clear Times", "Wipes Before Clear", "By duty"];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
 
         private void DrawDutyAnalysisTab()
         {
@@ -110,6 +110,7 @@ namespace MentorRouletteTracker
                             DrawRecentPerformance(data);
                             break;
                         case "Clear Times": DrawClearTimeDistribution(data); break;
+                        case "Clear Time Trends": DrawClearTimeTrends(data); break;
                         case "Wipes Before Clear": DrawWipesBeforeClear(data); break;
                         case "By duty": DrawDutySpecificDetails(data); break;
                     }
