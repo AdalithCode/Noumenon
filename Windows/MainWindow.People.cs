@@ -149,6 +149,7 @@ namespace MentorRouletteTracker
                 .ToList();
 
             data.People = people;
+            data.RepeatPlayers = people.Count(player => player.TimesSeen > 1);
             data.MatchingPeople = people.Count(player => MatchesEncounterTarget(player.Race, player.Gender));
             return people;
         }
@@ -170,16 +171,18 @@ namespace MentorRouletteTracker
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("You can also double-click a player's name to hide or show details.");
             }
             ImGui.Spacing();
-            ImGui.PushTextWrapPos();
-            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Click a name for details. Right-click for more options."); }
-            finally { ImGui.PopTextWrapPos(); }
-            ImGui.Spacing();
             if (people.Count == 0)
             {
                 ResolvePeopleSelection(data);
                 ImGui.TextWrapped("No players match these filters. Clear filters or lower minimum encounters to see more players.");
                 return;
             }
+            var repeatShare = (double)data.RepeatPlayers / people.Count;
+            ImGui.TextWrapped($"{people.Count:N0} unique players  ·  {people.Count - data.RepeatPlayers:N0} seen once  ·  {data.RepeatPlayers:N0} seen again ({repeatShare:0.#%})");
+            ImGui.PushTextWrapPos();
+            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Click a name for details. Right-click for more options."); }
+            finally { ImGui.PopTextWrapPos(); }
+            ImGui.Spacing();
             DrawPeopleLayout(data, ImGui.GetID(string.Empty));
         }
 

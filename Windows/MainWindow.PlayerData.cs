@@ -19,6 +19,7 @@ namespace MentorRouletteTracker
             public List<PeopleTableRow>? People { get; set; }
             public (int Column, int Direction)? PeopleSort { get; set; }
             public int MatchingPeople { get; set; }
+            public int RepeatPlayers { get; set; }
             public List<PlayerEncounter>? StatisticsEncounters { get; set; }
             public List<PersonalJobRow>? PersonalJobs { get; set; }
             public (int Column, bool Ascending, List<PersonalJobRow> Rows)? PersonalJobsSort { get; set; }
