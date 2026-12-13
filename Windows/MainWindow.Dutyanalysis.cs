@@ -15,6 +15,7 @@ namespace MentorRouletteTracker
         private int dutyAnalysisDateIndex;
 
         private sealed record DutyCount(string Key, int Count);
+        private sealed record WipeDistribution(string Scope, int Runs, int[] Counts);
         private sealed record DutyHeatmapCell(DayOfWeek Day, string TimePeriod, int Count, double AverageDuration,
             int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
@@ -27,6 +28,7 @@ namespace MentorRouletteTracker
             public List<DutyRecord> FullRuns { get; init; } = new();
             public DutyPerformance? Performance { get; set; }
             public ClearTimeDistribution? ClearTimes { get; set; }
+            public WipeDistribution? WipesBeforeClear { get; set; }
         }
 
         private DutyAnalysisData GetDutyAnalysisData()
@@ -73,7 +75,7 @@ namespace MentorRouletteTracker
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Clear Times", "By duty"];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Clear Times", "Wipes Before Clear", "By duty"];
 
         private void DrawDutyAnalysisTab()
         {
@@ -108,11 +110,67 @@ namespace MentorRouletteTracker
                             DrawRecentPerformance(data);
                             break;
                         case "Clear Times": DrawClearTimeDistribution(data); break;
+                        case "Wipes Before Clear": DrawWipesBeforeClear(data); break;
                         case "By duty": DrawDutySpecificDetails(data); break;
                     }
                 });
             }
             finally { ImGui.EndChild(); }
+        }
+
+        private static WipeDistribution BuildWipeDistribution(List<DutyRecord> fullRuns)
+        {
+            var counts = new int[5];
+            var duties = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var run in fullRuns)
+            {
+                if (run.DutyType == "PvP" || run.WipeCount < 0) continue;
+                counts[Math.Min(run.WipeCount, counts.Length - 1)]++;
+                duties.Add(run.DutyName);
+            }
+            var scope = duties.Count == 1 ? duties.First() : $"{duties.Count} different duties";
+            return new(scope, counts.Sum(), counts);
+        }
+
+        private void DrawWipesBeforeClear(DutyAnalysisData data)
+        {
+            DrawSectionHeading("Wipes Before Clear");
+            var chart = data.WipesBeforeClear ??= BuildWipeDistribution(data.FullRuns);
+            if (chart.Runs == 0)
+            {
+                ImGui.TextWrapped("No PvE clears from the start with these filters.");
+                return;
+            }
+
+            var clears = chart.Runs == 1 ? "clear" : "clears";
+            ImGui.TextWrapped($"{chart.Scope}  ·  {chart.Runs} PvE {clears} from the start");
+            ImGui.Spacing();
+            if (!BeginStyledTable("WipesBeforeClearChart", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+            try
+            {
+                ImGui.TableSetupColumn("Wipes", ImGuiTableColumnFlags.WidthFixed);
+                ImGui.TableSetupColumn("Share of clears", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Clears", ImGuiTableColumnFlags.WidthFixed);
+                ImGui.TableHeadersRow();
+                ImGui.PushStyleColor(ImGuiCol.PlotHistogram, WindowAppearance.Accent);
+                try
+                {
+                    for (var i = 0; i < chart.Counts.Length; i++)
+                    {
+                        var count = chart.Counts[i];
+                        var share = (double)count / chart.Runs;
+                        ImGui.TableNextRow();
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(i == chart.Counts.Length - 1 ? $"{i}+" : i.ToString());
+                        ImGui.TableNextColumn();
+                        ImGui.ProgressBar((float)share, new Vector2(-1, ImGui.GetTextLineHeight()), "");
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted($"{count} ({share:0.#%})");
+                    }
+                }
+                finally { ImGui.PopStyleColor(); }
+            }
+            finally { EndStyledTable(); }
         }
 
         private void DrawDutyTypeStatistics(List<DutyCount> typeCounts)
