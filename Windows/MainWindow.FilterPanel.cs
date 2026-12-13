@@ -9,6 +9,7 @@ namespace MentorRouletteTracker
     {
         private bool filtersExpanded;
         private bool favoritesOnly;
+        private bool playersWithNotesOnly;
         private readonly Dictionary<string, DateFields> dateInputs = new();
 
         private sealed class DateFields
@@ -31,6 +32,7 @@ namespace MentorRouletteTracker
         {
             dateInputs.Clear();
             globalPlayerSearchText = string.Empty;
+            playersWithNotesOnly = false;
             globalDutySearchText = string.Empty;
             selectedDutyTypes.Clear();
             selectedPvpModes.Clear();
@@ -58,6 +60,7 @@ namespace MentorRouletteTracker
                 activeCount += Active(selectedPlayerRaces) + Active(selectedPlayerGenders) +
                     Active(selectedPlayerStatuses) + Active(selectedPlayerJobs) + Active(selectedPlayerWorlds) +
                     (string.IsNullOrWhiteSpace(globalPlayerSearchText) ? 0 : 1) +
+                    (playersWithNotesOnly && !config.AnonymousMode ? 1 : 0) +
                     (encounterFilter && minimumEncounters > 1 ? 1 : 0);
             }
 
@@ -289,6 +292,11 @@ namespace MentorRouletteTracker
             ImGui.TextUnformatted(config.AnonymousMode ? "Player label" : "Player name, home world, or note");
             ImGui.SetNextItemWidth(-1);
             ImGui.InputTextWithHint("##GlobalPlayerSearch", config.AnonymousMode ? "Search player labels..." : "Search players or notes...", ref globalPlayerSearchText, 100);
+            ImGui.BeginDisabled(config.AnonymousMode);
+            try { ImGui.Checkbox("Has player note", ref playersWithNotesOnly); }
+            finally { ImGui.EndDisabled(); }
+            if (config.AnonymousMode && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip("Player notes are hidden in anonymous mode.");
             ImGui.Spacing();
 
             DrawPlayerAttributeFilters();

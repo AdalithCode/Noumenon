@@ -122,6 +122,8 @@ namespace MentorRouletteTracker
 
                 (selectedPlayerJobs.Count == 0 || selectedPlayerJobs.Contains(player.Job)) &&
                 (selectedPlayerWorlds.Count == 0 || selectedPlayerWorlds.Contains(player.World)) &&
+                (!playersWithNotesOnly || config.AnonymousMode ||
+                 !string.IsNullOrWhiteSpace(GetPlayerNote(player.Name, player.World))) &&
 
                 MatchesGlobalPlayerSearch(player);
         }
@@ -135,6 +137,7 @@ namespace MentorRouletteTracker
                 selectedPlayerStatuses.Count > 0 ||
                 selectedPlayerJobs.Count > 0 ||
                 selectedPlayerWorlds.Count > 0 ||
+                (playersWithNotesOnly && !config.AnonymousMode) ||
                 !string.IsNullOrWhiteSpace(globalPlayerSearchText);
 
             if (!hasPlayerFilters)

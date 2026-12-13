@@ -67,6 +67,7 @@ namespace MentorRouletteTracker
                 Worlds = selectedPlayerWorlds.Order(StringComparer.Ordinal),
                 DutySearch = globalDutySearchText.Trim(),
                 PlayerSearch = globalPlayerSearchText.Trim(),
+                playersWithNotesOnly,
                 selectedTimeRange,
                 favoritesOnly,
                 StartDate = customStartDate.Date,

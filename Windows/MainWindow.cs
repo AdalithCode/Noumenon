@@ -176,6 +176,7 @@ namespace MentorRouletteTracker
             openDutyHistory = true;
 
             // Opening a duty from the timer resets unrelated filters.
+            playersWithNotesOnly = false;
             favoritesOnly = false;
             globalPlayerSearchText = string.Empty;
             globalDutySearchText = string.Empty;
