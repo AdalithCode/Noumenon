@@ -26,6 +26,7 @@ namespace MentorRouletteTracker
             public List<DutyAnalysisRow>? SortedRows { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
             public DutyPerformance? Performance { get; set; }
+            public ClearTimeDistribution? ClearTimes { get; set; }
         }
 
         private DutyAnalysisData GetDutyAnalysisData()
@@ -72,7 +73,7 @@ namespace MentorRouletteTracker
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "By duty"];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Clear Times", "By duty"];
 
         private void DrawDutyAnalysisTab()
         {
@@ -106,6 +107,7 @@ namespace MentorRouletteTracker
                             ImGui.Spacing();
                             DrawRecentPerformance(data);
                             break;
+                        case "Clear Times": DrawClearTimeDistribution(data); break;
                         case "By duty": DrawDutySpecificDetails(data); break;
                     }
                 });
