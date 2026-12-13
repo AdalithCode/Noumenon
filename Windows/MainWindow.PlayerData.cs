@@ -20,6 +20,8 @@ namespace MentorRouletteTracker
             public (int Column, int Direction)? PeopleSort { get; set; }
             public int MatchingPeople { get; set; }
             public List<PlayerEncounter>? StatisticsEncounters { get; set; }
+            public List<PersonalJobRow>? PersonalJobs { get; set; }
+            public (int Column, bool Ascending, List<PersonalJobRow> Rows)? PersonalJobsSort { get; set; }
             public readonly Dictionary<PlayerStatistic, List<PlayerStatisticRow>> Statistics = new();
             public readonly Dictionary<PlayerStatistic, (int Column, bool Ascending, List<PlayerStatisticRow> Rows)> StatisticsSort = new();
         }

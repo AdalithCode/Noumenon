@@ -68,6 +68,11 @@ namespace MentorRouletteTracker
                 new("sprouts", "Sprouts seen", false), new("mentors", "Mentors seen", false),
                 new("players", "Players seen", false), new("lalafell", "Lalafell seen", false), ..PvpStatisticColumns()
             ],
+            ["Your Jobs"] =
+            [
+                new("job", "Job", Required: true), new("runs", "Runs"), new("time", "Time"),
+                new("deaths", "Deaths"), new("average", "Deaths / run"), new("known", "Known runs")
+            ],
             ["Statistics: Race"] = StatisticColumns("Race"),
             ["Statistics: Race and gender"] = StatisticColumns("Race"),
             ["Statistics: Gender"] = StatisticColumns("Gender"),
@@ -348,6 +353,8 @@ namespace MentorRouletteTracker
                     flags |= ImGuiTableColumnFlags.PreferSortAscending;
                 if (table == "Records" && columns[i].Id == "started")
                     flags |= ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending;
+                if (table == "Your Jobs" && columns[i].Id == "runs")
+                    flags |= ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending;
                 if (table == "People" && columns[i].Id == "seen")
                     flags |= ImGuiTableColumnFlags.PreferSortDescending;
                 var label = i == 0 && groupLabel != null ? groupLabel : TableColumnLabel(table, columns[i]);
@@ -355,6 +362,15 @@ namespace MentorRouletteTracker
                     label = "Gender";
                 labels[i] = label;
                 var weight = i == 0 ? 2f : 1f;
+                if (table == "Your Jobs")
+                    weight = columns[i].Id switch
+                    {
+                        "job" => 0.9f,
+                        "runs" => 1f,
+                        "time" => 1.3f,
+                        "average" => 1.4f,
+                        _ => 1.2f
+                    };
                 if (table == "Familiar Players")
                     weight = columns[i].Id switch
                     {
@@ -424,7 +440,7 @@ namespace MentorRouletteTracker
 
         private int settingsTableIndex;
         private static readonly string[] TableSettingsOrder =
-            ["PvP records", "Records", "People", "Statistics", "Duty Analysis"];
+            ["PvP records", "Records", "People", "Statistics", "Your Jobs", "Duty Analysis"];
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {

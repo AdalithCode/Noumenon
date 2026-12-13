@@ -9,7 +9,7 @@ namespace MentorRouletteTracker
     {
         private string? statisticsCategory;
         private static readonly string[] StatisticsCategories =
-            ["Overview", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
+            ["Overview", "Your Jobs", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
 
         private void DrawStatisticsTab()
         {
@@ -22,20 +22,24 @@ namespace MentorRouletteTracker
                     ImGui.TextWrapped("No completed duties with these filters.");
                     return;
                 }
-                var overview = data.Overview;
-                DrawDashboardCards("Statistics",
-                [
-                    new("Unique players", overview.UniquePlayers.ToString()),
-                    new("Encounters", overview.TotalEncounters.ToString()),
-                    new("Matching duties", overview.DutiesWithPlayers.ToString()),
-                    new("Current drought", $"{overview.CurrentDrought} duties", $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
-                ]);
+                if (statisticsCategory != "Your Jobs")
+                {
+                    var overview = data.Overview;
+                    DrawDashboardCards("Statistics",
+                    [
+                        new("Unique players", overview.UniquePlayers.ToString()),
+                        new("Encounters", overview.TotalEncounters.ToString()),
+                        new("Matching duties", overview.DutiesWithPlayers.ToString()),
+                        new("Current drought", $"{overview.CurrentDrought} duties", $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
+                    ]);
+                }
                 ImGui.Spacing();
                 statisticsCategory = DrawCategoryPage("Statistics", StatisticsCategories, statisticsCategory, title =>
                 {
                     switch (title)
                     {
                         case "Overview": DrawPlayerDroughtStatistics(data); break;
+                        case "Your Jobs": DrawPersonalJobStatistics(data); break;
                         case "Race": DrawRaceStatistics(data); break;
                         case "Gender": DrawPlayerStatisticTable(data, PlayerStatistic.Gender); break;
                         case "Job": DrawPlayerStatisticTable(data, PlayerStatistic.Job); break;
