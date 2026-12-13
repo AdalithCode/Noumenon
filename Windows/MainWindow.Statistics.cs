@@ -22,17 +22,14 @@ namespace MentorRouletteTracker
                     ImGui.TextWrapped("No completed duties with these filters.");
                     return;
                 }
-                if (statisticsCategory != "Your Jobs")
-                {
-                    var overview = data.Overview;
-                    DrawDashboardCards("Statistics",
-                    [
-                        new("Unique players", overview.UniquePlayers.ToString()),
-                        new("Encounters", overview.TotalEncounters.ToString()),
-                        new("Matching duties", overview.DutiesWithPlayers.ToString()),
-                        new("Current drought", $"{overview.CurrentDrought} duties", $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
-                    ]);
-                }
+                var overview = data.Overview;
+                DrawDashboardCards("Statistics",
+                [
+                    new("Unique players", overview.UniquePlayers.ToString()),
+                    new("Encounters", overview.TotalEncounters.ToString()),
+                    new("Matching duties", overview.DutiesWithPlayers.ToString()),
+                    new("Current drought", $"{overview.CurrentDrought} duties", $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
+                ]);
                 ImGui.Spacing();
                 statisticsCategory = DrawCategoryPage("Statistics", StatisticsCategories, statisticsCategory, title =>
                 {

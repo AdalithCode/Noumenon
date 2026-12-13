@@ -15,7 +15,7 @@ public partial class MainWindow
     {
         if (data.PersonalJobs != null) return data.PersonalJobs;
         var localName = objectTable.LocalPlayer?.Name.TextValue;
-        var runs = data.Records.Where(record => record.DutyType != "PvP" && MatchesDutyPlayerFilters(record))
+        var runs = data.Records.Where(MatchesDutyPlayerFilters)
             .Select(record =>
             {
                 var player = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName));
@@ -48,15 +48,13 @@ public partial class MainWindow
     private void DrawPersonalJobStatistics(PlayerViewData data)
     {
         DrawSectionHeading("Your Jobs");
-        ImGui.TextWrapped("Your completed PvE duties. Averages use runs with known death counts.");
-        ImGui.Spacing();
         var rows = GetPersonalJobRows(data);
         if (rows.Count == 0)
         {
-            ImGui.TextUnformatted("No completed PvE duties match these filters.");
+            ImGui.TextUnformatted("No completed duties match these filters.");
             return;
         }
-        ImGui.TextWrapped($"{rows.Sum(row => row.Runs)} runs across {rows.Count} jobs, {FormatMilestoneDuration(TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks)))} total");
+        ImGui.TextWrapped($"{rows.Sum(row => row.Runs)} completed runs, {FormatMilestoneDuration(TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks)))} total. Deaths / run uses known runs.");
         ImGui.Spacing();
         if (!BeginConfiguredTable("Your Jobs", "personalJobStats", verticalScroll: true, fitRows: rows.Count)) return;
         try
