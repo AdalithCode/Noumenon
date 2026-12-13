@@ -26,6 +26,7 @@ namespace MentorRouletteTracker
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
+            public List<ActivityYear> Calendar { get; init; } = new();
             public DutyPerformance? Performance { get; set; }
             public ClearTimeDistribution? ClearTimes { get; set; }
             public WipeDistribution? WipesBeforeClear { get; set; }
@@ -65,7 +66,11 @@ namespace MentorRouletteTracker
                 records.Count(record => record.JoinedInProgress), typeCounts, mostCommon, heatmap,
                 BuildDutyAnalysisRows(records))
             {
-                FullRuns = fullRuns
+                FullRuns = fullRuns,
+                Calendar = records.GroupBy(record => record.Timestamp.Year)
+                    .Select(group => new ActivityYear(group.Key, group.Count(),
+                        group.GroupBy(record => record.Timestamp.Date).ToDictionary(day => day.Key, day => day.Count())))
+                    .ToList()
             };
             dutyAnalysisFilterKey = filterKey;
             dutyAnalysisHistoryVersion = config.History.ChangeVersion;
@@ -75,7 +80,7 @@ namespace MentorRouletteTracker
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
 
         private void DrawDutyAnalysisTab()
         {
@@ -102,6 +107,7 @@ namespace MentorRouletteTracker
                     {
                         case "Overview": DrawMostCommonDuty(data.MostCommon!); break;
                         case "Duty types": DrawDutyTypeStatistics(data.TypeCounts); break;
+                        case "Calendar": DrawActivityCalendar(data.Calendar); break;
                         case "Activity":
                             DrawDutiesHeatmap(data.Heatmap);
                             ImGui.Spacing();
@@ -117,6 +123,100 @@ namespace MentorRouletteTracker
                 });
             }
             finally { ImGui.EndChild(); }
+        }
+
+        private sealed record ActivityYear(int Year, int Clears, Dictionary<DateTime, int> Days);
+        private int? calendarYear;
+
+        private void DrawActivityCalendar(List<ActivityYear> years)
+        {
+            DrawSectionHeading("Activity Calendar");
+            var index = years.FindIndex(year => year.Year == calendarYear);
+            if (index < 0) index = years.Count - 1;
+            if (years.Count > 1)
+            {
+                ImGui.BeginDisabled(index == 0);
+                if (ImGui.ArrowButton("PreviousYear", ImGuiDir.Left)) calendarYear = years[--index].Year;
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+                ImGui.BeginDisabled(index == years.Count - 1);
+                if (ImGui.ArrowButton("NextYear", ImGuiDir.Right)) calendarYear = years[++index].Year;
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+            }
+            var year = years[index];
+            var peak = year.Days.MaxBy(day => day.Value);
+            var dateFormat = System.Globalization.CultureInfo.InvariantCulture;
+            var clears = year.Clears == 1 ? "clear" : "clears";
+            var days = year.Days.Count == 1 ? "active day" : "active days";
+            ImGui.TextWrapped($"{year.Year}  ·  {year.Clears} {clears}  ·  {year.Days.Count} {days}  ·  Busiest day {peak.Key.ToString("MMM d", dateFormat)} ({peak.Value})");
+            ImGui.Spacing();
+
+            var draw = ImGui.GetWindowDrawList();
+            var text = ImGui.GetColorU32(ImGuiCol.Text);
+            var line = ImGui.GetTextLineHeight();
+            var available = ImGui.GetContentRegionAvail();
+            var labelWidth = ImGui.CalcTextSize("Wed").X + 8;
+            var countSize = ImGui.CalcTextSize(peak.Value.ToString());
+            var months = available.X - labelWidth >= 54 * (Math.Max(countSize.X, line) + 2) ? 12 : 6;
+            var sections = 12 / months;
+            var width = (available.X - labelWidth) / (months == 12 ? 54 : 28);
+            var height = (available.Y - line * 2 - sections * (line + 10)) / (7 * sections);
+            var size = MathF.Floor(Math.Clamp(Math.Min(width, height), 5, line * 1.9f));
+            var square = new Vector2(size - (size >= 10 ? 2 : 1));
+            var empty = ChartTrackColor();
+            var accent = WindowAppearance.Accent;
+            uint Shade(int count) => ImGui.GetColorU32(Vector4.Lerp(empty, accent,
+                count == 0 ? 0 : 0.25f + 0.75f * MathF.Sqrt((float)count / peak.Value)));
+
+            var start = ImGui.GetCursorScreenPos();
+            var today = DateTime.Today;
+            var first = selectedTimeRange == 4 ? customStartDate.Date : RollingDateCutoff(DateTime.Now)?.Date ?? DateTime.MinValue;
+            var last = selectedTimeRange == 4 && customEndDate.Date < today ? customEndDate.Date : today;
+            for (var month = 1; month <= 12; month += months)
+            {
+                var from = new DateTime(year.Year, month, 1);
+                var offset = ((int)from.DayOfWeek + 6) % 7;
+                var origin = start + new Vector2(labelWidth, line + 4);
+                for (var row = 0; row < 7; row += 2)
+                    draw.AddText(new Vector2(start.X, origin.Y + row * size + (size - line) / 2),
+                        text, dateFormat.DateTimeFormat.AbbreviatedDayNames[(row + 1) % 7]);
+
+                var endMonth = month + months - 1;
+                var end = new DateTime(year.Year, endMonth, DateTime.DaysInMonth(year.Year, endMonth));
+                for (var day = 0; day <= (end - from).Days; day++)
+                {
+                    var date = from.AddDays(day);
+                    var pos = origin + new Vector2((day + offset) / 7 * size, (day + offset) % 7 * size);
+                    if (date.Day == 1)
+                        draw.AddText(new Vector2(pos.X, start.Y), text, date.ToString("MMM", dateFormat));
+                    if (date < first || date > last) continue;
+                    var count = year.Days.GetValueOrDefault(date);
+                    draw.AddRectFilled(pos, pos + square, Shade(count), 2);
+                    if (size >= line + 2 && count > 0)
+                    {
+                        var label = count.ToString();
+                        var labelSize = ImGui.CalcTextSize(label);
+                        if (labelSize.X <= square.X)
+                            draw.AddText(pos + (square - labelSize) / 2, text, label);
+                    }
+                    if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(pos, pos + square))
+                        ImGui.SetTooltip($"{date.ToString("MMM d, yyyy", dateFormat)} · {count} {(count == 1 ? "clear" : "clears")}");
+                }
+                start.Y += line + 10 + 7 * size;
+            }
+            ImGui.Dummy(new Vector2(0, start.Y - ImGui.GetCursorScreenPos().Y));
+            ImGui.TextUnformatted("0 clears");
+            var steps = Math.Min(4, peak.Value);
+            for (var i = 0; i <= steps; i++)
+            {
+                ImGui.SameLine();
+                var pos = ImGui.GetCursorScreenPos();
+                draw.AddRectFilled(pos, pos + new Vector2(line), Shade((int)Math.Ceiling((double)peak.Value * i / steps)), 2);
+                ImGui.Dummy(new Vector2(line));
+            }
+            ImGui.SameLine();
+            ImGui.TextUnformatted($"{peak.Value} {(peak.Value == 1 ? "clear" : "clears")}");
         }
 
         private static WipeDistribution BuildWipeDistribution(List<DutyRecord> fullRuns)
