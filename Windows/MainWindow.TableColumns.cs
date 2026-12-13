@@ -367,7 +367,8 @@ namespace MentorRouletteTracker
                     {
                         "job" => 0.9f,
                         "runs" => 1f,
-                        "time" => 1.3f,
+                        "time" => 1.95f,
+                        "deaths" => 0.85f,
                         "average" => 1.4f,
                         _ => 1.2f
                     };

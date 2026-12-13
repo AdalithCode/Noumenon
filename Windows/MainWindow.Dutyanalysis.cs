@@ -145,32 +145,8 @@ namespace MentorRouletteTracker
             var clears = chart.Runs == 1 ? "clear" : "clears";
             ImGui.TextWrapped($"{chart.Scope}  ·  {chart.Runs} PvE {clears} from the start");
             ImGui.Spacing();
-            if (!BeginStyledTable("WipesBeforeClearChart", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
-            try
-            {
-                ImGui.TableSetupColumn("Wipes", ImGuiTableColumnFlags.WidthFixed);
-                ImGui.TableSetupColumn("Share of clears", ImGuiTableColumnFlags.WidthStretch);
-                ImGui.TableSetupColumn("Clears", ImGuiTableColumnFlags.WidthFixed);
-                ImGui.TableHeadersRow();
-                ImGui.PushStyleColor(ImGuiCol.PlotHistogram, WindowAppearance.Accent);
-                try
-                {
-                    for (var i = 0; i < chart.Counts.Length; i++)
-                    {
-                        var count = chart.Counts[i];
-                        var share = (double)count / chart.Runs;
-                        ImGui.TableNextRow();
-                        ImGui.TableNextColumn();
-                        ImGui.TextUnformatted(i == chart.Counts.Length - 1 ? $"{i}+" : i.ToString());
-                        ImGui.TableNextColumn();
-                        ImGui.ProgressBar((float)share, new Vector2(-1, ImGui.GetTextLineHeight()), "");
-                        ImGui.TableNextColumn();
-                        ImGui.TextUnformatted($"{count} ({share:0.#%})");
-                    }
-                }
-                finally { ImGui.PopStyleColor(); }
-            }
-            finally { EndStyledTable(); }
+            DrawClearDistribution("WipesBeforeClearChart", "Wipes", chart.Counts, chart.Runs,
+                i => i == chart.Counts.Length - 1 ? $"{i}+" : i.ToString());
         }
 
         private void DrawDutyTypeStatistics(List<DutyCount> typeCounts)

@@ -1,6 +1,5 @@
 using Dalamud.Bindings.ImGui;
 using MentorRouletteTracker.DutyTracking;
-using System.Numerics;
 
 namespace MentorRouletteTracker;
 
@@ -54,7 +53,9 @@ public partial class MainWindow
             ImGui.TextUnformatted("No completed duties match these filters.");
             return;
         }
-        ImGui.TextWrapped($"{rows.Sum(row => row.Runs)} completed runs, {FormatMilestoneDuration(TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks)))} total. Deaths / run uses known runs.");
+        var totalRuns = rows.Sum(row => row.Runs);
+        var totalTime = TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks));
+        ImGui.TextWrapped($"{totalRuns} completed runs, {FormatMilestoneDuration(totalTime)} total. Deaths / run uses known runs.");
         ImGui.Spacing();
         if (!BeginConfiguredTable("Your Jobs", "personalJobStats", verticalScroll: true, fitRows: rows.Count)) return;
         try
@@ -67,33 +68,18 @@ public partial class MainWindow
                     specs.Specs.SortDirection == ImGuiSortDirection.Ascending);
                 specs.SpecsDirty = false;
             }
-            var mostRuns = rows.Max(row => row.Runs);
-            var mostTime = rows.Max(row => row.Time.TotalSeconds);
-            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, WindowAppearance.Accent);
-            try
+            foreach (var row in rows)
             {
-                foreach (var row in rows)
-                {
-                    ImGui.TableNextRow();
-                    DrawTableCell(0, row.Job);
-                    DrawPersonalJobBar(1, row.Runs, mostRuns, row.Runs.ToString());
-                    DrawPersonalJobBar(2, row.Time.TotalSeconds, mostTime, FormatMilestoneDuration(row.Time));
-                    DrawTableCell(3, row.Deaths?.ToString() ?? "-");
-                    DrawTableCell(4, row.AverageDeaths?.ToString("F2") ?? "-");
-                    DrawTableCell(5, row.KnownDeathRuns.ToString());
-                }
+                ImGui.TableNextRow();
+                DrawTableCell(0, row.Job);
+                if (SetConfiguredColumnIndex(1)) DrawShareBar(row.Runs, totalRuns, row.Runs.ToString());
+                if (SetConfiguredColumnIndex(2)) DrawShareBar(row.Time.TotalSeconds, totalTime.TotalSeconds, FormatMilestoneDuration(row.Time));
+                DrawTableCell(3, row.Deaths?.ToString() ?? "-");
+                DrawTableCell(4, row.AverageDeaths?.ToString("F2") ?? "-");
+                DrawTableCell(5, row.KnownDeathRuns.ToString());
             }
-            finally { ImGui.PopStyleColor(); }
         }
         finally { EndStyledTable(); }
     }
 
-    private void DrawPersonalJobBar(int column, double value, double maximum, string label)
-    {
-        if (!SetConfiguredColumnIndex(column)) return;
-        var fraction = maximum > 0 ? (float)Math.Clamp(value / maximum, 0, 1) : 0;
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, Vector2.Zero);
-        try { ImGui.ProgressBar(fraction, new Vector2(-1, ImGui.GetTextLineHeight()), label); }
-        finally { ImGui.PopStyleVar(); }
-    }
 }
