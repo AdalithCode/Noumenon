@@ -10,6 +10,7 @@ namespace MentorRouletteTracker
         private bool filtersExpanded;
         private bool favoritesOnly;
         private bool playersWithNotesOnly;
+        private bool dutiesWithNotesOnly;
         private readonly Dictionary<string, DateFields> dateInputs = new();
 
         private sealed class DateFields
@@ -33,6 +34,7 @@ namespace MentorRouletteTracker
             dateInputs.Clear();
             globalPlayerSearchText = string.Empty;
             playersWithNotesOnly = false;
+            dutiesWithNotesOnly = false;
             globalDutySearchText = string.Empty;
             selectedDutyTypes.Clear();
             selectedPvpModes.Clear();
@@ -54,7 +56,8 @@ namespace MentorRouletteTracker
             var activeCount = Active(selectedDutyTypes) +
                 (selectedPvpModes.Count > 0 ? 1 : 0) +
                 (string.IsNullOrWhiteSpace(globalDutySearchText) ? 0 : 1) +
-                (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0);
+                (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0) +
+                (dutiesWithNotesOnly && !config.AnonymousMode ? 1 : 0);
             if (playerFilters)
             {
                 activeCount += Active(selectedPlayerRaces) + Active(selectedPlayerGenders) +
@@ -168,6 +171,11 @@ namespace MentorRouletteTracker
             DrawDutyTypeFilter(dutyTypes);
 
             ImGui.Checkbox("Favorites only", ref favoritesOnly);
+            ImGui.BeginDisabled(config.AnonymousMode);
+            try { ImGui.Checkbox("Has duty note", ref dutiesWithNotesOnly); }
+            finally { ImGui.EndDisabled(); }
+            if (config.AnonymousMode && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip("Duty notes are hidden in anonymous mode.");
             ImGui.Spacing();
 
             ImGui.TextUnformatted("Date range");

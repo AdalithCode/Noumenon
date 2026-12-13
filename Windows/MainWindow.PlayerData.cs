@@ -70,6 +70,7 @@ namespace MentorRouletteTracker
                 playersWithNotesOnly,
                 selectedTimeRange,
                 favoritesOnly,
+                dutiesWithNotesOnly,
                 StartDate = customStartDate.Date,
                 EndDate = customEndDate.Date,
                 minimumEncounters,

@@ -58,6 +58,7 @@ public partial class MainWindow
         {
             config.AnonymousMode = anonymous;
             playersWithNotesOnly = false;
+            dutiesWithNotesOnly = false;
             globalPlayerSearchText = string.Empty;
             globalDutySearchText = string.Empty;
             config.Save();

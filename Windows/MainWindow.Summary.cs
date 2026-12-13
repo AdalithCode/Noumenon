@@ -34,6 +34,7 @@ namespace MentorRouletteTracker
                 globalDutySearchText.Trim(),
                 selectedTimeRange.ToString(),
                 favoritesOnly.ToString(),
+                dutiesWithNotesOnly.ToString(),
                 customStartDate.Date.ToString("yyyyMMdd"),
                 customEndDate.Date.ToString("yyyyMMdd"), EncounterTargetRace, EncounterTargetGender,
                 config.AnonymousMode.ToString(), config.AnonymousUseJobs.ToString(), config.AnonymousHideWorlds.ToString());

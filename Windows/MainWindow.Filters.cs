@@ -94,6 +94,7 @@ namespace MentorRouletteTracker
 
         private bool MatchesDutyCategoryFilters(DutyRecord record) =>
             (!favoritesOnly || record.IsFavorite) &&
+            (!dutiesWithNotesOnly || config.AnonymousMode || !string.IsNullOrWhiteSpace(record.Note)) &&
             (selectedDutyTypes.Count == 0 || selectedDutyTypes.Contains(DutyClassification.DutyType(record))) &&
             (record.DutyType != "PvP" || selectedPvpModes.Count == 0 || selectedPvpModes.Contains(DutyClassification.Mode(record))) &&
             MatchesGlobalDutySearch(record);
