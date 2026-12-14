@@ -9,7 +9,7 @@ namespace MentorRouletteTracker
     {
         private string? statisticsCategory;
         private static readonly string[] StatisticsCategories =
-            ["Overview", "Your Jobs", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
+            ["Overview", "Your Jobs", "Party Composition", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
 
         private void DrawStatisticsTab()
         {
@@ -37,6 +37,7 @@ namespace MentorRouletteTracker
                     {
                         case "Overview": DrawPlayerDroughtStatistics(data); break;
                         case "Your Jobs": DrawPersonalJobStatistics(data); break;
+                        case "Party Composition": DrawPartyComposition(data); break;
                         case "Race": DrawRaceStatistics(data); break;
                         case "Gender": DrawPlayerStatisticTable(data, PlayerStatistic.Gender); break;
                         case "Job": DrawPlayerStatisticTable(data, PlayerStatistic.Job); break;
@@ -77,6 +78,89 @@ namespace MentorRouletteTracker
         {
             var known = counts.Where(count => count.HasValue).ToList();
             return known.Count == 0 ? null : known.Sum(count => count.GetValueOrDefault());
+        }
+
+        internal Dalamud.Plugin.Services.IDataManager? PartyJobData { get; set; }
+        private readonly Dictionary<string, uint> partyJobIcons = new();
+        private sealed record PartyLineup(string[] Jobs, int Runs);
+        private int preferredPartySize = 4;
+
+        private Dictionary<int, List<PartyLineup>> BuildPartyLineups(PlayerViewData data)
+        {
+            var localName = objectTable.LocalPlayer?.Name.TextValue;
+            return data.Records
+                .Where(run => run.DutyType is not ("PvP" or "Alliance Raids") &&
+                    run.Party.Count is 4 or 8 && MatchesDutyPlayerFilters(run) &&
+                    run.Party.Any(player => IsRecordingPlayer(run, player, localName)) &&
+                    run.Party.All(player => !string.IsNullOrWhiteSpace(player.Job) && player.Job != "Unknown"))
+                .GroupBy(run => run.Party.Count)
+                .ToDictionary(size => size.Key, size => size
+                    .GroupBy(run => string.Join(" ", run.Party.Select(player => player.Job)
+                        .OrderBy(GetJobRoleOrder).ThenBy(job => job, StringComparer.Ordinal)))
+                    .OrderByDescending(group => group.Count()).ThenBy(group => group.Key)
+                    .Select(group => new PartyLineup(group.Key.Split(' '), group.Count())).ToList());
+        }
+
+        private void DrawPartyComposition(PlayerViewData data)
+        {
+            DrawSectionHeading("Party Composition");
+            var groups = data.PartyLineups ??= BuildPartyLineups(data);
+            if (groups.Count == 0)
+            {
+                ImGui.TextWrapped("No matching 4- or 8-player PvE parties with all jobs recorded.");
+                return;
+            }
+            if (partyJobIcons.Count == 0 && PartyJobData != null)
+            {
+                foreach (var job in PartyJobData.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>())
+                    if (job.RowId > 0) partyJobIcons.TryAdd(job.Abbreviation.ExtractText(), 62000u + job.RowId);
+            }
+            var size = groups.ContainsKey(preferredPartySize) ? preferredPartySize : groups.Keys.First();
+            foreach (var option in new[] { 4, 8 })
+            {
+                if (option == 8) ImGui.SameLine();
+                ImGui.BeginDisabled(!groups.ContainsKey(option));
+                if (ImGui.RadioButton($"{option} players", size == option)) preferredPartySize = size = option;
+                ImGui.EndDisabled();
+            }
+            var rows = groups[size];
+            var total = rows.Sum(row => row.Runs);
+            ImGui.TextWrapped($"{total:N0} completed {(total == 1 ? "run" : "runs")}  ·  {rows.Count:N0} recorded {(rows.Count == 1 ? "lineup" : "lineups")}  ·  Includes your job");
+            ImGui.Spacing();
+            if (!BeginStyledTable("PartyComposition", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+            try
+            {
+                ImGui.TableSetupColumn("Most common lineups", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("Runs", ImGuiTableColumnFlags.WidthFixed);
+                ImGui.TableSetupColumn("Share", ImGuiTableColumnFlags.WidthFixed);
+                ImGui.TableHeadersRow();
+                foreach (var row in rows.Take(10))
+                {
+                    ImGui.TableNextRow();
+                    ImGui.TableNextColumn();
+                    var iconSize = ImGui.GetTextLineHeight() * 1.35f;
+                    var showLabels = ImGui.GetContentRegionAvail().X >= size * (iconSize + ImGui.CalcTextSize("WHM").X + 14);
+                    for (var i = 0; i < size; i++)
+                    {
+                        if (i > 0) ImGui.SameLine();
+                        var job = row.Jobs[i];
+                        var icon = partyJobIcons.TryGetValue(job, out var id) ? PartyTextures?.GetFromGameIcon(id).GetWrapOrDefault() : null;
+                        if (icon != null)
+                        {
+                            ImGui.Image(icon.Handle, new Vector2(iconSize));
+                            if (ImGui.IsItemHovered()) ImGui.SetTooltip(job);
+                            if (!showLabels) continue;
+                            ImGui.SameLine(0, 2);
+                        }
+                        ImGui.TextUnformatted(job);
+                    }
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(row.Runs.ToString("N0"));
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{(double)row.Runs / total:0.#%}");
+                }
+            }
+            finally { EndStyledTable(); }
         }
 
         private void DrawRaceStatistics(PlayerViewData data)

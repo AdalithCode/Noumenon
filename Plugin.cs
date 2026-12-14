@@ -119,6 +119,7 @@ namespace MentorRouletteTracker
                 }
 
                 mainWindow.PartyTextures = textureProvider;
+                mainWindow.PartyJobData = dataManager;
                 previousPlayerNotifications = new PreviousPlayerNotifications(
                     config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.HandlePreviousPartyNotification, gameGui);
 
