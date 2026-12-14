@@ -131,6 +131,8 @@ namespace MentorRouletteTracker
                 ImGui.TextDisabled("All dates. Duty filters still apply.");
             if (section.Title == "Today")
                 ImGui.TextWrapped("Saved runs started today, using your local time. Duty and date filters apply.");
+            if (section.Title == "Personal Bests")
+                ImGui.TextWrapped("PvE clears you started from the beginning, using your duty and date filters. Only your deaths count.");
             ImGui.Spacing();
             if (!BeginStyledTable("SummaryRecords##" + section.Title, 2,
                     ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable)) return;
@@ -177,6 +179,63 @@ namespace MentorRouletteTracker
         private static string MilestoneTitle(string title) => title == "PvP player stats" ? "Your lifetime PvP stats" : title;
 
         private static string MilestoneKey(string category, string label) => $"{category}/{label}";
+
+        private static List<(string Label, MilestoneResult Value)> BuildPersonalBests(
+            List<DutyRecord> runs, string? localName)
+        {
+            var fastest = new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase);
+            var biggestGain = TimeSpan.Zero;
+            MilestoneResult improvement = "N/A";
+            MilestoneResult streak = "N/A";
+            DutyRecord? longest = null;
+            var current = 0;
+            var best = 0;
+            var start = DateTime.MinValue;
+            foreach (var run in runs)
+            {
+                if (run.TimeInDuty > TimeSpan.Zero && !string.IsNullOrWhiteSpace(run.DutyName))
+                {
+                    if (!fastest.TryGetValue(run.DutyName, out var previous))
+                        fastest[run.DutyName] = run.TimeInDuty;
+                    else if (run.TimeInDuty < previous)
+                    {
+                        fastest[run.DutyName] = run.TimeInDuty;
+                        var gain = previous - run.TimeInDuty;
+                        if (gain > biggestGain)
+                        {
+                            biggestGain = gain;
+                            var saved = gain.TotalSeconds < 1 ? "Under 1s" : FormatMilestoneDuration(gain);
+                            improvement = new MilestoneResult($"{saved} faster — {run.DutyName} — {run.Timestamp:yyyy-MM-dd}", run);
+                        }
+                    }
+                }
+
+                var recorder = run.Party.FirstOrDefault(player => IsRecordingPlayer(run, player, localName));
+                if (recorder?.DeathCount != 0)
+                {
+                    current = 0;
+                    continue;
+                }
+                if (current == 0) start = run.Timestamp;
+                current++;
+                if (current > best)
+                {
+                    best = current;
+                    var dates = start.Date == run.Timestamp.Date ? $"{start:yyyy-MM-dd}" : $"{start:yyyy-MM-dd} to {run.Timestamp:yyyy-MM-dd}";
+                    streak = new MilestoneResult($"{best} {(best == 1 ? "clear" : "clears")} — {dates}", run);
+                }
+                if (run.TimeInDuty > TimeSpan.Zero && (longest == null || run.TimeInDuty > longest.TimeInDuty))
+                    longest = run;
+            }
+            MilestoneResult longestClear = longest == null ? new("N/A") :
+                new($"{FormatMilestoneDuration(longest.TimeInDuty)} — {longest.DutyName} — {longest.Timestamp:yyyy-MM-dd}", longest);
+            return
+            [
+                ("Your longest deathless streak", streak),
+                ("Longest clear without dying", longestClear),
+                ("Most time shaved off a personal best", improvement)
+            ];
+        }
 
         private void RebuildMilestones(string? localName, DateTime now)
         {
@@ -360,6 +419,10 @@ namespace MentorRouletteTracker
                     ("3rd % (Frontline)", PvpStatisticText(yourPvpResults, 11))
                 });
             }
+
+            var fullPveRuns = completed.Where(run => !run.JoinedInProgress && run.DutyType != "PvP").ToList();
+            if (fullPveRuns.Count > 0)
+                Add("Personal Bests", BuildPersonalBests(fullPveRuns, localName));
 
             Add("Duty Records", new()
             {
