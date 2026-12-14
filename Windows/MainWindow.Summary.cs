@@ -237,6 +237,43 @@ namespace MentorRouletteTracker
             ];
         }
 
+        private static (int Unique, MilestoneResult Streak, MilestoneResult Gap) DutyVariety(List<DutyRecord> records)
+        {
+            var lastSeen = new Dictionary<string, int>();
+            var start = 0;
+            var bestStart = 0;
+            var bestLength = 0;
+            var longestGap = TimeSpan.Zero;
+            MilestoneResult gap = "N/A";
+            for (var i = 0; i < records.Count; i++)
+            {
+                var run = records[i];
+                if (lastSeen.TryGetValue(run.DutyName, out var previous))
+                {
+                    start = Math.Max(start, previous + 1);
+                    var before = records[previous].Timestamp;
+                    var elapsed = run.Timestamp - before;
+                    if (elapsed > longestGap)
+                    {
+                        longestGap = elapsed;
+                        gap = new MilestoneResult(
+                            $"{FormatMilestoneDuration(elapsed)} — {run.DutyName} — {before:yyyy-MM-dd HH:mm} to {run.Timestamp:yyyy-MM-dd HH:mm}", run);
+                    }
+                }
+                lastSeen[run.DutyName] = i;
+                if (i - start + 1 > bestLength)
+                {
+                    bestStart = start;
+                    bestLength = i - start + 1;
+                }
+            }
+            var end = records[bestStart + bestLength - 1];
+            var first = records[bestStart].Timestamp;
+            var dates = first.Date == end.Timestamp.Date ? $"{first:yyyy-MM-dd}" : $"{first:yyyy-MM-dd} to {end.Timestamp:yyyy-MM-dd}";
+            var streak = new MilestoneResult($"{bestLength} {(bestLength == 1 ? "duty" : "duties")} — {dates}", end);
+            return (lastSeen.Count, streak, gap);
+        }
+
         private void RebuildMilestones(string? localName, DateTime now)
         {
             milestoneSections.Clear();
@@ -383,6 +420,8 @@ namespace MentorRouletteTracker
 
             var totalDuration = TimeSpan.FromTicks(records.Sum(r => r.TimeInDuty.Ticks));
 
+            var variety = DutyVariety(records);
+            var repeats = records.Count - variety.Unique;
             Add("Overall stats", new()
             {
                 ("Total duties recorded", records.Count.ToString()),
@@ -395,7 +434,8 @@ namespace MentorRouletteTracker
                 ("Total deaths observed", TotalKnownDeaths(encounters.Select(e => e.KnownDeaths))?.ToString() ?? "-"),
                 ("Total wipes", records.Sum(r => r.WipeCount).ToString()),
                 ("Total duties joined in progress", records.Count(r => r.JoinedInProgress).ToString()),
-                ("Different duties completed", records.Select(r => r.DutyName).Distinct().Count().ToString())
+                ("Different duties completed", variety.Unique.ToString()),
+                ("Repeat clears", $"{repeats:N0} of {records.Count:N0} ({(double)repeats / records.Count:0.#%})")
             });
 
             if (lifetimePvpRecords.Count > 0)
@@ -566,6 +606,8 @@ namespace MentorRouletteTracker
                 ("Longest streak without a sprout", Streak(r => CountStatus(r, "Sprout") == 0)),
                 ("Longest streak without a mentor", Streak(r => CountStatus(r, "Mentor") == 0)),
                 ("Longest streak of the same duty", RepeatedDutyStreak()),
+                ("Longest streak without repeating a duty", variety.Streak),
+                ("Longest gap between runs of the same duty", variety.Gap),
                 ("Longest streak of clears under 10 minutes",
                     Streak(r => r.Completed && r.TimeInDuty.TotalMinutes < 10)),
                 ("Longest streak of runs over 30 minutes",
