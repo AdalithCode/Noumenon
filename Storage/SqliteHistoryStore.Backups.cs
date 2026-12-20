@@ -68,6 +68,58 @@ public sealed partial class SqliteHistoryStore
         }
     }
 
+    internal string RestoreAfterLoadFailure(HistoryData restored)
+    {
+        using var writerLock = new FileStream(DatabasePath + ".lock", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None);
+        var directory = Path.GetDirectoryName(DatabasePath)!;
+        var archive = Path.Combine(BackupDirectory, $"failed-load-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(archive);
+        var stage = Path.Combine(archive, "stage");
+        Directory.CreateDirectory(stage);
+        var replacement = Path.Combine(stage, "ready.sqlite");
+        var moved = new Stack<(string Original, string Saved)>();
+        try
+        {
+            var fresh = new SqliteHistoryStore(Path.Combine(stage, "new.sqlite"));
+            fresh.Initialize();
+            fresh.SaveHistory(Capture(restored));
+            fresh.WriteBackup(replacement);
+            var verified = new SqliteHistoryStore(replacement).LoadHistory();
+            if (verified.Records.Count != restored.Records.Count || verified.PlayerNotes.Count != restored.PlayerNotes.Count)
+                throw new InvalidDataException("The restored history didn't match the preview.");
+
+            var prefix = Path.GetFileNameWithoutExtension(DatabasePath);
+            var files = new[] { DatabasePath, DatabasePath + "-wal", DatabasePath + "-shm", DatabasePath + "-journal" }
+                .Concat(Directory.GetFiles(directory, prefix + "-recovery-*.json")).ToArray();
+            foreach (var file in files)
+            {
+                if (!File.Exists(file)) continue;
+                var saved = Path.Combine(archive, Path.GetFileName(file));
+                File.Move(file, saved);
+                moved.Push((file, saved));
+            }
+            File.Move(replacement, DatabasePath);
+            return archive;
+        }
+        catch
+        {
+            var rollbackFailed = false;
+            foreach (var (original, saved) in moved)
+            {
+                try { File.Move(saved, original); }
+                catch { rollbackFailed = true; }
+            }
+            if (rollbackFailed) throw new IOException($"Could not put all files back. Check {archive} before reloading.");
+            throw;
+        }
+        finally
+        {
+            try { Directory.Delete(stage, recursive: true); }
+            catch { }
+        }
+    }
+
     internal static HistoryData ReadBackup(string path)
     {
         var directory = Path.Combine(Path.GetTempPath(), "Noumenon-restore-" + Guid.NewGuid().ToString("N"));

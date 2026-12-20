@@ -11,6 +11,36 @@ public partial class MainWindow
     private HistoryData? restorePreview;
     private string restoreError = string.Empty;
     private bool restoreConfirmed;
+    private string HistoryBackupDirectory => Path.Combine(exportDirectory, "backups");
+    private Task<string>? failedLoadRestore;
+    private string? restoredArchive;
+
+    private void DrawFailedLoadRestore()
+    {
+        if (failedLoadRestore is { } task)
+        {
+            if (!task.IsCompleted)
+            {
+                ImGui.TextUnformatted("Restoring history. Keep Noumenon loaded until this finishes.");
+                return;
+            }
+            try { restoredArchive = task.GetAwaiter().GetResult(); }
+            catch (Exception ex) { lastBackupMessage = $"Couldn't restore history: {ex.Message}"; }
+            failedLoadRestore = null;
+        }
+        if (restoredArchive != null)
+        {
+            ImGui.TextWrapped("History restored. Reload Noumenon in /xlplugins to resume recording.");
+            ImGui.TextWrapped($"Previous files folder: {restoredArchive}");
+            return;
+        }
+        ImGui.TextWrapped(config.StorageError ?? "History storage is unavailable.");
+        ImGui.TextWrapped($"Recording is paused. Database: {Path.Combine(exportDirectory, "history.sqlite")}");
+        if (ImGui.Button("Restore backup...")) OpenHistoryRestore();
+        if (ImGui.Button("Open backups folder")) OpenHistoryBackupsFolder();
+        if (lastBackupMessage.Length > 0) ImGui.TextWrapped(lastBackupMessage);
+        DrawHistoryRestore();
+    }
 
     private void OpenHistoryRestore()
     {
@@ -21,8 +51,8 @@ public partial class MainWindow
         restoreError = string.Empty;
         try
         {
-            restoreBackupFiles = Directory.Exists(config.History.BackupDirectory)
-                ? Directory.GetFiles(config.History.BackupDirectory, "history-*.sqlite")
+            restoreBackupFiles = Directory.Exists(HistoryBackupDirectory)
+                ? Directory.GetFiles(HistoryBackupDirectory, "history-*.sqlite")
                     .Select(Path.GetFileName).OfType<string>().OrderDescending(StringComparer.Ordinal).ToArray()
                 : [];
         }
@@ -49,7 +79,9 @@ public partial class MainWindow
             ImGui.PushTextWrapPos(ImGui.GetFontSize() * 32);
             try
             {
-                ImGui.TextWrapped("This replaces your saved history with the backup you choose. Your current history gets a safety backup first.");
+                ImGui.TextWrapped(config.StorageAvailable
+                    ? "This replaces your saved history with the backup you choose. Your current history gets a safety backup first."
+                    : "This replaces your history. Any existing database and recovery files go into a separate folder under backups. Unload Noumenon in other game clients first.");
                 ImGui.TextWrapped("Restoring may take a moment for large histories.");
                 ImGui.Spacing();
                 ImGui.SetNextItemWidth(ImGui.GetFontSize() * 32);
@@ -65,7 +97,7 @@ public partial class MainWindow
                                 restorePreview = null;
                                 restoreConfirmed = false;
                                 restoreError = string.Empty;
-                                restorePreviewTask = ReadHistoryBackup(Path.Combine(config.History.BackupDirectory, file));
+                                restorePreviewTask = ReadHistoryBackup(Path.Combine(HistoryBackupDirectory, file));
                             }
                         }
                     }
@@ -79,7 +111,7 @@ public partial class MainWindow
                     restorePreviewTask = null;
                 }
                 if (restoreBackupFiles.Length == 0)
-                    ImGui.TextWrapped("No backups found. Use Create backup first, or put a Noumenon history backup in the backups folder.");
+                    ImGui.TextWrapped("No backups found. Put a Noumenon history backup in the backups folder and reopen this window.");
                 if (restorePreviewTask != null)
                     ImGui.TextUnformatted("Checking backup...");
                 if (restorePreview != null)
@@ -90,11 +122,11 @@ public partial class MainWindow
                 }
                 if (!string.IsNullOrEmpty(restoreError))
                     ImGui.TextWrapped(restoreError);
-                if (!tracker.CanRestoreHistory)
+                if (config.StorageAvailable && !tracker.CanRestoreHistory)
                     ImGui.TextWrapped("Leave your duty and wait for recording to finish before restoring.");
                 ImGui.Spacing();
                 ImGui.BeginDisabled(!restoreConfirmed || restorePreview == null || restorePreviewTask != null ||
-                    historyBackupTask != null || !tracker.CanRestoreHistory);
+                    historyBackupTask != null || (config.StorageAvailable && !tracker.CanRestoreHistory));
                 try
                 {
                     if (ImGui.Button("Restore history"))
@@ -115,8 +147,19 @@ public partial class MainWindow
 
     private bool TryRestoreHistory()
     {
-        if (!restoreConfirmed || restorePreview == null || historyBackupTask != null || !tracker.CanRestoreHistory)
+        if (!restoreConfirmed || restorePreview == null || historyBackupTask != null || failedLoadRestore != null)
             return false;
+        if (!config.StorageAvailable)
+        {
+            var preview = restorePreview;
+            var store = new SqliteHistoryStore(Path.Combine(exportDirectory, "history.sqlite"));
+            failedLoadRestore = Task.Run(() => store.RestoreAfterLoadFailure(preview));
+            restorePreview = null;
+            restoreConfirmed = false;
+            lastBackupMessage = "";
+            return true;
+        }
+        if (!tracker.CanRestoreHistory) return false;
         try
         {
             var safetyBackup = config.History.RestoreBackup(restorePreview);

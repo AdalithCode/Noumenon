@@ -236,13 +236,7 @@ namespace MentorRouletteTracker
         {
             if (!config.StorageAvailable)
             {
-                ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), "Duty history couldn't be loaded");
-                ImGui.TextWrapped(config.StorageError ?? "History storage is unavailable.");
-                ImGui.TextUnformatted("Recording is paused.");
-                ImGui.Spacing();
-                ImGui.TextWrapped("If the database is missing, unload Noumenon and restore it from a backup. Then reload the plugin.");
-                ImGui.TextWrapped($"Database: {Path.Combine(exportDirectory, "history.sqlite")}");
-                ImGui.TextWrapped("For other storage errors, check the Dalamud log before restoring files.");
+                DrawFailedLoadRestore();
                 return;
             }
 
