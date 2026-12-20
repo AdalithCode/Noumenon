@@ -6,11 +6,33 @@ public sealed partial class SqliteHistoryStore
 {
     internal string BackupDirectory => Path.Combine(Path.GetDirectoryName(DatabasePath)!, "backups");
 
+    internal void CreateDailyBackup(DateOnly day)
+    {
+        const string format = "'history-auto-'yyyy-MM-dd'.sqlite'";
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var path = Path.Combine(BackupDirectory, day.ToString(format, culture));
+        if (!File.Exists(path)) WriteBackup(path);
+
+        var expired = Directory.GetFiles(BackupDirectory, "history-auto-*.sqlite")
+            .Where(file => DateOnly.TryParseExact(Path.GetFileName(file), format, culture,
+                System.Globalization.DateTimeStyles.None, out _))
+            .OrderByDescending(file => file, StringComparer.Ordinal)
+            .Skip(7);
+        foreach (var file in expired)
+            File.Delete(file);
+    }
+
     internal string CreateBackup(bool beforeRestore = false)
     {
-        Directory.CreateDirectory(BackupDirectory);
         var kind = beforeRestore ? "before-restore" : "manual";
         var path = Path.Combine(BackupDirectory, $"history-{kind}-{DateTime.UtcNow:yyyyMMddTHHmmssfffZ}-{Guid.NewGuid():N}.sqlite");
+        WriteBackup(path);
+        return path;
+    }
+
+    private void WriteBackup(string path)
+    {
+        Directory.CreateDirectory(BackupDirectory);
         var temporaryPath = path + ".tmp";
         try
         {
@@ -34,7 +56,6 @@ public sealed partial class SqliteHistoryStore
                     throw new InvalidDataException("The history backup failed its integrity check.");
             }
             File.Move(temporaryPath, path);
-            return path;
         }
         catch
         {

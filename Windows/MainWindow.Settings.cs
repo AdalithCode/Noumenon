@@ -396,6 +396,7 @@ namespace MentorRouletteTracker
         {
             UpdateCsvExport();
             UpdateHistoryBackup();
+            ImGui.TextWrapped("Noumenon backs up your history on the first save each day and keeps the last 7 daily backups.");
             ImGui.TextWrapped("Back up your history, export it to CSV, or clear saved records. Filters don't limit these actions.");
             ImGui.Spacing();
             ImGui.BeginDisabled(historyBackupTask != null);

@@ -226,6 +226,25 @@ public sealed class HistorySession : IDisposable
         return safetyBackup;
     }
 
+    private DateTime nextBackupCheck;
+
+    private void CheckDailyBackup()
+    {
+        var now = DateTime.Now;
+        if (now < nextBackupCheck) return;
+        try
+        {
+            store.CreateDailyBackup(DateOnly.FromDateTime(now));
+            nextBackupCheck = now.Date.AddDays(1);
+        }
+        catch (Exception ex)
+        {
+            nextBackupCheck = now.AddMinutes(15);
+            try { reportError?.Invoke(new IOException("History saved, but the daily backup failed.", ex)); }
+            catch { }
+        }
+    }
+
     private void WritePending()
     {
         while (true)
@@ -273,6 +292,8 @@ public sealed class HistorySession : IDisposable
                     retryFullSave = false;
                     lastError = null;
                 }
+                if (recoverySnapshot!.Duties.Any(row => !row.Pending) || recoverySnapshot.PlayerNotes?.Count > 0)
+                    CheckDailyBackup();
             }
             catch (Exception ex)
             {
