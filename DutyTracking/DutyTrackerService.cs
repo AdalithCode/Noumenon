@@ -515,7 +515,6 @@ namespace MentorRouletteTracker.DutyTracking
 
             current.LalafellCount = current.Party.Count(x =>
                 x.Race == "Lalafell" && (x.Name != localPlayerName || x.World != localPlayerWorld));
-            current.PlayerJob = localPlayerJob;
         }
 
         private void CaptureNearbyPvpPlayers()
@@ -601,11 +600,10 @@ namespace MentorRouletteTracker.DutyTracking
         private void ProcessPlayer(string name, string job, string race, string gender, string world, string status)
         {
             status = NormalizePlayerStatus(status);
-            GetOrCreatePlayerSnapshot(name, job, race, gender, world, status);
-        }
-
-        private void GetOrCreatePlayerSnapshot(string name, string job, string race, string gender, string world, string status)
-        {
+            var duty = current!;
+            var recorder = name == duty.RecorderName && world == duty.RecorderWorld;
+            if (recorder && (string.IsNullOrWhiteSpace(job) || job == "Unknown"))
+                job = duty.PlayerJob;
             var snapshot = FindPlayerSnapshot(name, world);
             if (snapshot == null)
             {
@@ -619,15 +617,18 @@ namespace MentorRouletteTracker.DutyTracking
                     Status = status,
                     DeathCount = 0
                 };
-                current!.Party.Add(snapshot);
+                duty.Party.Add(snapshot);
             }
             else
             {
-                snapshot.Job = UpdateIfUnknown(snapshot.Job, job);
+                if (!string.IsNullOrWhiteSpace(job) && job != "Unknown")
+                    snapshot.Job = job;
                 snapshot.Race = UpdateIfUnknown(snapshot.Race, race);
                 snapshot.Gender = UpdateIfUnknown(snapshot.Gender, gender);
                 snapshot.Status = UpdateIfUnknown(snapshot.Status, status);
             }
+            if (recorder)
+                duty.PlayerJob = snapshot.Job;
         }
 
 
