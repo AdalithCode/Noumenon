@@ -1,9 +1,9 @@
 ﻿using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 using System.Numerics;
 
-namespace MentorRouletteTracker
+namespace Noumenon
 {
     public sealed class DutyTimerWindow : Window
     {
@@ -22,7 +22,7 @@ namespace MentorRouletteTracker
             DutyTrackerService tracker,
             MainWindow mainWindow,
             Configuration config)
-            : base("Duty Timer###MentorRouletteDutyTimer",
+            : base("Duty Timer###NoumenonDutyTimer",
                 ImGuiWindowFlags.NoTitleBar |
                 ImGuiWindowFlags.AlwaysAutoResize |
                 ImGuiWindowFlags.NoScrollbar |

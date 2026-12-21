@@ -1,4 +1,4 @@
-namespace MentorRouletteTracker.DutyTracking;
+namespace Noumenon.DutyTracking;
 
 public sealed record DeathTimestamp(TimeSpan Elapsed, string Name, string World)
 {

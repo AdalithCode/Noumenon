@@ -1,4 +1,4 @@
-namespace MentorRouletteTracker
+namespace Noumenon
 {
     public partial class MainWindow
     {

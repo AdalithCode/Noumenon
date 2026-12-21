@@ -1,7 +1,7 @@
 using Dalamud.Bindings.ImGui;
-using MentorRouletteTracker.Storage;
+using Noumenon.Storage;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 public partial class MainWindow
 {

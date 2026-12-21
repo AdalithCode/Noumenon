@@ -3,7 +3,7 @@ using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 
-namespace MentorRouletteTracker.DutyTracking;
+namespace Noumenon.DutyTracking;
 
 internal sealed class PlayerTrackLinkImport
 {

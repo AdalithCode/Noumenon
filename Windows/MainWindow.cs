@@ -3,10 +3,10 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Plugin.Services;
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 using System.Numerics;
 
-namespace MentorRouletteTracker
+namespace Noumenon
 {
     public partial class MainWindow : Window, IDisposable
     {
@@ -61,7 +61,7 @@ namespace MentorRouletteTracker
             string exportDirectory,
             IObjectTable objectTable,
             IFontAtlas? fontAtlas = null)
-            : base("Noumenon###MentorRouletteTrackerMain")
+            : base("Noumenon###NoumenonMain")
         {
             this.config = config;
             this.tracker = tracker;

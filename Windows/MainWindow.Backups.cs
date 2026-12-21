@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 public partial class MainWindow
 {

@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace MentorRouletteTracker.Storage;
+namespace Noumenon.Storage;
 
 public sealed partial class SqliteHistoryStore
 {

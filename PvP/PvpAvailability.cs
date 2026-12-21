@@ -1,6 +1,6 @@
 using Dalamud.Plugin;
 
-namespace MentorRouletteTracker.PvP;
+namespace Noumenon.PvP;
 
 internal static class PvpAvailability
 {

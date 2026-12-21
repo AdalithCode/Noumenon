@@ -1,10 +1,10 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using MentorRouletteTracker.DutyTracking;
-using MentorRouletteTracker.Storage;
+using Noumenon.DutyTracking;
+using Noumenon.Storage;
 using System.Numerics;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 public partial class MainWindow
 {

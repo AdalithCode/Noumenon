@@ -1,9 +1,9 @@
 using Dalamud.Bindings.ImGui;
-using MentorRouletteTracker.DutyTracking;
-using MentorRouletteTracker.PvP;
+using Noumenon.DutyTracking;
+using Noumenon.PvP;
 using System.Globalization;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 public partial class MainWindow
 {

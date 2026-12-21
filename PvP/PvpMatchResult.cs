@@ -1,4 +1,4 @@
-﻿namespace MentorRouletteTracker.PvP;
+﻿namespace Noumenon.PvP;
 
 public enum PvpMode
 {

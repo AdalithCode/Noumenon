@@ -3,7 +3,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.DutyState;
 
-namespace MentorRouletteTracker.DutyTracking;
+namespace Noumenon.DutyTracking;
 
 public partial class DutyTrackerService
 {

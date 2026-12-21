@@ -1,6 +1,6 @@
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 
-namespace MentorRouletteTracker.Storage;
+namespace Noumenon.Storage;
 
 public sealed class HistoryData
 {

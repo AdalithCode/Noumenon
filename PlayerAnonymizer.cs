@@ -1,6 +1,6 @@
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 internal sealed class PlayerAnonymizer
 {

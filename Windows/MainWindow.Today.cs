@@ -1,7 +1,7 @@
-using MentorRouletteTracker.DutyTracking;
-using MentorRouletteTracker.PvP;
+using Noumenon.DutyTracking;
+using Noumenon.PvP;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 public partial class MainWindow
 {

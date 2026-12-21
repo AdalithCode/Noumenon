@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Diagnostics;
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 
-namespace MentorRouletteTracker.Storage;
+namespace Noumenon.Storage;
 
 public sealed class HistorySession : IDisposable
 {

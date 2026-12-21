@@ -1,9 +1,9 @@
 using Dalamud.Bindings.ImGui;
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 using System.Globalization;
 using System.Text.Json;
 
-namespace MentorRouletteTracker;
+namespace Noumenon;
 
 public partial class MainWindow
 {

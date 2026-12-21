@@ -1,6 +1,6 @@
-using MentorRouletteTracker.PvP;
+using Noumenon.PvP;
 
-namespace MentorRouletteTracker.DutyTracking;
+namespace Noumenon.DutyTracking;
 
 internal static class DutyClassification
 {

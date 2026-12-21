@@ -1,7 +1,7 @@
 using Dalamud.Plugin.Services;
 using LiteDB;
 
-namespace MentorRouletteTracker.PvP;
+namespace Noumenon.PvP;
 
 public static class PvpTrackerDatabase
 {

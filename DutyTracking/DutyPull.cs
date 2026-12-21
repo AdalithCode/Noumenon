@@ -1,4 +1,4 @@
-namespace MentorRouletteTracker.DutyTracking;
+namespace Noumenon.DutyTracking;
 
 public enum DutyPullOutcome { InProgress, CombatEnded, Wipe, Reset, DutyCompleted, DutyLeft, Interrupted }
 

@@ -7,7 +7,7 @@ using Dalamud.Game.DutyState;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 
-namespace MentorRouletteTracker.DutyTracking
+namespace Noumenon.DutyTracking
 {
     public partial class DutyTrackerService : IDisposable
     {

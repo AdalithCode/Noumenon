@@ -2,7 +2,7 @@
   <Configurations>
     <Platform Name="x64" />
   </Configurations>
-  <Project Path="MentorRouletteTracker.csproj">
+  <Project Path="Noumenon.csproj">
     <Platform Project="x64" />
   </Project>
 </Solution>

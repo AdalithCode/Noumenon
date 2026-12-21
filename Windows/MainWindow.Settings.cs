@@ -1,7 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using System.Numerics;
 
-namespace MentorRouletteTracker
+namespace Noumenon
 {
     public partial class MainWindow
     {

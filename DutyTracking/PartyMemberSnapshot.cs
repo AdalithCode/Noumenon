@@ -1,4 +1,4 @@
-﻿namespace MentorRouletteTracker.DutyTracking
+﻿namespace Noumenon.DutyTracking
 {
     [Serializable]
     public class PartyMemberSnapshot

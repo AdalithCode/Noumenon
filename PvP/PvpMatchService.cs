@@ -1,10 +1,10 @@
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 using System.Collections.Concurrent;
 
-namespace MentorRouletteTracker.PvP
+namespace Noumenon.PvP
 {
     public sealed class PvpMatchService : IDisposable
     {

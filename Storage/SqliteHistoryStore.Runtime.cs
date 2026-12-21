@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 
-namespace MentorRouletteTracker.Storage;
+namespace Noumenon.Storage;
 
 public sealed partial class SqliteHistoryStore
 {

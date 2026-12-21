@@ -2,10 +2,10 @@ using Dalamud.Game.Gui.ContextMenu;
 using Dalamud.Interface.Windowing;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using MentorRouletteTracker.DutyTracking;
-using MentorRouletteTracker.PvP;
+using Noumenon.DutyTracking;
+using Noumenon.PvP;
 
-namespace MentorRouletteTracker
+namespace Noumenon
 {
     public sealed class Plugin : IDalamudPlugin
     {
@@ -16,7 +16,7 @@ namespace MentorRouletteTracker
         private readonly IPluginLog log;
         private readonly IContextMenu contextMenu;
         private readonly Configuration config;
-        private readonly WindowSystem windowSystem = new("MentorRouletteTracker");
+        private readonly WindowSystem windowSystem = new("Noumenon");
         private readonly DutyTrackerService tracker;
         private readonly MainWindow mainWindow;
         private readonly DutyTimerWindow dutyTimerWindow;

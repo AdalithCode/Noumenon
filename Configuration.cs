@@ -1,7 +1,10 @@
+global using Configuration = MentorRouletteTracker.Configuration;
+
 using Dalamud.Configuration;
 using Dalamud.Plugin;
-using MentorRouletteTracker.Storage;
+using Noumenon.Storage;
 
+// Dalamud saves this type name in existing settings.
 namespace MentorRouletteTracker
 {
     [Serializable]

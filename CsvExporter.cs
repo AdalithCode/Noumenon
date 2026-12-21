@@ -1,8 +1,8 @@
-using MentorRouletteTracker.DutyTracking;
+using Noumenon.DutyTracking;
 using System.Globalization;
 using System.Text;
 
-namespace MentorRouletteTracker
+namespace Noumenon
 {
     public static class CsvExporter
     {
