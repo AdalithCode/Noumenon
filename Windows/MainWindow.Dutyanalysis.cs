@@ -19,7 +19,7 @@ namespace MentorRouletteTracker
         private sealed record DutyHeatmapCell(DayOfWeek Day, string TimePeriod, int Count, double AverageDuration,
             int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
-            int CompletedDuties, TimeSpan? AverageFullRunTime, double AverageWipes, int JoinedInProgress,
+            int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, double AverageWipes, int JoinedInProgress,
             List<DutyCount> TypeCounts, DutyCount? MostCommon, List<DutyHeatmapCell> Heatmap,
             List<DutyAnalysisRow> Rows)
         {
@@ -62,11 +62,11 @@ namespace MentorRouletteTracker
                     group.Count(record => HasRecordedPvpResult(record) && record.PvPPlacement == 1))).ToList();
 
             dutyAnalysisData = new DutyAnalysisData(
-                records.Count,
+                allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
                 records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
                 records.Count(record => record.JoinedInProgress), typeCounts, mostCommon, heatmap,
-                BuildDutyAnalysisRows(records))
+                BuildDutyAnalysisRows(allRuns))
             {
                 FullRuns = fullRuns,
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
@@ -94,16 +94,17 @@ namespace MentorRouletteTracker
             try
             {
                 if (!ImGui.BeginChild("DutyAnalysisContent", Vector2.Zero, false)) return;
-                if (data.CompletedDuties == 0 && data.TimeByType.Count == 0)
+                if (data.TotalRuns == 0)
                 {
-                    ImGui.TextWrapped("No completed duties with these filters.");
+                    ImGui.TextWrapped("No duties with these filters.");
                     return;
                 }
                 DrawDashboardCards("DutyAnalysis",
                 [
-                    new("Completed duties", data.CompletedDuties.ToString()),
+                    new($"Completed ({data.CompletedDuties}/{data.TotalRuns})", $"{100.0 * data.CompletedDuties / data.TotalRuns:0.#}%",
+                        "Completed runs out of all recorded runs. PvP losses count as completed matches."),
                     new("Average time", data.AverageFullRunTime.HasValue ? FormatDuration(data.AverageFullRunTime.Value) : "N/A", "Completed runs entered from the start."),
-                    new("Wipes / duty", data.AverageWipes.ToString("F2")),
+                    new("Wipes / duty", data.CompletedDuties == 0 ? "N/A" : data.AverageWipes.ToString("F2")),
                     new("Joined in progress", data.JoinedInProgress.ToString())
                 ]);
                 ImGui.Spacing();
@@ -112,6 +113,11 @@ namespace MentorRouletteTracker
                     if (title == "Time Investment")
                     {
                         DrawTimeInvestment(data.TimeByType);
+                        return;
+                    }
+                    if (title == "By duty")
+                    {
+                        DrawDutySpecificDetails(data);
                         return;
                     }
                     if (data.CompletedDuties == 0)
@@ -134,7 +140,6 @@ namespace MentorRouletteTracker
                         case "Clear Times": DrawClearTimeDistribution(data); break;
                         case "Clear Time Trends": DrawClearTimeTrends(data); break;
                         case "Wipes Before Clear": DrawWipesBeforeClear(data); break;
-                        case "By duty": DrawDutySpecificDetails(data); break;
                     }
                 });
             }
@@ -612,9 +617,10 @@ namespace MentorRouletteTracker
             records.Select(KnownDeathsForRun).Average();
 
         private sealed record DutyAnalysisRow(
-            string Duty, int Runs, int? Deaths, double? AverageDeaths, int TotalWipes,
+            string Duty, int TotalRuns, int Runs, int? Deaths, double? AverageDeaths, int TotalWipes,
             TimeSpan AverageTime, int InProgress, int Sprouts, int Mentors, int Players, int TargetPlayers)
         {
+            public double CompletionRate => 100.0 * Runs / TotalRuns;
             public double WipesPerRun => Runs == 0 ? 0 : (double)TotalWipes / Runs;
             public PvpStatistics Pvp { get; init; } = new();
         }
@@ -623,11 +629,11 @@ namespace MentorRouletteTracker
         {
             return records.GroupBy(record => record.DutyName).OrderBy(group => group.Key).Select(group =>
             {
-                var runs = group.ToList();
+                var runs = group.Where(record => record.Completed).ToList();
                 var counts = runs.Select(GetDutyPlayerCounts).ToList();
-                return new DutyAnalysisRow(group.Key, runs.Count,
+                return new DutyAnalysisRow(group.Key, group.Count(), runs.Count,
                     TotalKnownDeaths(counts.Select(count => count.Deaths)), AverageKnownDeathsPerRun(runs),
-                    runs.Sum(record => record.WipeCount), TimeSpan.FromTicks((long)runs.Average(record => record.TimeInDuty.Ticks)),
+                    runs.Sum(record => record.WipeCount), runs.Count == 0 ? TimeSpan.Zero : TimeSpan.FromTicks((long)runs.Average(record => record.TimeInDuty.Ticks)),
                     runs.Count(record => record.JoinedInProgress), counts.Sum(count => count.Sprouts),
                     counts.Sum(count => count.Mentors), counts.Sum(count => count.Players), counts.Sum(count => count.TargetPlayers))
                 {
@@ -648,6 +654,8 @@ namespace MentorRouletteTracker
             {
                 0 => row.Duty,
                 1 => row.Runs,
+                30 => row.CompletionRate,
+                _ when row.Runs == 0 => null,
                 2 => row.Deaths,
                 3 => row.AverageDeaths,
                 4 => row.TotalWipes,
@@ -673,7 +681,7 @@ namespace MentorRouletteTracker
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled("Choose columns in Settings. '-' means unknown.");
+                ImGui.TextDisabled("Completion includes incomplete runs. Other stats use completed runs only.");
             }
             finally
             {
@@ -705,6 +713,13 @@ namespace MentorRouletteTracker
                         ImGui.TableNextRow();
                         DrawTableCell(0, row.Duty);
                         DrawTableCell(1, row.Runs.ToString());
+                        DrawTableCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})");
+                        if (row.Runs == 0)
+                        {
+                            for (var column = 2; column < 30; column++)
+                                DrawTableCell(column, "-");
+                            continue;
+                        }
                         DrawTableCell(2, row.Deaths?.ToString() ?? "-");
                         DrawTableCell(3, row.AverageDeaths?.ToString("F2") ?? "-");
                         DrawTableCell(4, row.TotalWipes.ToString());

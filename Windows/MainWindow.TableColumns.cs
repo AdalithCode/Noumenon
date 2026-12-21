@@ -62,11 +62,12 @@ namespace MentorRouletteTracker
             ],
             ["Duty Analysis"] =
             [
-                new("duty", "Duty", Required: true), new("runs", "Runs"), new("deaths", "Deaths"),
+                new("duty", "Duty", Required: true), new("runs", "Completed"), new("deaths", "Deaths"),
                 new("averageDeaths", "Deaths / run"), new("wipes", "Total wipes"),
                 new("averageWipes", "Wipes / run"), new("time", "Average time"), new("joined", "Joined in progress"),
                 new("sprouts", "Sprouts seen", false), new("mentors", "Mentors seen", false),
-                new("players", "Players seen", false), new("lalafell", "Lalafell seen", false), ..PvpStatisticColumns()
+                new("players", "Players seen", false), new("lalafell", "Lalafell seen", false), ..PvpStatisticColumns(),
+                new("completionRate", "Completion rate")
             ],
             ["Your Jobs"] =
             [
@@ -230,6 +231,11 @@ namespace MentorRouletteTracker
                     "taken", "pvpDamageTakenPerMinute", "healing", "pvpHealingPerMinute", "result", "race", "gender", "status" }
                     .Select(id => Array.FindIndex(columns, column => column.Id == id)));
             var order = Enumerable.Range(0, columns.Length).ToList();
+            if (table == "Duty Analysis")
+            {
+                order.Remove(30);
+                order.Insert(2, 30);
+            }
             var assists = Array.FindIndex(columns, column => column.Id == "pvpAssists");
             if (assists >= 0)
             {
