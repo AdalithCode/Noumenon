@@ -4,7 +4,7 @@ namespace MentorRouletteTracker.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 17;
+        public const int CurrentSchemaVersion = 18;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -31,7 +31,7 @@ namespace MentorRouletteTracker.Storage
 
             var applicationId = ReadInteger(connection, null, "PRAGMA application_id;");
             var version = ReadInteger(connection, null, "PRAGMA user_version;");
-            if (applicationId == ApplicationId && version is 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16)
+            if (applicationId == ApplicationId && version is >= 6 and < CurrentSchemaVersion)
                 BackupBeforeUpgrade(connection);
 
             using (var transaction = connection.BeginTransaction())
@@ -50,7 +50,7 @@ namespace MentorRouletteTracker.Storage
                 }
                 else
                 {
-                    if (applicationId != ApplicationId || version is not (6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or CurrentSchemaVersion))
+                    if (applicationId != ApplicationId || version is < 6 or > CurrentSchemaVersion)
                         throw new InvalidDataException("The history database version is not supported.");
 
                     if (version is 6 or 7)
@@ -174,6 +174,17 @@ namespace MentorRouletteTracker.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 17)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_players ADD COLUMN in_party_lineup INTEGER CHECK (in_party_lineup IN (0, 1));
+                        PRAGMA user_version = 18;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -276,6 +287,7 @@ namespace MentorRouletteTracker.Storage
                 pvp_damage_taken INTEGER CHECK (pvp_damage_taken >= 0),
                 pvp_healing_done INTEGER CHECK (pvp_healing_done >= 0),
                 pvp_placement INTEGER CHECK (pvp_placement BETWEEN 1 AND 3),
+                in_party_lineup INTEGER CHECK (in_party_lineup IN (0, 1)),
                 PRIMARY KEY (duty_id, party_index)
             ) STRICT;
 

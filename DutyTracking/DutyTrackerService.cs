@@ -473,9 +473,12 @@ namespace MentorRouletteTracker.DutyTracking
 
             var localPlayerName = localPlayer.Name.TextValue;
 
+            var lineup = new HashSet<(string Name, string World)>();
             foreach (var member in partyList)
             {
                 var name = member.Name.TextValue;
+                if (!string.IsNullOrWhiteSpace(name) && member.World.IsValid)
+                    lineup.Add((name, member.World.Value.Name.ExtractText()));
                 if (string.IsNullOrWhiteSpace(name) ||
                     (name == localPlayerName &&
                      member.World.RowId == localPlayer.HomeWorld.RowId) ||
@@ -511,10 +514,22 @@ namespace MentorRouletteTracker.DutyTracking
             var localPlayerGender = GenderIdToName(localPlayer.Customize[(int)CustomizeIndex.Gender]);
             var localPlayerStatus = localPlayer.OnlineStatus.Value.Name.ExtractText();
             ProcessPlayer(localPlayerName, localPlayerJob, localPlayerRace, localPlayerGender, localPlayerWorld, localPlayerStatus);
+            lineup.Add((localPlayerName, localPlayerWorld));
+            UpdatePartyLineup(current, lineup);
             MarkPvpTeammate(localPlayerName, localPlayerWorld);
 
             current.LalafellCount = current.Party.Count(x =>
                 x.Race == "Lalafell" && (x.Name != localPlayerName || x.World != localPlayerWorld));
+        }
+
+        private static void UpdatePartyLineup(DutyRecord duty, HashSet<(string Name, string World)> lineup)
+        {
+            if (duty.DutyType is "PvP" or "Alliance Raids" || lineup.Count is not (4 or 8)) return;
+            if (lineup.Count == 4 && duty.DutyType != "Dungeons" && duty.Party.Count > 4 &&
+                duty.Party.Count(player => player.InPartyLineup == true) != 4) return;
+            if (duty.Party.Count(player => lineup.Contains((player.Name, player.World))) != lineup.Count) return;
+            foreach (var player in duty.Party)
+                player.InPartyLineup = lineup.Contains((player.Name, player.World));
         }
 
         private void CaptureNearbyPvpPlayers()

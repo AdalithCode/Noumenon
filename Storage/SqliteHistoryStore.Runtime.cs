@@ -99,6 +99,7 @@ public sealed partial class SqliteHistoryStore
                     PvPDamageTaken = reader["pvp_damage_taken"] is DBNull ? null : (long)reader["pvp_damage_taken"],
                     PvPHealingDone = reader["pvp_healing_done"] is DBNull ? null : (long)reader["pvp_healing_done"],
                     PvPIsEnemy = reader["pvp_is_enemy"] is DBNull ? null : (long)reader["pvp_is_enemy"] != 0,
+                    InPartyLineup = reader["in_party_lineup"] is DBNull ? null : (long)reader["in_party_lineup"] != 0,
                     PvPDamageDealt = reader["pvp_damage_dealt"] is DBNull ? null : (long)reader["pvp_damage_dealt"],
                     PvPKills = reader["pvp_kills"] is DBNull ? null : checked((int)(long)reader["pvp_kills"]),
                     PvPAssists = reader["pvp_assists"] is DBNull ? null : checked((int)(long)reader["pvp_assists"]),
@@ -235,14 +236,15 @@ public sealed partial class SqliteHistoryStore
                 var player = row.Party[index];
                 Execute(connection, transaction, """
                     INSERT INTO duty_players(duty_id,party_index,name,world,job,race,gender,status,death_count,pvp_scoreboard_deaths,
-                        pvp_team,pvp_is_enemy,pvp_damage_dealt,pvp_kills,pvp_assists,pvp_placement,pvp_damage_taken,pvp_healing_done)
-                    VALUES ($duty,$idx,$name,$world,$job,$race,$gender,$status,$deaths,$scoreboard,$team,$enemy,$damage,$kills,$assists,$placement,$damageTaken,$healingDone);
+                        pvp_team,pvp_is_enemy,pvp_damage_dealt,pvp_kills,pvp_assists,pvp_placement,pvp_damage_taken,pvp_healing_done,in_party_lineup)
+                    VALUES ($duty,$idx,$name,$world,$job,$race,$gender,$status,$deaths,$scoreboard,$team,$enemy,$damage,$kills,$assists,$placement,$damageTaken,$healingDone,$lineup);
                     """, new()
                 {
                     ["duty"] = row.Id, ["idx"] = index, ["name"] = player.Name ?? string.Empty, ["world"] = player.World ?? string.Empty,
                     ["job"] = player.Job ?? string.Empty, ["race"] = player.Race ?? string.Empty, ["gender"] = player.Gender ?? string.Empty,
                     ["status"] = player.Status ?? string.Empty, ["deaths"] = player.DeathCount, ["scoreboard"] = player.PvPScoreboardDeaths,
                     ["team"] = player.PvPTeam, ["enemy"] = player.PvPIsEnemy.HasValue ? (player.PvPIsEnemy.Value ? 1 : 0) : null,
+                    ["lineup"] = player.InPartyLineup,
                     ["damage"] = player.PvPDamageDealt, ["kills"] = player.PvPKills, ["assists"] = player.PvPAssists,
                     ["placement"] = player.PvPPlacement, ["damageTaken"] = player.PvPDamageTaken, ["healingDone"] = player.PvPHealingDone
                 });

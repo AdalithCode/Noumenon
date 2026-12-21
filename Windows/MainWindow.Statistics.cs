@@ -89,11 +89,13 @@ namespace MentorRouletteTracker
         {
             var localName = objectTable.LocalPlayer?.Name.TextValue;
             return data.Records
-                .Where(run => run.DutyType is not ("PvP" or "Alliance Raids") &&
-                    run.Party.Count is 4 or 8 && MatchesDutyPlayerFilters(run) &&
-                    run.Party.Any(player => IsRecordingPlayer(run, player, localName)) &&
-                    run.Party.All(player => !string.IsNullOrWhiteSpace(player.Job) && player.Job != "Unknown"))
-                .GroupBy(run => run.Party.Count)
+                .Where(run => run.DutyType is not ("PvP" or "Alliance Raids") && MatchesDutyPlayerFilters(run))
+                .Select(run => (Run: run, Party: run.Party.Any(player => player.InPartyLineup.HasValue)
+                    ? run.Party.Where(player => player.InPartyLineup == true).ToList() : run.Party))
+                .Where(entry => entry.Party.Count is 4 or 8 &&
+                    entry.Party.Any(player => IsRecordingPlayer(entry.Run, player, localName)) &&
+                    entry.Party.All(player => !string.IsNullOrWhiteSpace(player.Job) && player.Job != "Unknown"))
+                .GroupBy(entry => entry.Party.Count)
                 .ToDictionary(size => size.Key, size => size
                     .GroupBy(run => string.Join(" ", run.Party.Select(player => player.Job)
                         .OrderBy(GetJobRoleOrder).ThenBy(job => job, StringComparer.Ordinal)))
