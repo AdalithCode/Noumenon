@@ -31,6 +31,7 @@ namespace MentorRouletteTracker
             var dutyFilterKey = string.Join("|",
                 string.Join(",", selectedDutyTypes.OrderBy(x => x, StringComparer.Ordinal)),
                 string.Join(",", selectedPvpModes.Order()),
+                string.Join(",", selectedOwnJobs.Order(StringComparer.Ordinal)),
                 globalDutySearchText.Trim(),
                 selectedTimeRange.ToString(),
                 favoritesOnly.ToString(),

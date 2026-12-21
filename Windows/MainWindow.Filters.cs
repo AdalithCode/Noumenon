@@ -93,6 +93,7 @@ namespace MentorRouletteTracker
         }
 
         private bool MatchesDutyCategoryFilters(DutyRecord record) =>
+            (selectedOwnJobs.Count == 0 || selectedOwnJobs.Contains(RecordedJob(record))) &&
             (!favoritesOnly || record.IsFavorite) &&
             (!dutiesWithNotesOnly || config.AnonymousMode || !string.IsNullOrWhiteSpace(record.Note)) &&
             (selectedDutyTypes.Count == 0 || selectedDutyTypes.Contains(DutyClassification.DutyType(record))) &&

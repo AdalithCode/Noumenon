@@ -68,6 +68,7 @@ namespace MentorRouletteTracker
                 Genders = selectedPlayerGenders.Order(StringComparer.Ordinal),
                 Statuses = selectedPlayerStatuses.Order(StringComparer.Ordinal),
                 Jobs = selectedPlayerJobs.Order(StringComparer.Ordinal),
+                OwnJobs = selectedOwnJobs.Order(StringComparer.Ordinal),
                 Worlds = selectedPlayerWorlds.Order(StringComparer.Ordinal),
                 DutySearch = globalDutySearchText.Trim(),
                 PlayerSearch = globalPlayerSearchText.Trim(),

@@ -10,6 +10,16 @@ public partial class MainWindow
         public double? AverageDeaths => KnownDeathRuns == 0 ? null : (double?)Deaths / KnownDeathRuns;
     }
 
+    private string RecordedJob(DutyRecord record)
+    {
+        if (!string.IsNullOrWhiteSpace(record.PlayerJob) && record.PlayerJob != "Unknown")
+            return record.PlayerJob;
+
+        var localName = objectTable.LocalPlayer?.Name.TextValue;
+        var job = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName))?.Job;
+        return string.IsNullOrWhiteSpace(job) ? "Unknown" : job;
+    }
+
     private List<PersonalJobRow> GetPersonalJobRows(PlayerViewData data)
     {
         if (data.PersonalJobs != null) return data.PersonalJobs;
@@ -18,9 +28,7 @@ public partial class MainWindow
             .Select(record =>
             {
                 var player = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName));
-                var job = record.PlayerJob;
-                if (string.IsNullOrWhiteSpace(job) || job == "Unknown") job = player?.Job;
-                if (string.IsNullOrWhiteSpace(job)) job = "Unknown";
+                var job = RecordedJob(record);
                 return (Record: record, Job: job, Deaths: player == null ? (int?)null : EffectiveDeaths(record, player));
             });
         data.PersonalJobs = runs.GroupBy(run => run.Job)

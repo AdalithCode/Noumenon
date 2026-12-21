@@ -22,6 +22,7 @@ namespace MentorRouletteTracker
         private readonly HashSet<string> selectedPlayerStatuses = new();
         private readonly HashSet<string> selectedPlayerJobs = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> selectedPlayerWorlds = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> selectedOwnJobs = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> selectedDutyTypes = new();
         private readonly HashSet<PvP.PvpMode> selectedPvpModes = new();
 
@@ -182,6 +183,7 @@ namespace MentorRouletteTracker
             globalPlayerSearchText = string.Empty;
             globalDutySearchText = string.Empty;
             selectedDutyTypes.Clear();
+            selectedOwnJobs.Clear();
             selectedPvpModes.Clear();
             selectedPlayerRaces.Clear();
             selectedPlayerGenders.Clear();

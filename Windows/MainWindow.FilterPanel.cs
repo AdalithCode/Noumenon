@@ -42,6 +42,7 @@ namespace MentorRouletteTracker
             selectedPlayerGenders.Clear();
             selectedPlayerStatuses.Clear();
             selectedPlayerJobs.Clear();
+            selectedOwnJobs.Clear();
             selectedPlayerWorlds.Clear();
             selectedTimeRange = 0;
             favoritesOnly = false;
@@ -53,7 +54,7 @@ namespace MentorRouletteTracker
         private void DrawFilterPanel(string tab, bool playerFilters = true, bool encounterFilter = false)
         {
             static int Active(HashSet<string> selection) => selection.Count > 0 ? 1 : 0;
-            var activeCount = Active(selectedDutyTypes) +
+            var activeCount = Active(selectedDutyTypes) + Active(selectedOwnJobs) +
                 (selectedPvpModes.Count > 0 ? 1 : 0) +
                 (string.IsNullOrWhiteSpace(globalDutySearchText) ? 0 : 1) +
                 (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0) +
@@ -89,7 +90,7 @@ namespace MentorRouletteTracker
                         {
                             ImGui.TextDisabled(playerFilters
                                 ? "Filters apply across data tabs. Select multiple options in a dropdown to include any of them."
-                                : "Only duty and date filters apply to Summary.");
+                                : "Summary uses duty, job and date filters.");
                         }
                         finally
                         {
@@ -169,6 +170,15 @@ namespace MentorRouletteTracker
             var dutyTypes = config.History.Records.Select(DutyClassification.DutyType)
                 .Where(type => !string.IsNullOrWhiteSpace(type));
             DrawDutyTypeFilter(dutyTypes);
+            ImGui.TextUnformatted("Your Job");
+            ImGui.SetNextItemWidth(-1);
+            ImGui.PushID("YourJob");
+            try
+            {
+                DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedOwnJobs, JobFilterGroups,
+                    config.History.Records.Select(RecordedJob));
+            }
+            finally { ImGui.PopID(); }
 
             ImGui.Checkbox("Favorites only", ref favoritesOnly);
             ImGui.BeginDisabled(config.AnonymousMode);
