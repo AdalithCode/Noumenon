@@ -129,13 +129,10 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         var jobs = new Dictionary<(string Name, string World), (uint Id, string Name)>();
         if (config.TrackAllianceMembers && partyList.IsAlliance)
         {
-            for (var slot = 0; slot < 20; slot++)
+            for (var slot = 0; slot < DutyTrackerService.AllianceSlotCount; slot++)
             {
-                var address = partyList.GetAllianceMemberAddress(slot);
-                if (address == nint.Zero)
-                    continue;
-                var member = partyList.CreateAllianceMemberReference(address);
-                if (member != null && member.ContentId != 0)
+                var member = tracker.GetAllianceMember(slot);
+                if (member != null)
                     members.Add(member);
             }
         }

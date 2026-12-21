@@ -490,13 +490,9 @@ namespace MentorRouletteTracker.DutyTracking
 
             if (config.TrackAllianceMembers && partyList.IsAlliance)
             {
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < AllianceSlotCount; i++)
                 {
-                    var address = partyList.GetAllianceMemberAddress(i);
-                    if (address == nint.Zero)
-                        continue;
-
-                    var member = partyList.CreateAllianceMemberReference(address);
+                    var member = GetAllianceMember(i);
                     if (member == null)
                         continue;
                     ProcessPartyMember(member);
@@ -581,6 +577,19 @@ namespace MentorRouletteTracker.DutyTracking
             !string.IsNullOrWhiteSpace(name) && name.IndexOf(' ') > 0 && !name.Contains('.') && !name.Any(char.IsDigit) &&
             !string.Equals(name, jobName, StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(name, englishJobName, StringComparison.OrdinalIgnoreCase);
+
+        internal const int AllianceSlotCount = 20;
+
+        internal IPartyMember? GetAllianceMember(int slot)
+        {
+            var address = partyList.GetAllianceMemberAddress(slot);
+            if (address == nint.Zero)
+                return null;
+
+            var member = partyList.CreateAllianceMemberReference(address);
+            return member != null && member.ContentId != 0 && member.World.IsValid && member.World.RowId != 0
+                ? member : null;
+        }
 
         private void ProcessPartyMember(IPartyMember member)
         {
@@ -692,13 +701,9 @@ namespace MentorRouletteTracker.DutyTracking
 
             if (config.TrackAllianceMembers && partyList.IsAlliance)
             {
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < AllianceSlotCount; i++)
                 {
-                    var address = partyList.GetAllianceMemberAddress(i);
-                    if (address == nint.Zero)
-                        continue;
-
-                    var member = partyList.CreateAllianceMemberReference(address);
+                    var member = GetAllianceMember(i);
                     if (member?.GameObject == null)
                         continue;
 
