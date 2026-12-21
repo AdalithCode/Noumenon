@@ -23,7 +23,6 @@
     <DalamudLibPath Condition="'$(DALAMUD_HOME)' == ''">$(AppData)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="MainWindow.cs" />
     <None Update="README.md;THIRD_PARTY_NOTICES.md;LICENSE;Storage\README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
