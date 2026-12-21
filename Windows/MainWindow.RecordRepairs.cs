@@ -178,7 +178,7 @@ public partial class MainWindow
         }
         record.LalafellCount = record.Party.Count(player => player.Race == "Lalafell" &&
             (player.Name != record.RecorderName || player.World != record.RecorderWorld));
-        config.History.Save();
+        config.History.SaveChange(record);
         editError = string.Empty;
         return true;
     }

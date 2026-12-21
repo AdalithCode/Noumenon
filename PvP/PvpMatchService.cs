@@ -280,7 +280,7 @@ namespace MentorRouletteTracker.PvP
                 return;
 
             record.PvPLookupFinished = true;
-            config.History.Save();
+            config.History.SaveChange(record);
         }
 
         private void DiscoverNewDuties()
@@ -343,7 +343,7 @@ namespace MentorRouletteTracker.PvP
             if (record.Completed && record.PvPRosterComplete == true && record.PvPCombatStatsComplete &&
                 record.PvPResultsComplete && record.PvPExtendedStatsComplete)
             {
-                if (changed) config.History.Save();
+                if (changed) config.History.SaveChange(record);
                 return true;
             }
 
@@ -456,7 +456,7 @@ namespace MentorRouletteTracker.PvP
             }
             if (changed)
             {
-                config.History.Save();
+                config.History.SaveChange(record);
                 log.Information($"PvP scoreboard applied: {record.DutyName} | {result.Players.Count} scoreboard players, {record.Party.Count} recorded players.");
             }
             return finished;

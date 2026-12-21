@@ -415,7 +415,7 @@ namespace MentorRouletteTracker.DutyTracking
             nextPartyRefresh = DateTime.MinValue;
             nextPvpPlayerRefresh = DateTime.MinValue;
             config.History.PendingDuty = current;
-            config.History.Save();
+            config.History.SaveChange();
         }
 
         private static bool IsExcludedMode(DutyRecordingMode mode, bool recordNpcDuties) =>
@@ -436,7 +436,7 @@ namespace MentorRouletteTracker.DutyTracking
             previousDeathStates.Clear();
             dutyStartedWhileWaiting = false;
             territoryCheckNeeded = false;
-            config.History.Save();
+            config.History.SaveChange();
         }
 
         private void FinalizeCurrent(bool completed, DateTime? endedAtUtc = null)
@@ -453,7 +453,7 @@ namespace MentorRouletteTracker.DutyTracking
 
             config.History.Records.Add(current);
             config.History.PendingDuty = null;
-            config.History.Save();
+            config.History.SaveChange();
 
             current = null;
             deathTrackingTerritory = null;

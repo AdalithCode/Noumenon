@@ -296,7 +296,7 @@ public partial class MainWindow
         if (EditShows("players") || EditShows("lalafell"))
             recordToEdit.LalafellCount = draft.Party.Count(p => p.Race == "Lalafell" &&
                 (p.Name != draft.RecorderName || p.World != draft.RecorderWorld));
-        config.History.Save();
+        config.History.SaveChange(recordToEdit);
         editError = string.Empty;
         return true;
     }

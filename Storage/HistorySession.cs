@@ -16,6 +16,7 @@ public sealed class HistorySession : IDisposable
     private readonly string? recoveryPath;
     private HistoryWrite? pending;
     private HistoryWrite? pendingDuty;
+    private HistoryWrite? lastCapture;
     private HistoryWrite? recoverySnapshot;
     private bool retryFullSave;
     private bool shutdownTimedOut;
@@ -51,7 +52,7 @@ public sealed class HistorySession : IDisposable
         {
             data = store.LoadHistory();
             RecoverHistory(Directory.EnumerateFiles(directory, prefix + "*.json").ToArray());
-            recoverySnapshot = SqliteHistoryStore.Capture(data);
+            lastCapture = recoverySnapshot = SqliteHistoryStore.Capture(data);
         }
         catch
         {
@@ -148,11 +149,17 @@ public sealed class HistorySession : IDisposable
         return (path, revision.GetInt64(), recovered);
     }
 
-    public void Save()
+    public void Save() => QueueSave(null, null);
+
+    // Pass the edited duty. Additions, removals, player notes and the active duty are always captured.
+    internal void SaveChange(DutyRecord? changed = null) => QueueSave(lastCapture, changed);
+
+    private void QueueSave(HistoryWrite? previous, DutyRecord? changed)
     {
         lock (gate)
             ObjectDisposedException.ThrowIf(disposed, this);
-        var snapshot = SqliteHistoryStore.Capture(data);
+        var snapshot = SqliteHistoryStore.Capture(data, previous, changed);
+        lastCapture = snapshot;
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -220,7 +227,7 @@ public sealed class HistorySession : IDisposable
         data.RecordIds.Clear();
         foreach (var (record, id) in restored.RecordIds)
             data.RecordIds.Add(record, id);
-        recoverySnapshot = snapshot;
+        lastCapture = recoverySnapshot = snapshot;
         ChangeVersion++;
         ReplacementVersion++;
         return safetyBackup;

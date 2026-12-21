@@ -119,14 +119,19 @@ public sealed partial class SqliteHistoryStore
         return data;
     }
 
-    internal static HistoryWrite Capture(HistoryData data)
+    internal static HistoryWrite Capture(HistoryData data, HistoryWrite? previous = null, DutyRecord? changed = null)
     {
-        var rows = new List<DutyWrite>();
+        var cached = previous?.Duties.ToDictionary(row => row.Id);
+        var rows = new List<DutyWrite>(data.Records.Count + 1);
         void Add(DutyRecord record, bool pending)
         {
             if (!data.RecordIds.TryGetValue(record, out var id))
                 data.RecordIds.Add(record, id = Guid.NewGuid().ToString("N"));
-            rows.Add(DutyWrite.Capture(id, record, pending));
+            if (!pending && !ReferenceEquals(record, changed) && cached != null &&
+                cached.TryGetValue(id, out var row) && !row.Pending)
+                rows.Add(row);
+            else
+                rows.Add(DutyWrite.Capture(id, record, pending));
         }
         foreach (var record in data.Records)
             Add(record, false);

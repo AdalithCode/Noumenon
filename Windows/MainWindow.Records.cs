@@ -342,7 +342,7 @@ namespace MentorRouletteTracker
                                         if (ImGui.MenuItem(r.IsFavorite ? "Remove from favorites" : "Add to favorites"))
                                         {
                                             r.IsFavorite = !r.IsFavorite;
-                                            config.History.Save();
+                                            config.History.SaveChange(r);
                                         }
 
                                         if (ImGui.MenuItem("Delete record"))
@@ -539,7 +539,7 @@ namespace MentorRouletteTracker
 
                         config.History.Records.Remove(record);
 
-                        config.History.Save();
+                        config.History.SaveChange();
 
                         if (selectedRecord == record)
                         {
@@ -832,7 +832,7 @@ namespace MentorRouletteTracker
                     if (ImGui.Button("Save"))
                     {
                         noteRecord.Note = noteDraft;
-                        config.History.Save();
+                        config.History.SaveChange(noteRecord);
                         isOpen = false;
                     }
 
