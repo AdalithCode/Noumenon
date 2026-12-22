@@ -49,7 +49,11 @@ public partial class MainWindow
     private void DrawClearTimeTrends(DutyAnalysisData data)
     {
         DrawSectionHeading("Clear Time Trends");
-        var chart = data.ClearTimes ??= BuildClearTimeDistribution(data.FullRuns);
+        DrawClearTrendChart(data.ClearTimes ??= BuildClearTimeDistribution(data.FullRuns));
+    }
+
+    private void DrawClearTrendChart(ClearTimeDistribution chart)
+    {
         if (chart.Runs == 0)
         {
             ImGui.TextWrapped("No timed clears from the start with these filters.");

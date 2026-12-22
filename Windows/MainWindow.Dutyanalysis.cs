@@ -25,6 +25,8 @@ namespace Noumenon
         {
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
+            public List<DutyRecord> AllRuns { get; init; } = [];
+            public DutyPage? Page { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
             public List<ActivityYear> Calendar { get; init; } = new();
             public List<DutyTime> TimeByType { get; init; } = new();
@@ -70,6 +72,7 @@ namespace Noumenon
                 records.Count(record => record.JoinedInProgress), typeCounts, mostCommon, heatmap,
                 BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests))
             {
+                AllRuns = allRuns,
                 FullRuns = fullRuns,
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
                     .GroupBy(DutyClassification.DisplayType)
@@ -96,6 +99,11 @@ namespace Noumenon
             try
             {
                 if (!ImGui.BeginChild("DutyAnalysisContent", Vector2.Zero, false)) return;
+                if (selectedDutyPage != null)
+                {
+                    DrawDutyPage(data, selectedDutyPage);
+                    return;
+                }
                 if (data.TotalRuns == 0)
                 {
                     ImGui.TextWrapped("No duties with these filters.");
@@ -712,7 +720,7 @@ namespace Noumenon
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled("Completion includes incomplete runs. First clears use your full history.");
+                ImGui.TextDisabled("Select a duty to see its history. First clears use your full history.");
             }
             finally
             {
@@ -742,7 +750,13 @@ namespace Noumenon
                     foreach (var row in stats)
                     {
                         ImGui.TableNextRow();
-                        DrawTableCell(0, row.Duty);
+                        if (SetConfiguredColumnIndex(0))
+                        {
+                            if (ImGui.Selectable(row.Duty))
+                                selectedDutyPage = row.Duty;
+                            if (ImGui.IsItemHovered())
+                                ImGui.SetTooltip($"View {row.Duty}");
+                        }
                         DrawTableCell(1, row.Runs.ToString());
                         DrawTableCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})");
                         DrawTableCell(31, row.FirstClear?.ToString("yyyy-MM-dd") ?? "-");
