@@ -9,7 +9,7 @@ namespace Noumenon
     public partial class MainWindow
     {
         private DutyAnalysisData? dutyAnalysisData;
-        private string? dutyAnalysisFilterKey;
+        private (string Filters, bool FirstClears)? dutyAnalysisFilterKey;
         private long dutyAnalysisHistoryVersion = -1;
         private int dutyAnalysisRecordCount = -1;
         private int dutyAnalysisDateIndex;
@@ -35,7 +35,8 @@ namespace Noumenon
 
         private DutyAnalysisData GetDutyAnalysisData()
         {
-            var filterKey = GetPlayerViewFilterKey();
+            var showFirstClears = IsTableColumnVisible("Duty Analysis", 31) || IsTableColumnVisible("Duty Analysis", 32);
+            var filterKey = (GetPlayerViewFilterKey(), showFirstClears);
             var now = DateTime.Now;
             var dateIndex = GetRollingDateIndex(now);
             if (dutyAnalysisData != null &&
@@ -66,7 +67,7 @@ namespace Noumenon
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
                 records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
                 records.Count(record => record.JoinedInProgress), typeCounts, mostCommon, heatmap,
-                BuildDutyAnalysisRows(allRuns))
+                BuildDutyAnalysisRows(allRuns, showFirstClears))
             {
                 FullRuns = fullRuns,
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
@@ -620,23 +621,33 @@ namespace Noumenon
             string Duty, int TotalRuns, int Runs, int? Deaths, double? AverageDeaths, int TotalWipes,
             TimeSpan AverageTime, int InProgress, int Sprouts, int Mentors, int Players, int TargetPlayers)
         {
+            public DateTime? FirstClear { get; init; }
+            public int? RunsToFirstClear { get; init; }
             public double CompletionRate => 100.0 * Runs / TotalRuns;
             public double WipesPerRun => Runs == 0 ? 0 : (double)TotalWipes / Runs;
             public PvpStatistics Pvp { get; init; } = new();
         }
 
-        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records)
+        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears)
         {
+            var history = showFirstClears
+                ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
+                : null;
+
             return records.GroupBy(record => record.DutyName).OrderBy(group => group.Key).Select(group =>
             {
                 var runs = group.Where(record => record.Completed).ToList();
                 var counts = runs.Select(GetDutyPlayerCounts).ToList();
+                var visits = history?[group.Key] ?? Enumerable.Empty<DutyRecord>();
+                var first = visits.Where(run => run.Completed).MinBy(run => run.Timestamp);
                 return new DutyAnalysisRow(group.Key, group.Count(), runs.Count,
                     TotalKnownDeaths(counts.Select(count => count.Deaths)), AverageKnownDeathsPerRun(runs),
                     runs.Sum(record => record.WipeCount), runs.Count == 0 ? TimeSpan.Zero : TimeSpan.FromTicks((long)runs.Average(record => record.TimeInDuty.Ticks)),
                     runs.Count(record => record.JoinedInProgress), counts.Sum(count => count.Sprouts),
                     counts.Sum(count => count.Mentors), counts.Sum(count => count.Players), counts.Sum(count => count.TargetPlayers))
                 {
+                    FirstClear = first?.Timestamp.Add(first.TimeInDuty),
+                    RunsToFirstClear = first == null ? null : 1 + visits.Count(run => run.Timestamp < first.Timestamp),
                     Pvp = BuildPvpStatistics(runs.Where(record => record.DutyType == "PvP")
                         .Select(record => (Record: record, Player: RecorderPvpPlayer(record)))
                         .Where(entry => entry.Player != null)
@@ -655,6 +666,8 @@ namespace Noumenon
                 0 => row.Duty,
                 1 => row.Runs,
                 30 => row.CompletionRate,
+                31 => row.FirstClear,
+                32 => row.RunsToFirstClear,
                 _ when row.Runs == 0 => null,
                 2 => row.Deaths,
                 3 => row.AverageDeaths,
@@ -714,6 +727,8 @@ namespace Noumenon
                         DrawTableCell(0, row.Duty);
                         DrawTableCell(1, row.Runs.ToString());
                         DrawTableCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})");
+                        DrawTableCell(31, row.FirstClear?.ToString("yyyy-MM-dd") ?? "-");
+                        DrawTableCell(32, row.RunsToFirstClear?.ToString() ?? "-");
                         if (row.Runs == 0)
                         {
                             for (var column = 2; column < 30; column++)

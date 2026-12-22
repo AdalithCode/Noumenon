@@ -67,7 +67,9 @@ namespace Noumenon
                 new("averageWipes", "Wipes / run"), new("time", "Average time"), new("joined", "Joined in progress"),
                 new("sprouts", "Sprouts seen", false), new("mentors", "Mentors seen", false),
                 new("players", "Players seen", false), new("lalafell", "Lalafell seen", false), ..PvpStatisticColumns(),
-                new("completionRate", "Completion rate")
+                new("completionRate", "Completion rate"),
+                new("firstClear", "First recorded clear", false),
+                new("runsToFirstClear", "Runs to first clear", false)
             ],
             ["Your Jobs"] =
             [
@@ -233,8 +235,8 @@ namespace Noumenon
             var order = Enumerable.Range(0, columns.Length).ToList();
             if (table == "Duty Analysis")
             {
-                order.Remove(30);
-                order.Insert(2, 30);
+                order.RemoveRange(30, 3);
+                order.InsertRange(2, [30, 31, 32]);
             }
             var assists = Array.FindIndex(columns, column => column.Id == "pvpAssists");
             if (assists >= 0)
@@ -402,7 +404,12 @@ namespace Noumenon
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip(table != "PvP records" && columns[i].Id is "pvpDamage" or "pvpKills" or "pvpDeathsPerMinute" or "pvpAssists" or "pvpDamageTaken" or "pvpHealingDone"
                         ? "Score divided by recorded duty minutes, including waiting time. Groups combine each player's score and time. Click to sort."
-                        : labels[i] + " — click to sort");
+                        : columns[i].Id switch
+                        {
+                            "firstClear" => "First recorded PvE clear across all dates and jobs, regardless of filters.",
+                            "runsToFirstClear" => "All recorded PvE visits through your first clear, including the clear. Each visit counts once.",
+                            _ => labels[i] + " — click to sort"
+                        });
             }
             if (configuredTableId != null)
                 tableHeaderLines[configuredTableId] = headerLines;
