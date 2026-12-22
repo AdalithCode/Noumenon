@@ -69,7 +69,8 @@ namespace Noumenon
                 new("players", "Players seen", false), new("lalafell", "Lalafell seen", false), ..PvpStatisticColumns(),
                 new("completionRate", "Completion rate"),
                 new("firstClear", "First recorded clear", false),
-                new("runsToFirstClear", "Runs to first clear", false)
+                new("runsToFirstClear", "Runs to first clear", false),
+                new("bestByJob", "Best time by job", false)
             ],
             ["Your Jobs"] =
             [
@@ -235,8 +236,8 @@ namespace Noumenon
             var order = Enumerable.Range(0, columns.Length).ToList();
             if (table == "Duty Analysis")
             {
-                order.RemoveRange(30, 3);
-                order.InsertRange(2, [30, 31, 32]);
+                order.RemoveRange(30, 4);
+                order.InsertRange(2, [30, 31, 32, 33]);
             }
             var assists = Array.FindIndex(columns, column => column.Id == "pvpAssists");
             if (assists >= 0)
@@ -406,6 +407,7 @@ namespace Noumenon
                         ? "Score divided by recorded duty minutes, including waiting time. Groups combine each player's score and time. Click to sort."
                         : columns[i].Id switch
                         {
+                            "bestByJob" => "Fastest full PvE clear with these filters. Hover over a time to see each job. Click to sort.",
                             "firstClear" => "First recorded PvE clear across all dates and jobs, regardless of filters.",
                             "runsToFirstClear" => "All recorded PvE visits through your first clear, including the clear. Each visit counts once.",
                             _ => labels[i] + " — click to sort"

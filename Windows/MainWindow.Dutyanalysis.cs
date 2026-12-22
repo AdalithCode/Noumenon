@@ -9,7 +9,7 @@ namespace Noumenon
     public partial class MainWindow
     {
         private DutyAnalysisData? dutyAnalysisData;
-        private (string Filters, bool FirstClears)? dutyAnalysisFilterKey;
+        private (string Filters, bool FirstClears, bool JobBests)? dutyAnalysisFilterKey;
         private long dutyAnalysisHistoryVersion = -1;
         private int dutyAnalysisRecordCount = -1;
         private int dutyAnalysisDateIndex;
@@ -36,7 +36,8 @@ namespace Noumenon
         private DutyAnalysisData GetDutyAnalysisData()
         {
             var showFirstClears = IsTableColumnVisible("Duty Analysis", 31) || IsTableColumnVisible("Duty Analysis", 32);
-            var filterKey = (GetPlayerViewFilterKey(), showFirstClears);
+            var showJobBests = IsTableColumnVisible("Duty Analysis", 33);
+            var filterKey = (GetPlayerViewFilterKey(), showFirstClears, showJobBests);
             var now = DateTime.Now;
             var dateIndex = GetRollingDateIndex(now);
             if (dutyAnalysisData != null &&
@@ -67,7 +68,7 @@ namespace Noumenon
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
                 records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
                 records.Count(record => record.JoinedInProgress), typeCounts, mostCommon, heatmap,
-                BuildDutyAnalysisRows(allRuns, showFirstClears))
+                BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests))
             {
                 FullRuns = fullRuns,
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
@@ -621,6 +622,7 @@ namespace Noumenon
             string Duty, int TotalRuns, int Runs, int? Deaths, double? AverageDeaths, int TotalWipes,
             TimeSpan AverageTime, int InProgress, int Sprouts, int Mentors, int Players, int TargetPlayers)
         {
+            public JobBest[] JobBests { get; init; } = [];
             public DateTime? FirstClear { get; init; }
             public int? RunsToFirstClear { get; init; }
             public double CompletionRate => 100.0 * Runs / TotalRuns;
@@ -628,7 +630,21 @@ namespace Noumenon
             public PvpStatistics Pvp { get; init; } = new();
         }
 
-        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears)
+        private sealed record JobBest(string Job, TimeSpan Time)
+        {
+            public string Label => Time.TotalHours >= 1
+                ? $"{Job}  {(int)Time.TotalHours}:{Time.Minutes:00}:{Time.Seconds:00}"
+                : $"{Job}  {Time.Minutes}:{Time.Seconds:00}";
+        }
+
+        private JobBest[] BestTimesByJob(IEnumerable<DutyRecord> clears) =>
+            clears.Where(run => run.DutyType != "PvP" && !run.JoinedInProgress && run.TimeInDuty > TimeSpan.Zero)
+                .GroupBy(RecordedJob, StringComparer.OrdinalIgnoreCase)
+                .Where(group => !group.Key.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+                .Select(group => new JobBest(group.Key, group.Min(run => run.TimeInDuty)))
+                .OrderBy(best => best.Time).ThenBy(best => best.Job).ToArray();
+
+        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears, bool showJobBests)
         {
             var history = showFirstClears
                 ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
@@ -646,6 +662,7 @@ namespace Noumenon
                     runs.Count(record => record.JoinedInProgress), counts.Sum(count => count.Sprouts),
                     counts.Sum(count => count.Mentors), counts.Sum(count => count.Players), counts.Sum(count => count.TargetPlayers))
                 {
+                    JobBests = showJobBests ? BestTimesByJob(runs) : [],
                     FirstClear = first?.Timestamp.Add(first.TimeInDuty),
                     RunsToFirstClear = first == null ? null : 1 + visits.Count(run => run.Timestamp < first.Timestamp),
                     Pvp = BuildPvpStatistics(runs.Where(record => record.DutyType == "PvP")
@@ -668,6 +685,7 @@ namespace Noumenon
                 30 => row.CompletionRate,
                 31 => row.FirstClear,
                 32 => row.RunsToFirstClear,
+                33 => row.JobBests.FirstOrDefault()?.Time,
                 _ when row.Runs == 0 => null,
                 2 => row.Deaths,
                 3 => row.AverageDeaths,
@@ -694,7 +712,7 @@ namespace Noumenon
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled("Completion includes incomplete runs. Other stats use completed runs only.");
+                ImGui.TextDisabled("Completion includes incomplete runs. First clears use your full history.");
             }
             finally
             {
@@ -729,6 +747,12 @@ namespace Noumenon
                         DrawTableCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})");
                         DrawTableCell(31, row.FirstClear?.ToString("yyyy-MM-dd") ?? "-");
                         DrawTableCell(32, row.RunsToFirstClear?.ToString() ?? "-");
+                        if (SetConfiguredColumnIndex(33))
+                        {
+                            ImGui.TextUnformatted(row.JobBests.FirstOrDefault()?.Label ?? "-");
+                            if (row.JobBests.Length > 0 && ImGui.IsItemHovered())
+                                ImGui.SetTooltip(string.Join(Environment.NewLine, row.JobBests.Select(best => best.Label)));
+                        }
                         if (row.Runs == 0)
                         {
                             for (var column = 2; column < 30; column++)
