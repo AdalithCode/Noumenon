@@ -175,7 +175,7 @@ namespace Noumenon
             ImGui.PushID("YourJob");
             try
             {
-                DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedOwnJobs, JobFilterGroups,
+                DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedOwnJobs, JobCatalog.Roles,
                     config.History.Records.Select(RecordedJob));
             }
             finally { ImGui.PopID(); }

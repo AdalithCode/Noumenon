@@ -98,7 +98,7 @@ namespace Noumenon
                 .GroupBy(entry => entry.Party.Count)
                 .ToDictionary(size => size.Key, size => size
                     .GroupBy(run => string.Join(" ", run.Party.Select(player => player.Job)
-                        .OrderBy(GetJobRoleOrder).ThenBy(job => job, StringComparer.Ordinal)))
+                        .OrderBy(JobCatalog.RoleOrder).ThenBy(job => job, StringComparer.Ordinal)))
                     .OrderByDescending(group => group.Count()).ThenBy(group => group.Key)
                     .Select(group => new PartyLineup(group.Key.Split(' '), group.Count())).ToList());
         }

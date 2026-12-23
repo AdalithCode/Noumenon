@@ -4,15 +4,6 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private static readonly (string Name, string[] Options)[] JobFilterGroups =
-    [
-        ("Tank", ["PLD", "WAR", "DRK", "GNB", "GLA", "MRD"]),
-        ("Healer", ["WHM", "SCH", "AST", "SGE", "CNJ"]),
-        ("Melee", ["MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "PGL", "LNC", "ROG"]),
-        ("Ranged", ["BRD", "MCH", "DNC", "ARC"]),
-        ("Caster", ["BLM", "SMN", "RDM", "PCT", "BLU", "THM", "ACN"])
-    ];
-
     private (string Name, string[] Options)[]? worldFilterGroups;
     private (long Version, int RecordCount)? recordedFilterOptionsKey;
     private string[] recordedJobOptions = [];
@@ -62,7 +53,7 @@ public partial class MainWindow
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted("Job");
                 ImGui.SetNextItemWidth(-1);
-                DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedPlayerJobs, JobFilterGroups,
+                DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedPlayerJobs, JobCatalog.Roles,
                     recordedJobOptions);
                 ImGui.TableNextColumn();
                 DrawSimpleFilter("Status", "All statuses", GetStatusFilterOptions(), selectedPlayerStatuses);

@@ -570,7 +570,7 @@ namespace Noumenon
 
         private static List<PartyMemberSnapshot> SortPartyMembers(DutyRecord record, int column, bool ascending)
         {
-            var party = record.Party.OrderBy(member => GetJobRoleOrder(member.Job)).ThenBy(member => member.Name);
+            var party = record.Party.OrderBy(member => JobCatalog.RoleOrder(member.Job)).ThenBy(member => member.Name);
             if (column == 6)
             {
                 var knownFirst = party.OrderBy(member => !EffectiveDeaths(record, member).HasValue);
@@ -856,41 +856,6 @@ namespace Noumenon
                 noteRecord = null;
                 noteDraft = string.Empty;
             }
-        }
-
-        private static int GetJobRoleOrder(string job)
-        {
-            return job switch
-            {
-                "PLD" => 0,
-                "WAR" => 0,
-                "DRK" => 0,
-                "GNB" => 0,
-
-                "WHM" => 1,
-                "SCH" => 1,
-                "AST" => 1,
-                "SGE" => 1,
-
-                "MNK" => 2,
-                "DRG" => 2,
-                "NIN" => 2,
-                "SAM" => 2,
-                "RPR" => 2,
-                "VPR" => 2,
-
-                "BRD" => 3,
-                "MCH" => 3,
-                "DNC" => 3,
-
-                "BLM" => 4,
-                "SMN" => 4,
-                "RDM" => 4,
-                "PCT" => 4,
-                "BLU" => 4,
-
-                _ => 5
-            };
         }
 
         private static string FormatDuration(TimeSpan span)

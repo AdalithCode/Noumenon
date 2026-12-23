@@ -12,10 +12,6 @@ public static class PvpTrackerDatabase
         ("rwmatch", PvpMode.RivalWings)
     ];
 
-    // PvP Tracker uses these enum ordinals when jobs are stored as numbers.
-    private static readonly string[] Jobs =
-        ["PLD", "WAR", "DRK", "GNB", "WHM", "SCH", "AST", "SGE", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "BLM", "SMN", "RDM", "PCT"];
-
     private static string DatabasePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "XIVLauncher", "pluginConfigs", "PvpStats", "data.db");
@@ -230,13 +226,9 @@ public static class PvpTrackerDatabase
     {
         var value = player["Job"];
         if (value.IsString)
-            return Jobs.FirstOrDefault(job => string.Equals(job, value.AsString, StringComparison.OrdinalIgnoreCase)) ?? "Unknown";
+            return JobCatalog.PvpJob(value.AsString);
         if (value.IsInt32 || value.IsInt64)
-        {
-            var index = value.AsInt64;
-            if (index >= 0 && index < Jobs.Length)
-                return Jobs[(int)index];
-        }
+            return JobCatalog.PvpJob(value.AsInt64);
         return "Unknown";
     }
 
