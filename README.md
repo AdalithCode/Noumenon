@@ -135,8 +135,8 @@ Noumenon, restart the game, update it, then enable it again.
 ## Known issues and limits
 
 - **English only.** Use the English game client. Other languages aren't supported.
-- **NA, EU, and OCE worlds.** World filters and datacenter grouping cover Aether, Crystal,
-  Dynamis, Primal, Chaos, Light, and Materia. Other regions aren't supported.
+- **Home worlds.** Filters and stats use the in-game world list. If unavailable,
+  Noumenon uses a built-in list for NA, EU, OCE, and Japan.
 - **Death counts can miss things.** Tracking depends on what your client sees.
   Deaths outside object range may be missed; that behavior still needs live testing.
 - **PvP scoreboards can be partial.** Available stats are kept, but some players or

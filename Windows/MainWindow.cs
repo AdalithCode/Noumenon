@@ -15,7 +15,9 @@ namespace Noumenon
         private readonly string exportDirectory;
         private readonly IObjectTable objectTable;
         private readonly IFontHandle? dashboardFont;
-        private readonly Dictionary<string, string> worldDatacenters = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> worldDatacenters = WorldCatalog.KnownWorlds();
+        internal IPluginLog? WorldLog { get; set; }
+        private DateTime nextWorldLookup;
 
         private readonly HashSet<string> selectedPlayerRaces = new();
         private readonly HashSet<string> selectedPlayerGenders = new();
@@ -74,21 +76,6 @@ namespace Noumenon
             settingsCategory = config.DashboardCategories.GetValueOrDefault("Settings");
             showIntroduction = !config.HasSeenIntroduction;
             IsOpen = showIntroduction;
-
-            var datacenters = new (string Name, string[] Worlds)[]
-            {
-                ("Aether", ["Adamantoise", "Cactuar", "Faerie", "Gilgamesh", "Jenova", "Midgardsormr", "Sargatanas", "Siren"]),
-                ("Crystal", ["Balmung", "Brynhildr", "Coeurl", "Diabolos", "Goblin", "Malboro", "Mateus", "Zalera"]),
-                ("Dynamis", ["Cuchulainn", "Golem", "Halicarnassus", "Kraken", "Maduin", "Marilith", "Rafflesia", "Seraph"]),
-                ("Primal", ["Behemoth", "Excalibur", "Exodus", "Famfrit", "Hyperion", "Lamia", "Leviathan", "Ultros"]),
-                ("Chaos", ["Cerberus", "Louisoix", "Moogle", "Omega", "Phantom", "Ragnarok", "Sagittarius", "Spriggan"]),
-                ("Light", ["Alpha", "Lich", "Odin", "Phoenix", "Raiden", "Shiva", "Twintania", "Zodiark"]),
-                ("Materia", ["Bismarck", "Ravana", "Sephirot", "Sophia", "Zurvan"])
-            };
-
-            foreach (var datacenter in datacenters)
-                foreach (var world in datacenter.Worlds)
-                    worldDatacenters[world] = datacenter.Name;
 
             Size = new Vector2(800, 520);
             SizeCondition = ImGuiCond.FirstUseEver;
@@ -234,8 +221,29 @@ namespace Noumenon
             }
         }
 
+        private void LoadWorlds()
+        {
+            if (GameData == null || DateTime.UtcNow < nextWorldLookup || objectTable.LocalPlayer == null) return;
+            nextWorldLookup = DateTime.MaxValue;
+            try
+            {
+                if (!WorldCatalog.TryLoad(GameData, worldDatacenters))
+                {
+                    nextWorldLookup = DateTime.UtcNow.AddSeconds(10);
+                    return;
+                }
+                worldFilterGroups = null;
+                playerViewData = null;
+            }
+            catch (Exception ex)
+            {
+                WorldLog?.Warning(ex, "Could not load datacenters. Using the built-in world list.");
+            }
+        }
+
         public override void Draw()
         {
+            LoadWorlds();
             if (!config.StorageAvailable)
             {
                 DrawFailedLoadRestore();

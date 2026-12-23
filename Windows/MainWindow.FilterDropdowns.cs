@@ -37,9 +37,8 @@ public partial class MainWindow
     private void DrawPlayerAttributeFilters()
     {
         RefreshRecordedFilterOptions();
-        var worlds = worldFilterGroups ??= new[] { "Aether", "Primal", "Dynamis", "Crystal", "Chaos", "Light", "Materia" }
-            .Select(datacenter => (Name: datacenter, Options: worldDatacenters
-                .Where(pair => pair.Value == datacenter).Select(pair => pair.Key).Order().ToArray()))
+        var worlds = worldFilterGroups ??= worldDatacenters.GroupBy(pair => pair.Value)
+            .Select(group => (Name: group.Key, Options: group.Select(pair => pair.Key).Order().ToArray()))
             .ToArray();
         var columns = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 19f ? 2 : 1;
         if (ImGui.BeginTable("PlayerAttributeFilters", columns, ImGuiTableFlags.SizingStretchSame))

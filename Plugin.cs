@@ -119,7 +119,8 @@ namespace Noumenon
                 }
 
                 mainWindow.PartyTextures = textureProvider;
-                mainWindow.PartyJobData = dataManager;
+                mainWindow.GameData = dataManager;
+                mainWindow.WorldLog = log;
                 previousPlayerNotifications = new PreviousPlayerNotifications(
                     config, tracker, partyList, objectTable, condition, framework, chat, mainWindow.HandlePreviousPartyNotification, gameGui);
 

@@ -80,7 +80,7 @@ namespace Noumenon
             return known.Count == 0 ? null : known.Sum(count => count.GetValueOrDefault());
         }
 
-        internal Dalamud.Plugin.Services.IDataManager? PartyJobData { get; set; }
+        internal Dalamud.Plugin.Services.IDataManager? GameData { get; set; }
         private readonly Dictionary<string, uint> partyJobIcons = new();
         private sealed record PartyLineup(string[] Jobs, int Runs);
         private int preferredPartySize = 4;
@@ -112,9 +112,9 @@ namespace Noumenon
                 ImGui.TextWrapped("No matching 4- or 8-player PvE parties with all jobs recorded.");
                 return;
             }
-            if (partyJobIcons.Count == 0 && PartyJobData != null)
+            if (partyJobIcons.Count == 0 && GameData != null)
             {
-                foreach (var job in PartyJobData.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>())
+                foreach (var job in GameData.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>())
                     if (job.RowId > 0) partyJobIcons.TryAdd(job.Abbreviation.ExtractText(), 62000u + job.RowId);
             }
             var size = groups.ContainsKey(preferredPartySize) ? preferredPartySize : groups.Keys.First();
