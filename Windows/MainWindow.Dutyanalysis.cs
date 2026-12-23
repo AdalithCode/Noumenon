@@ -20,7 +20,7 @@ namespace Noumenon
             int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
             int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, double AverageWipes, int JoinedInProgress,
-            List<DutyCount> TypeCounts, DutyCount? MostCommon, List<DutyHeatmapCell> Heatmap,
+            DutyCount? MostCommon, List<DutyHeatmapCell> Heatmap,
             List<DutyAnalysisRow> Rows)
         {
             public (int Column, bool Ascending)? Sort { get; set; }
@@ -29,6 +29,7 @@ namespace Noumenon
             public DutyPage? Page { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
             public List<ActivityYear> Calendar { get; init; } = new();
+            public readonly Dictionary<bool, MonthlyChart> Monthly = new();
             public List<DutyTime> TimeByType { get; init; } = new();
             public DutyPerformance? Performance { get; set; }
             public ClearTimeDistribution? ClearTimes { get; set; }
@@ -52,10 +53,6 @@ namespace Noumenon
             var allRuns = FilterDutyRecords(now, completed: null).ToList();
             var records = allRuns.Where(record => record.Completed).OrderBy(record => record.Timestamp).ToList();
             var fullRuns = records.Where(record => !record.JoinedInProgress).ToList();
-            var typeCounts = records.GroupBy(DutyClassification.DisplayType)
-                .Select(group => new DutyCount(group.Key, group.Count()))
-                .OrderBy(group => Array.IndexOf(OrderedDutyTypes, group.Key) is var index && index >= 0 ? index : int.MaxValue)
-                .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase).ToList();
             var mostCommon = records.GroupBy(record => record.DutyName)
                 .Select(group => new DutyCount(group.Key, group.Count()))
                 .OrderByDescending(group => group.Count).ThenBy(group => group.Key).FirstOrDefault();
@@ -69,7 +66,7 @@ namespace Noumenon
                 allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
                 records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
-                records.Count(record => record.JoinedInProgress), typeCounts, mostCommon, heatmap,
+                records.Count(record => record.JoinedInProgress), mostCommon, heatmap,
                 BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests))
             {
                 AllRuns = allRuns,
@@ -120,6 +117,11 @@ namespace Noumenon
                 ImGui.Spacing();
                 dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", DutyAnalysisCategories, dutyAnalysisCategory, title =>
                 {
+                    if (title == "Duty types")
+                    {
+                        DrawMonthlyDuties(data);
+                        return;
+                    }
                     if (title == "Time Investment")
                     {
                         DrawTimeInvestment(data.TimeByType);
@@ -138,7 +140,6 @@ namespace Noumenon
                     switch (title)
                     {
                         case "Overview": DrawMostCommonDuty(data.MostCommon!); break;
-                        case "Duty types": DrawDutyTypeStatistics(data.TypeCounts); break;
                         case "Calendar": DrawActivityCalendar(data.Calendar); break;
                         case "Activity":
                             DrawDutiesHeatmap(data.Heatmap);
@@ -182,22 +183,12 @@ namespace Noumenon
             var angle = -MathF.PI / 2;
             var thickness = diameter * 0.14f;
             var radius = (diameter - thickness) / 2;
-            var accent = WindowAppearance.Accent;
-            float hue = 0, saturation = 0, brightness = 0;
-            ImGui.ColorConvertRGBtoHSV(accent.X, accent.Y, accent.Z, ref hue, ref saturation, ref brightness);
-            uint Color(int i)
-            {
-                if (i == 0) return ImGui.GetColorU32(accent);
-                var color = Vector4.One;
-                ImGui.ColorConvertHSVtoRGB((hue + i * 0.618034f) % 1, 0.58f, 0.87f, ref color.X, ref color.Y, ref color.Z);
-                return ImGui.GetColorU32(color);
-            }
             for (var i = 0; i < rows.Count; i++)
             {
                 var arc = MathF.Tau * (float)(rows[i].Time.TotalSeconds / total.TotalSeconds);
                 var gap = rows.Count == 1 ? 0 : Math.Min(arc * 0.12f, 1 / radius);
                 draw.PathArcTo(center, radius, angle + gap, angle + arc - gap, Math.Max(2, (int)(arc * 24)));
-                draw.PathStroke(Color(i), ImDrawFlags.None, thickness);
+                draw.PathStroke(ChartSeriesColor(i), ImDrawFlags.None, thickness);
                 angle += arc;
             }
             var duration = FormatDuration(total);
@@ -217,7 +208,7 @@ namespace Noumenon
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
                     var pos = ImGui.GetCursorScreenPos();
-                    draw.AddRectFilled(pos, pos + new Vector2(line), Color(i), 2);
+                    draw.AddRectFilled(pos, pos + new Vector2(line), ChartSeriesColor(i), 2);
                     ImGui.Dummy(new Vector2(line));
                     ImGui.SameLine();
                     ImGui.TextWrapped(row.Type);
@@ -353,45 +344,6 @@ namespace Noumenon
             ImGui.Spacing();
             DrawClearDistribution("WipesBeforeClearChart", "Wipes", chart.Counts, chart.Runs,
                 i => i == chart.Counts.Length - 1 ? $"{i}+" : i.ToString());
-        }
-
-        private void DrawDutyTypeStatistics(List<DutyCount> typeCounts)
-        {
-            DrawSectionHeading("Duties by Type");
-
-            ImGui.Spacing();
-
-            if (BeginStyledTable(
-                "dutyTypeStats",
-                2,
-                ImGuiTableFlags.Borders |
-                ImGuiTableFlags.RowBg |
-                ImGuiTableFlags.SizingStretchProp))
-            {
-                try
-                {
-                    ImGui.TableSetupColumn("Duty Type");
-                    ImGui.TableSetupColumn("Count");
-
-                    ImGui.TableHeadersRow();
-
-                    foreach (var group in typeCounts)
-                    {
-                        ImGui.TableNextRow();
-
-                        ImGui.TableSetColumnIndex(0);
-                        ImGui.TextUnformatted(group.Key);
-
-                        ImGui.TableSetColumnIndex(1);
-                        ImGui.TextUnformatted(
-                            group.Count.ToString());
-                    }
-                }
-                finally
-                {
-                    EndStyledTable();
-                }
-            }
         }
 
         private void DrawMostCommonDuty(DutyCount mostCommon)

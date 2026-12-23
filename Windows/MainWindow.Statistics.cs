@@ -168,6 +168,7 @@ namespace Noumenon
         private void DrawRaceStatistics(PlayerViewData data)
         {
             DrawPlayerStatisticTable(data, PlayerStatistic.Race);
+            if (statisticsOverTime) return;
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.Spacing();
@@ -189,6 +190,15 @@ namespace Noumenon
             };
             DrawSectionHeading(title);
             ImGui.Spacing();
+            if (statistic is not (PlayerStatistic.Gender or PlayerStatistic.RaceAndGender))
+            {
+                ImGui.Checkbox("Over time", ref statisticsOverTime);
+                if (statisticsOverTime)
+                {
+                    DrawMonthlyPlayers(data, statistic);
+                    return;
+                }
+            }
             var rows = GetPlayerStatistics(data, statistic);
             if (rows.Count == 0)
             {

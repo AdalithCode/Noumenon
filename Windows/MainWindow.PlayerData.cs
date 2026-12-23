@@ -24,6 +24,7 @@ namespace Noumenon
             public List<PersonalJobRow>? PersonalJobs { get; set; }
             public Dictionary<int, List<PartyLineup>>? PartyLineups { get; set; }
             public (int Column, bool Ascending, List<PersonalJobRow> Rows)? PersonalJobsSort { get; set; }
+            public readonly Dictionary<PlayerStatistic, MonthlyChart> Monthly = new();
             public readonly Dictionary<PlayerStatistic, List<PlayerStatisticRow>> Statistics = new();
             public readonly Dictionary<PlayerStatistic, (int Column, bool Ascending, List<PlayerStatisticRow> Rows)> StatisticsSort = new();
         }
@@ -154,11 +155,8 @@ namespace Noumenon
             return rows;
         }
 
-        private List<PlayerStatisticRow> GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
+        private IEnumerable<IGrouping<(string, string), PlayerEncounter>> GroupStatistics(PlayerViewData data, PlayerStatistic statistic)
         {
-            if (data.Statistics.TryGetValue(statistic, out var cached))
-                return cached;
-
             static bool Known(string value) => !string.IsNullOrWhiteSpace(value) && value != "Unknown";
 
             data.StatisticsEncounters ??= data.Encounters.OrderBy(encounter => encounter.Record.Timestamp).ToList();
@@ -173,7 +171,7 @@ namespace Noumenon
                     _ => true
                 });
 
-            var rows = encounters.GroupBy(encounter =>
+            return encounters.GroupBy(encounter =>
             {
                 var player = encounter.Player;
                 return statistic switch
@@ -187,7 +185,15 @@ namespace Noumenon
                     PlayerStatistic.Datacenter => (worldDatacenters.GetValueOrDefault(player.World, "Unknown"), ""),
                     _ => throw new ArgumentOutOfRangeException(nameof(statistic))
                 };
-            }).Select(group => new PlayerStatisticRow(
+            });
+        }
+
+        private List<PlayerStatisticRow> GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
+        {
+            if (data.Statistics.TryGetValue(statistic, out var cached))
+                return cached;
+
+            var rows = GroupStatistics(data, statistic).Select(group => new PlayerStatisticRow(
                 group.Key.Item1, group.Key.Item2, group.Count(),
                 TotalKnownDeaths(group.Select(encounter => EffectiveDeaths(encounter.Record, encounter.Player))),
                 group.Average(encounter => EffectiveDeaths(encounter.Record, encounter.Player)))

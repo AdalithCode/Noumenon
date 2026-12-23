@@ -93,13 +93,7 @@ public partial class MainWindow
         var top = start.Y + line;
         var draw = ImGui.GetWindowDrawList();
         var text = ImGui.GetColorU32(ImGuiCol.Text);
-        var grid = ImGui.GetColorU32(ImGuiCol.Border);
-        for (var i = 0; i <= 4; i++)
-        {
-            var y = top + height * (4 - i) / 4;
-            draw.AddText(new Vector2(start.X, y - line / 2), text, Duration(bottom + step * i));
-            draw.AddLine(new Vector2(left, y), new Vector2(right, y), grid, 1);
-        }
+        DrawChartAxis(left, right, top + height, height, i => Duration(bottom + step * i));
 
         void Series(double[] values, int offset, uint color, float thickness)
         {

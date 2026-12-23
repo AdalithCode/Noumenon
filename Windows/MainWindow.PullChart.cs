@@ -73,12 +73,7 @@ public partial class MainWindow
         var draw = ImGui.GetWindowDrawList();
         var text = ImGui.GetColorU32(ImGuiCol.Text);
         var bottom = pos.Y + height + line / 2;
-        for (var tick = 0; tick <= 4; tick++)
-        {
-            var y = bottom - height * tick / 4;
-            draw.AddLine(new(left, y), new(right, y), ImGui.GetColorU32(ImGuiCol.Border), 1);
-            draw.AddText(new(pos.X, y - line / 2), text, DeathTime(chart.Longest * (tick / 4.0)));
-        }
+        DrawChartAxis(left, right, bottom, height, tick => DeathTime(chart.Longest * (tick / 4.0)));
         var step = (right - left) / (end - first);
         var width = Math.Min(32, step * 0.82f);
         for (var i = first; i < end; i++)
