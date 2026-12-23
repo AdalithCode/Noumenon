@@ -8,7 +8,7 @@ public partial class MainWindow
     private string? selectedDutyPage;
 
     private sealed record DutyPage(string Name, int Visits, int Completed, TimeSpan Time,
-        int Wipes, int Results, int Wins, string[] Jobs, ClearTimeDistribution? Trend, string? FirstClear);
+        int Wipes, int Results, int Wins, string[] Jobs, ClearTimeDistribution? Trend, string? FirstClear, PullChart? Pulls);
 
     private DutyPage? BuildDutyPage(DutyAnalysisData data, string name)
     {
@@ -43,7 +43,8 @@ public partial class MainWindow
 
         return new(name, visits.Count, completed.Count, TimeSpan.FromTicks(visits.Sum(run => run.TimeInDuty.Ticks)),
             visits.Sum(run => run.WipeCount), results.Count, results.Count(run => run.PvPPlacement == 1), jobs,
-            pvp ? null : BuildClearTimeDistribution(completed.Where(run => !run.JoinedInProgress).ToList()), firstClear);
+            pvp ? null : BuildClearTimeDistribution(completed.Where(run => !run.JoinedInProgress).ToList()), firstClear,
+            pvp ? null : new PullChart(visits, completed.Count == 0));
     }
 
     private void DrawDutyPage(DutyAnalysisData data, string name)
@@ -82,6 +83,17 @@ public partial class MainWindow
         ImGui.TextDisabled("Times use full clears. Counts include all visits.");
         ImGui.Spacing();
         ImGui.Separator();
+        if (page.Pulls is { Pulls.Count: > 0 } chart)
+        {
+            if (ImGui.RadioButton("Clear Times", !chart.ShowPulls)) chart.ShowPulls = false;
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Pull Progression", chart.ShowPulls)) chart.ShowPulls = true;
+            if (chart.ShowPulls)
+            {
+                DrawPullChart(chart);
+                return;
+            }
+        }
         DrawClearTrendChart(page.Trend);
     }
 }

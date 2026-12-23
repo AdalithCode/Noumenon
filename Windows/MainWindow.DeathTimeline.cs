@@ -5,6 +5,17 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
+    private static string PullOutcomeLabel(DutyPullOutcome outcome) => outcome switch
+    {
+        DutyPullOutcome.InProgress => "In progress",
+        DutyPullOutcome.CombatEnded => "Combat ended",
+        DutyPullOutcome.Wipe => "Wipe",
+        DutyPullOutcome.Reset => "Reset",
+        DutyPullOutcome.DutyCompleted => "Duty completed",
+        DutyPullOutcome.DutyLeft => "Left duty",
+        _ => "Recording interrupted"
+    };
+
     private void DrawDeathTimeline(DutyRecord record)
     {
         if (record.DutyType == "PvP" || !ImGui.CollapsingHeader("Deaths##DutyTimeline"))
@@ -23,16 +34,7 @@ public partial class MainWindow
             ImGui.PushID(pull.Number);
             try
             {
-                var outcome = pull.Outcome switch
-                {
-                    DutyPullOutcome.InProgress => "In progress",
-                    DutyPullOutcome.CombatEnded => "Combat ended",
-                    DutyPullOutcome.Wipe => "Wipe",
-                    DutyPullOutcome.Reset => "Reset",
-                    DutyPullOutcome.DutyCompleted => "Duty completed",
-                    DutyPullOutcome.DutyLeft => "Left duty",
-                    _ => "Recording interrupted"
-                };
+                var outcome = PullOutcomeLabel(pull.Outcome);
                 if (!ImGui.TreeNodeEx($"Pull {pull.Number} — {outcome} ({deaths.Count} deaths)###Pull", ImGuiTreeNodeFlags.SpanAvailWidth))
                     continue;
                 try
