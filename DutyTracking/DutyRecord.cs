@@ -4,6 +4,13 @@ namespace Noumenon.DutyTracking
     {
         public DateTime Timestamp { get; set; } = DateTime.Now;
         public DateTime? CheckpointUtc { get; set; }
+        public uint? ContentFinderConditionId { get; set; }
+
+        internal bool MatchesDuty(uint? id, string name) =>
+            ContentFinderConditionId is > 0 && id is > 0
+                ? ContentFinderConditionId == id
+                : string.Equals(DutyName, name, StringComparison.OrdinalIgnoreCase);
+
         public string DutyName { get; set; } = string.Empty;
         public string DutyType { get; set; } = string.Empty;
         public bool JoinedInProgress { get; set; }

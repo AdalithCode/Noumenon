@@ -38,7 +38,7 @@ namespace Noumenon
         private DutyRecord? selectedRecord;
         private bool showDetailWindow;
 
-        private string? dutyHistoryFilter;
+        private (string Name, uint? Id)? dutyHistoryFilter;
         private bool dutyHistoryFullRunsOnly;
         private bool openDutyHistory;
         private bool openSettings;
@@ -152,14 +152,14 @@ namespace Noumenon
             }
         }
 
-        public void OpenDutyHistory(string dutyName, bool fullRunsOnly = false)
+        public void OpenDutyHistory(DutyRecord duty, bool fullRunsOnly = false)
         {
             showIntroduction = false;
             openSettings = false;
-            if (string.IsNullOrWhiteSpace(dutyName))
+            if (string.IsNullOrWhiteSpace(duty.DutyName))
                 return;
 
-            dutyHistoryFilter = dutyName;
+            dutyHistoryFilter = (duty.DutyName, duty.ContentFinderConditionId);
             dutyHistoryFullRunsOnly = fullRunsOnly;
             openDutyHistory = true;
 

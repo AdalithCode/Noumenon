@@ -13,6 +13,7 @@ public sealed class HistoryData
 internal readonly record struct DutyRow(
     DateTime Timestamp,
     DateTime? CheckpointUtc,
+    uint? ContentFinderConditionId,
     string DutyName,
     string DutyType,
     bool JoinedInProgress,
@@ -65,6 +66,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
         var row = new DutyRow(
             record.Timestamp.ToUniversalTime(),
             record.CheckpointUtc?.ToUniversalTime(),
+            record.ContentFinderConditionId,
             record.DutyName ?? string.Empty,
             record.DutyType ?? string.Empty,
             record.JoinedInProgress,
@@ -126,6 +128,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
         {
             Timestamp = Record.Timestamp,
             CheckpointUtc = Record.CheckpointUtc,
+            ContentFinderConditionId = Record.ContentFinderConditionId,
             DutyName = Record.DutyName,
             DutyType = Record.DutyType,
             JoinedInProgress = Record.JoinedInProgress,

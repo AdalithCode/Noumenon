@@ -87,9 +87,9 @@ namespace Noumenon
 
         private bool MatchesDutyHistory(DutyRecord record)
         {
-            return dutyHistoryFilter == null || (dutyHistoryFullRunsOnly
-                ? DutyTimerWindow.IsFullRunForDuty(record, dutyHistoryFilter)
-                : string.Equals(record.DutyName, dutyHistoryFilter, StringComparison.OrdinalIgnoreCase));
+            return dutyHistoryFilter is not { } filter || (dutyHistoryFullRunsOnly
+                ? DutyTimerWindow.IsFullRunForDuty(record, filter.Name, filter.Id)
+                : record.MatchesDuty(filter.Id, filter.Name));
         }
 
         private bool MatchesDutyCategoryFilters(DutyRecord record) =>

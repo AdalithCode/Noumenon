@@ -27,9 +27,9 @@ namespace Noumenon
             var incompleteTableScope = ImGui.GetID("Incomplete Duties");
             ImGui.PopID();
 
-            if (!string.IsNullOrWhiteSpace(dutyHistoryFilter))
+            if (dutyHistoryFilter is { } historyFilter)
             {
-                ImGui.TextWrapped($"Duty history: {dutyHistoryFilter}" + (dutyHistoryFullRunsOnly ? " (full runs only)" : ""));
+                ImGui.TextWrapped($"Duty history: {historyFilter.Name}" + (dutyHistoryFullRunsOnly ? " (full runs only)" : ""));
                 if (ImGui.Button("Show all duties"))
                 {
                     dutyHistoryFilter = null;
@@ -127,7 +127,7 @@ namespace Noumenon
             ImGui.Spacing();
         }
         private readonly Dictionary<bool, RecordsViewData> recordsViews = new();
-        private (string PlayerFilters, string? DutyHistory, bool FullRunsOnly)? recordsViewFilterKey;
+        private (string PlayerFilters, (string Name, uint? Id)? DutyHistory, bool FullRunsOnly)? recordsViewFilterKey;
         private long recordsViewHistoryVersion = -1;
         private int recordsViewRecordCount = -1;
         private int recordsViewDateIndex;

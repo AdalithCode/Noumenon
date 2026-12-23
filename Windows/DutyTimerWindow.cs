@@ -1,4 +1,4 @@
-﻿using Dalamud.Bindings.ImGui;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Noumenon.DutyTracking;
 using System.Numerics;
@@ -105,7 +105,7 @@ namespace Noumenon
 
             if (ImGui.Button(averageText + "###AverageClearTime", new Vector2(headerWidth, 0)))
             {
-                mainWindow.OpenDutyHistory(duty.DutyName, fullRunsOnly: true);
+                mainWindow.OpenDutyHistory(duty, fullRunsOnly: true);
             }
 
             if (ImGui.IsItemHovered())
@@ -116,9 +116,9 @@ namespace Noumenon
             ImGui.TextDisabled(runCountText);
         }
 
-        internal static bool IsFullRunForDuty(DutyRecord record, string dutyName) =>
+        internal static bool IsFullRunForDuty(DutyRecord record, string dutyName, uint? dutyId) =>
             record.Completed && !record.JoinedInProgress && record.TimeInDuty > TimeSpan.Zero &&
-            string.Equals(record.DutyName, dutyName, StringComparison.OrdinalIgnoreCase);
+            record.MatchesDuty(dutyId, dutyName);
 
         private void RefreshAverage(DutyRecord duty)
         {
@@ -130,7 +130,7 @@ namespace Noumenon
         private void UpdateAverage(DutyRecord duty)
         {
             var completedRuns = config.History.Records
-                .Where(record => IsFullRunForDuty(record, duty.DutyName))
+                .Where(record => IsFullRunForDuty(record, duty.DutyName, duty.ContentFinderConditionId))
                 .ToList();
 
             cachedDuty = duty;

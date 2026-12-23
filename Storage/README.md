@@ -61,14 +61,17 @@ Unload Noumenon before replacing the history database with a backup.
 
 ## Schema
 
-New databases create schema 17 directly:
+New databases create schema 19 directly:
 
 - `duty_runs`: duty records, including the pending duty and its checkpoint.
 - `duty_players`: party snapshots in their recorded order.
 - `player_notes`: notes saved for a player's name and home world.
 - `history_state`: the write revision used to detect another database writer.
 
-Duty IDs stay stable. Updating a duty keeps its row ID, and deleting a duty removes
+New runs store the game ContentFinderCondition ID in `cfc_id` when available.
+Older runs keep a null ID and match by name for recovery and timer history.
+
+Record IDs stay stable. Updating a duty keeps its row ID, and deleting a duty removes
 its party rows. Timestamps are stored in UTC and loaded as local time for display.
 Checkpoints stay in UTC. Durations use .NET ticks, and unknown scoreboard deaths
 stay null rather than becoming zero.
@@ -127,8 +130,8 @@ Player notes are kept separately from duty notes. Known name/world links are use
 when opening them, and separate notes for linked names are shown together.
 Backups and recovery copies include player notes. Clearing all records removes them too.
 
-Schemas 6 through 16 upgrade to schema 17. Before upgrading, the plugin saves a
-complete backup under `backups/history-before-v17-*.sqlite`. If the backup fails,
+Schemas 6 through 18 upgrade to schema 19. Before upgrading, the plugin saves a
+complete backup under `backups/history-before-v19-*.sqlite`. If the backup fails,
 the upgrade stops.
 
 Upgrades keep existing records, IDs, player order, and the write revision. They add

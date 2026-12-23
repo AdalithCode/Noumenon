@@ -4,7 +4,7 @@ namespace Noumenon.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 18;
+        public const int CurrentSchemaVersion = 19;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -185,6 +185,17 @@ namespace Noumenon.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 18)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN cfc_id INTEGER CHECK (cfc_id BETWEEN 1 AND 4294967295);
+                        PRAGMA user_version = 19;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -238,6 +249,7 @@ namespace Noumenon.Storage
             CREATE TABLE duty_runs (
                 id TEXT NOT NULL PRIMARY KEY,
                 timestamp TEXT NOT NULL,
+                cfc_id INTEGER CHECK (cfc_id BETWEEN 1 AND 4294967295),
                 duty_name TEXT NOT NULL,
                 duty_type TEXT NOT NULL DEFAULT '',
                 joined_in_progress INTEGER NOT NULL DEFAULT 0 CHECK (joined_in_progress IN (0, 1)),

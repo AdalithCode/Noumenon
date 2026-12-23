@@ -44,6 +44,7 @@ public sealed partial class SqliteHistoryStore
                     CheckpointUtc = reader["checkpoint_utc"] is DBNull
                         ? null
                         : DateTime.Parse((string)reader["checkpoint_utc"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                    ContentFinderConditionId = reader["cfc_id"] is long idValue ? checked((uint)idValue) : null,
                     DutyName = (string)reader["duty_name"], DutyType = (string)reader["duty_type"],
                     JoinedInProgress = (long)reader["joined_in_progress"] != 0,
                     WipeCount = checked((int)(long)reader["wipe_count"]), LalafellCount = checked((int)(long)reader["lalafell_count"]),
@@ -208,6 +209,7 @@ public sealed partial class SqliteHistoryStore
             var fields = new Dictionary<string, object?>
             {
                 ["id"] = row.Id, ["timestamp"] = record.Timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                ["cfc_id"] = (long?)record.ContentFinderConditionId,
                 ["duty_name"] = record.DutyName ?? string.Empty, ["duty_type"] = record.DutyType ?? string.Empty,
                 ["joined_in_progress"] = record.JoinedInProgress ? 1 : 0, ["wipe_count"] = record.WipeCount,
                 ["lalafell_count"] = record.LalafellCount, ["completed"] = record.Completed ? 1 : 0,

@@ -118,7 +118,7 @@ namespace Noumenon.DutyTracking
                     return;
             }
 
-            var cfc = FindContentFinderCondition(clientState.TerritoryType);
+            var cfc = FindContentFinderCondition(clientState.TerritoryType, out var dutyId);
             var mode = cfc == null ? DutyRecordingMode.Standard : readDutyMode(clientState.TerritoryType);
             if (mode == DutyRecordingMode.Unavailable)
             {
@@ -129,7 +129,7 @@ namespace Noumenon.DutyTracking
             if (current != null)
             {
                 var sameRecorder = IsRecordedByCurrentPlayer(current);
-                if (sameRecorder && cfc != null && current.DutyName == CapitalizeFirstLetter(cfc.Value.Name.ExtractText()))
+                if (sameRecorder && cfc != null && current.MatchesDuty(dutyId, cfc.Value.Name.ExtractText()))
                 {
                     if (IsExcludedMode(mode, recordCurrentNpcDuty))
                     {
@@ -151,7 +151,7 @@ namespace Noumenon.DutyTracking
                 !config.TrackedContentTypeIds.Contains(cfc.Value.ContentType.RowId))
                 return;
 
-            StartNewDuty(cfc.Value);
+            StartNewDuty(cfc.Value, dutyId);
         }
         private void OnDutyStarted(IDutyStateEventArgs args)
         {
@@ -186,10 +186,16 @@ namespace Noumenon.DutyTracking
                     player.HomeWorld.RowId == 0 || !player.HomeWorld.IsValid || !IsRecordedByCurrentPlayer(pending))
                     return;
 
-                ContentFinderCondition? duty = args != null && args.ContentFinderCondition.IsValid
-                    ? args.ContentFinderCondition.Value
-                    : FindContentFinderCondition(args?.TerritoryType.RowId ?? clientState.TerritoryType);
-                if (duty == null || pending.DutyName != CapitalizeFirstLetter(duty.Value.Name.ExtractText()))
+                ContentFinderCondition? duty;
+                uint? dutyId;
+                if (args != null && args.ContentFinderCondition.IsValid && args.ContentFinderCondition.RowId != 0)
+                {
+                    duty = args.ContentFinderCondition.Value;
+                    dutyId = duty.Value.RowId;
+                }
+                else
+                    duty = FindContentFinderCondition(args?.TerritoryType.RowId ?? clientState.TerritoryType, out dutyId);
+                if (duty == null || !pending.MatchesDuty(dutyId, duty.Value.Name.ExtractText()))
                     return;
 
                 // Completion can arrive before the first safe frame restores this duty.
@@ -301,7 +307,7 @@ namespace Noumenon.DutyTracking
             if (!CanCheckDutyState())
                 return;
 
-            var cfc = FindContentFinderCondition(clientState.TerritoryType);
+            var cfc = FindContentFinderCondition(clientState.TerritoryType, out var dutyId);
             var mode = cfc == null ? DutyRecordingMode.Standard : readDutyMode(clientState.TerritoryType);
             if (mode == DutyRecordingMode.Unavailable)
                 return;
@@ -315,7 +321,7 @@ namespace Noumenon.DutyTracking
 
             var sameRecorder = IsRecordedByCurrentPlayer(current);
             if (sameRecorder && condition[ConditionFlag.BoundByDuty] && cfc != null &&
-                current.DutyName == CapitalizeFirstLetter(cfc.Value.Name.ExtractText()))
+                current.MatchesDuty(dutyId, cfc.Value.Name.ExtractText()))
             {
                 if (IsExcludedMode(mode, recordCurrentNpcDuty))
                 {
@@ -370,7 +376,7 @@ namespace Noumenon.DutyTracking
             log.Information($"Recovered incomplete duty: {current.DutyName}");
             FinalizeCurrent(completed: false, endedAtUtc: checkpoint);
         }
-        private void StartNewDuty(ContentFinderCondition duty)
+        private void StartNewDuty(ContentFinderCondition duty, uint? dutyId)
         {
             if (duty.ContentType.RowId == 6 && !PvpTrackingAvailable)
             {
@@ -396,6 +402,7 @@ namespace Noumenon.DutyTracking
             var localPlayer = objectTable.LocalPlayer;
             current = new DutyRecord
             {
+                ContentFinderConditionId = dutyId,
                 DutyName = dutyName,
                 DutyType = dutyType,
                 DeathTimestampsRecorded = dutyType != "PvP",
@@ -791,22 +798,28 @@ namespace Noumenon.DutyTracking
             _ => "Unknown",
         };
 
-        private ContentFinderCondition? FindContentFinderCondition(uint territoryId)
+        private ContentFinderCondition? FindContentFinderCondition(uint territoryId, out uint? dutyId)
         {
-            var sheet = dataManager.GetExcelSheet<ContentFinderCondition>();
-
-            if (sheet == null)
-                return null;
-
-            foreach (var row in sheet)
+            var active = dutyState.ContentFinderCondition;
+            if (active.RowId != 0 && active.IsValid && active.Value.TerritoryType.RowId == territoryId &&
+                active.Value.Name.ExtractText().Length > 0)
             {
-                if (row.TerritoryType.RowId == territoryId &&
-                    row.Name.ExtractText().Length > 0)
-                {
-                    return row;
-                }
+                dutyId = active.RowId;
+                return active.Value;
             }
-            return null;
+
+            dutyId = null;
+            ContentFinderCondition? match = null;
+            foreach (var row in dataManager.GetExcelSheet<ContentFinderCondition>())
+            {
+                if (row.RowId == 0 || row.TerritoryType.RowId != territoryId || row.Name.ExtractText().Length == 0)
+                    continue;
+                if (match != null)
+                    return match; // Shared territory. Keep the old name fallback without assigning an ID.
+                match = row;
+            }
+            dutyId = match?.RowId;
+            return match;
         }
 
         private static string CapitalizeFirstLetter(string value)
