@@ -213,6 +213,7 @@ namespace Noumenon
                     20 => PvpRatePerMinute(record, RecorderPvpPlayer(record)?.PvPDamageTaken),
                     21 => PvpRatePerMinute(record, RecorderPvpPlayer(record)?.PvPHealingDone),
                     22 => PvpRatePerMinute(record, RecorderPvpPlayer(record)?.PvPScoreboardDeaths),
+                    23 => record.PremadeCount,
                     _ => record.DutyName
                 }, ascending, record => record.DutyName);
             data.Sort = (column, ascending);
@@ -402,6 +403,7 @@ namespace Noumenon
                                 DrawTableCell(20, PvpRatePerMinute(r, RecorderPvpPlayer(r)?.PvPDamageTaken)?.ToString("N0") ?? "-");
                                 DrawTableCell(21, PvpRatePerMinute(r, RecorderPvpPlayer(r)?.PvPHealingDone)?.ToString("N0") ?? "-");
                                 DrawTableCell(22, PvpRatePerMinute(r, RecorderPvpPlayer(r)?.PvPScoreboardDeaths)?.ToString("N2") ?? "-");
+                                DrawTableCell(23, QueueDescription(r));
                             }
                         }
                     }
@@ -625,6 +627,14 @@ namespace Noumenon
 
                     ImGui.Text($"Type: {DutyClassification.DisplayType(r)}");
                     ImGui.Text($"Your job: {r.PlayerJob}");
+                    ImGui.TextUnformatted($"Queue: {QueueDescription(r)}");
+                    if (r.PremadeCount is > 0)
+                    {
+                        var matched = r.Party.Where(p => p.QueuedTogether).Select(p => DisplayPlayerName(p)).ToArray();
+                        if (matched.Length > 0) ImGui.TextWrapped($"Queued with: {string.Join(", ", matched)}");
+                        if (matched.Length < r.PremadeCount)
+                            ImGui.TextDisabled($"Identified {matched.Length} of {r.PremadeCount} queued teammates.");
+                    }
 
                     ImGui.Text(
                         $"Started: {r.Timestamp:yyyy-MM-dd HH:mm:ss}");
@@ -719,7 +729,7 @@ namespace Noumenon
                                     }
                                     else
                                     {
-                                        ImGui.TextUnformatted(DisplayPlayerName(member));
+                                        ImGui.TextUnformatted(DisplayPlayerName(member) + (member.QueuedTogether ? " (Premade)" : ""));
                                     }
 
                                     ImGui.TableSetColumnIndex(1);

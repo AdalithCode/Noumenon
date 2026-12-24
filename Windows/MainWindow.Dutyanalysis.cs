@@ -25,6 +25,7 @@ namespace Noumenon
         {
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
+            public QueueBreakdown? Queues { get; set; }
             public int ExcludedPlayers { get; init; }
             public List<DutyRecord> AllRuns { get; init; } = [];
             public DutyPage? Page { get; set; }
@@ -92,7 +93,7 @@ namespace Noumenon
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Time Investment", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Queue Groups", "Time Investment", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
 
         private void DrawDutyAnalysisTab()
         {
@@ -122,6 +123,11 @@ namespace Noumenon
                 ImGui.Spacing();
                 dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", DutyAnalysisCategories, dutyAnalysisCategory, title =>
                 {
+                    if (title == "Queue Groups")
+                    {
+                        DrawQueueGroups(data);
+                        return;
+                    }
                     if (title == "Duty types")
                     {
                         DrawMonthlyDuties(data);

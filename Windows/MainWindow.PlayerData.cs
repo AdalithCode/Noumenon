@@ -83,7 +83,7 @@ namespace Noumenon
                 StartDate = customStartDate.Date,
                 EndDate = customEndDate.Date,
                 minimumEncounters,
-                uniquePlayers,
+                uniquePlayers, queueFilter, teammateFilter,
                 cutoff = excludeFrequentPlayers ? excludeAt : 0,
                 config.IncludeSelfInStatistics,
                 config.UseMostRecentPlayerRace,

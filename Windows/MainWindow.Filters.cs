@@ -92,7 +92,15 @@ namespace Noumenon
                 : record.MatchesDuty(filter.Id, filter.Name));
         }
 
+        private static string QueueLabel(DutyRecord record) => record.PremadeCount switch
+        {
+            0 => "Solo",
+            > 0 => "Premade",
+            _ => "Unknown"
+        };
+
         private bool MatchesDutyCategoryFilters(DutyRecord record) =>
+            (queueFilter == AllQueues || queueFilter == QueueLabel(record)) &&
             (selectedOwnJobs.Count == 0 || selectedOwnJobs.Contains(RecordedJob(record))) &&
             (!favoritesOnly || record.IsFavorite) &&
             (!dutiesWithNotesOnly || config.AnonymousMode || !string.IsNullOrWhiteSpace(record.Note)) &&
@@ -113,6 +121,7 @@ namespace Noumenon
         private bool MatchesPlayerFilters(PartyMemberSnapshot player)
         {
             return
+                MatchesTeammateFilter(player) &&
                 (selectedPlayerRaces.Count == 0 ||
                  selectedPlayerRaces.Contains(player.Race)) &&
 
@@ -131,9 +140,16 @@ namespace Noumenon
         }
 
 
+        private bool MatchesTeammateFilter(PartyMemberSnapshot player) => teammateFilter switch
+        {
+            OnlyPremades => player.QueuedTogether,
+            ExcludePremades => !player.QueuedTogether,
+            _ => true
+        };
+
         private bool MatchesDutyPlayerFilters(DutyRecord record)
         {
-            bool hasPlayerFilters =
+            bool hasPlayerFilters = teammateFilter == OnlyPremades ||
                 selectedPlayerRaces.Count > 0 ||
                 selectedPlayerGenders.Count > 0 ||
                 selectedPlayerStatuses.Count > 0 ||

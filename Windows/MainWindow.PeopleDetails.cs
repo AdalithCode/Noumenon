@@ -161,6 +161,7 @@ public partial class MainWindow
                     ImGui.TableSetupColumn("Stat", ImGuiTableColumnFlags.WidthStretch, 1);
                     ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 1);
                     DrawPeopleDetailValue("Encounters", selected.TimesSeen.ToString());
+                    DrawPeopleDetailValue("Queued together", selected.QueuedTogether?.ToString() ?? "Unknown");
                     DrawPeopleDetailValue("Known deaths", selected.TotalDeaths?.ToString() ?? "-");
                     DrawPeopleDetailValue("Deaths / encounter", selected.AverageDeaths?.ToString("F2") ?? "-");
                     DrawPeopleDetailValue("Different duties", selected.DifferentDuties.ToString());

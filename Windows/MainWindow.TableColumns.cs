@@ -37,7 +37,7 @@ namespace Noumenon
                 new("pvpPlacement", "PvP placement", false), new("pvpDamage", "Your PvP damage", false),
                 new("pvpKills", "Your PvP kills", false), new("pvpAssists", "Your PvP assists", false), ..PvpSupportColumns(),
                 PvpDamagePerMinuteColumn("Your PvP damage / min"), ..PvpSupportRateColumns("Your PvP damage taken / min", "Your PvP healing / min"),
-                PvpDeathsPerMinuteColumn()
+                PvpDeathsPerMinuteColumn(), new("queue", "Queue", false)
             ],
             ["Familiar Players"] =
             [
@@ -58,7 +58,8 @@ namespace Noumenon
                 new("pvpDamage", "Damage dealt (PvP)", false), new("pvpKills", "Kills (PvP)", false),
                 new("pvpAssists", "Assists (PvP)", false), new("teammates", "Teammate encounters", false),
                 new("enemies", "Enemy encounters", false), ..PvpResultColumns(), ..PvpSupportColumns(),
-                PvpDamagePerMinuteColumn(), ..PvpSupportRateColumns(), PvpDeathsPerMinuteColumn()
+                PvpDamagePerMinuteColumn(), ..PvpSupportRateColumns(), PvpDeathsPerMinuteColumn(),
+                new("queuedTogether", "Queued together", false)
             ],
             ["Duty Analysis"] =
             [

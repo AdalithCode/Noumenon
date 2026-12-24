@@ -34,7 +34,7 @@ namespace Noumenon
                 string.Join(",", selectedOwnJobs.Order(StringComparer.Ordinal)),
                 globalDutySearchText.Trim(),
                 selectedTimeRange.ToString(),
-                favoritesOnly.ToString(),
+                favoritesOnly.ToString(), queueFilter,
                 dutiesWithNotesOnly.ToString(),
                 customStartDate.Date.ToString("yyyyMMdd"),
                 customEndDate.Date.ToString("yyyyMMdd"), EncounterTargetRace, EncounterTargetGender,
@@ -427,6 +427,8 @@ namespace Noumenon
             {
                 ("Total duties recorded", records.Count.ToString()),
                 ("Total completed duties", completed.Count.ToString()),
+                ("Queued solo", records.Count(r => r.PremadeCount == 0).ToString()),
+                ("Queued with others", records.Count(r => r.PremadeCount > 0).ToString()),
                 ("Total time spent in duties", FormatMilestoneDuration(totalDuration)),
                 ("Total player encounters", encounters.Count.ToString()),
                 ("Total unique players", encounters.Select(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World)).Distinct().Count().ToString()),

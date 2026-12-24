@@ -82,7 +82,7 @@ public partial class MainWindow
             {
                 ImGui.TableNextRow();
                 var self = player.Name == record.RecorderName && player.World == record.RecorderWorld;
-                DrawTableCell(0, DisplayPlayerName(player) + (self ? " (You)" : ""));
+                DrawTableCell(0, DisplayPlayerName(player) + (self ? " (You)" : player.QueuedTogether ? " (Premade)" : ""));
                 DrawTableCell(1, DisplayPlayerWorld(player.World));
                 DrawTableCell(2, player.Job);
                 DrawTableCell(3, self ? "You" : PvpSideLabel(player));

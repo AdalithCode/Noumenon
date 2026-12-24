@@ -180,6 +180,8 @@ namespace Noumenon
             selectedTimeRange = 0;
             minimumEncounters = 1;
             uniquePlayers = false;
+            queueFilter = AllQueues;
+            teammateFilter = AllTeammates;
             excludeFrequentPlayers = false;
             excludeAt = 10;
 

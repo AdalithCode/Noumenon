@@ -8,6 +8,12 @@ namespace Noumenon
     public partial class MainWindow
     {
         private bool filtersExpanded;
+        private const string AllQueues = "All queues";
+        private const string AllTeammates = "All players";
+        private const string OnlyPremades = "Only queued teammates";
+        private const string ExcludePremades = "Exclude queued teammates";
+        private string queueFilter = AllQueues;
+        private string teammateFilter = AllTeammates;
         private bool uniquePlayers;
         private bool excludeFrequentPlayers;
         private int excludeAt = 10;
@@ -51,6 +57,8 @@ namespace Noumenon
             favoritesOnly = false;
             minimumEncounters = 1;
             uniquePlayers = false;
+            queueFilter = AllQueues;
+            teammateFilter = AllTeammates;
             excludeFrequentPlayers = false;
             excludeAt = 10;
             dutyHistoryFilter = null;
@@ -60,14 +68,14 @@ namespace Noumenon
         private void DrawFilterPanel(string tab, bool playerFilters = true, bool encounterFilter = false)
         {
             static int Active(HashSet<string> selection) => selection.Count > 0 ? 1 : 0;
-            var activeCount = Active(selectedDutyTypes) + Active(selectedOwnJobs) +
+            var activeCount = (queueFilter != AllQueues ? 1 : 0) + Active(selectedDutyTypes) + Active(selectedOwnJobs) +
                 (selectedPvpModes.Count > 0 ? 1 : 0) +
                 (string.IsNullOrWhiteSpace(globalDutySearchText) ? 0 : 1) +
                 (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0) +
                 (dutiesWithNotesOnly && !config.AnonymousMode ? 1 : 0);
             if (playerFilters)
             {
-                activeCount += Active(selectedPlayerRaces) + Active(selectedPlayerGenders) +
+                activeCount += (teammateFilter != AllTeammates ? 1 : 0) + Active(selectedPlayerRaces) + Active(selectedPlayerGenders) +
                     Active(selectedPlayerStatuses) + Active(selectedPlayerJobs) + Active(selectedPlayerWorlds) +
                     (string.IsNullOrWhiteSpace(globalPlayerSearchText) ? 0 : 1) +
                     (playersWithNotesOnly && !config.AnonymousMode ? 1 : 0) +
@@ -99,7 +107,7 @@ namespace Noumenon
                         {
                             ImGui.TextDisabled(playerFilters
                                 ? "Filters apply across data tabs. Select multiple options in a dropdown to include any of them."
-                                : "Summary uses duty, job and date filters.");
+                                : "Summary uses duty, queue, job and date filters.");
                         }
                         finally
                         {
@@ -196,6 +204,9 @@ namespace Noumenon
             var dutyTypes = config.History.Records.Select(DutyClassification.DutyType)
                 .Where(type => !string.IsNullOrWhiteSpace(type));
             DrawDutyTypeFilter(dutyTypes);
+            ImGui.TextUnformatted("Queue type");
+            ImGui.SetNextItemWidth(-1);
+            EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value => queueFilter = value);
             ImGui.TextUnformatted("Your Job");
             ImGui.SetNextItemWidth(-1);
             ImGui.PushID("YourJob");
@@ -343,6 +354,11 @@ namespace Noumenon
                 ImGui.SetTooltip("Player notes are hidden in anonymous mode.");
             ImGui.Spacing();
 
+            ImGui.TextUnformatted("Queued with you");
+            ImGui.SetNextItemWidth(-1);
+            EditChoice("##QueuedTogether", teammateFilter, [AllTeammates, OnlyPremades, ExcludePremades], value => teammateFilter = value);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Only confirmed teammates count. Excluding them keeps players from unknown queues.");
             DrawPlayerAttributeFilters();
 
             if (encounterFilter)

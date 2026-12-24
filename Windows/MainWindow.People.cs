@@ -24,6 +24,7 @@ namespace Noumenon
             public required string Race { get; init; }
             public required string Gender { get; init; }
             public required List<PlayerEncounter> Encounters { get; init; }
+            public int? QueuedTogether { get; init; }
             public int TimesSeen => Encounters.Count;
             public required int? TotalDeaths { get; init; }
             public required int KnownDeathEncounters { get; init; }
@@ -132,6 +133,8 @@ namespace Noumenon
                         Race = GetPlayerRace(group),
                         Gender = gender ?? "Unknown",
                         Encounters = group.OrderByDescending(entry => entry.Record.Timestamp).ToList(),
+                        QueuedTogether = group.Any(e => e.Record.PremadeCount.HasValue)
+                            ? group.Count(e => e.Player.QueuedTogether) : null,
                         KnownDeathEncounters = knownDeaths,
                         TotalDeaths = knownDeaths == 0 ? null : totalDeaths,
                         DifferentDuties = duties.Count,
@@ -227,6 +230,7 @@ namespace Noumenon
                                 16 => PvpTableStatisticValue(player.Pvp, 2),
                                 17 => player.TeammateEncounters,
                                 18 => player.EnemyEncounters,
+                                34 => player.QueuedTogether,
                                 >= 19 and <= 33 => PvpTableStatisticValue(player.Pvp, sortColumn - 16),
                                 _ => DisplayPlayerName(player.Name, player.World)
                             }, direction == ImGuiSortDirection.Ascending, player => DisplayPlayerName(player.Name, player.World));
@@ -299,6 +303,7 @@ namespace Noumenon
                                     DrawTableCell(17, player.TeammateEncounters.ToString());
                                     DrawTableCell(18, player.EnemyEncounters.ToString());
                                     DrawPvpStatisticCells(19, player.Pvp, includeScores: false);
+                                    DrawTableCell(34, player.QueuedTogether?.ToString() ?? "-");
                                 }
                             }
                         }
