@@ -188,7 +188,7 @@ namespace Noumenon
                 var arc = MathF.Tau * (float)(rows[i].Time.TotalSeconds / total.TotalSeconds);
                 var gap = rows.Count == 1 ? 0 : Math.Min(arc * 0.12f, 1 / radius);
                 draw.PathArcTo(center, radius, angle + gap, angle + arc - gap, Math.Max(2, (int)(arc * 24)));
-                draw.PathStroke(ChartSeriesColor(i), ImDrawFlags.None, thickness);
+                draw.PathStroke(DutyTypeColor(rows[i].Type), ImDrawFlags.None, thickness);
                 angle += arc;
             }
             var duration = FormatDuration(total);
@@ -208,7 +208,7 @@ namespace Noumenon
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
                     var pos = ImGui.GetCursorScreenPos();
-                    draw.AddRectFilled(pos, pos + new Vector2(line), ChartSeriesColor(i), 2);
+                    draw.AddRectFilled(pos, pos + new Vector2(line), DutyTypeColor(row.Type), 2);
                     ImGui.Dummy(new Vector2(line));
                     ImGui.SameLine();
                     ImGui.TextWrapped(row.Type);

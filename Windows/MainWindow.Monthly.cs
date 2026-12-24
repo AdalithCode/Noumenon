@@ -73,6 +73,21 @@ public partial class MainWindow
         return ImGui.GetColorU32(color);
     }
 
+    private static uint DutyTypeColor(string type)
+    {
+        var index = Array.IndexOf(OrderedDutyTypes, DutyClassification.NormalizeType(type));
+        if (index >= 0) return ChartSeriesColor(index);
+
+        var extra = type switch
+        {
+            "PvP (Frontlines)" => 0,
+            "PvP (Crystalline Conflict)" => 1,
+            "PvP (Rival Wings)" => 2,
+            _ => 3
+        };
+        return ChartSeriesColor(OrderedDutyTypes.Length + extra);
+    }
+
     private void DrawMonthlyDuties(DutyAnalysisData data)
     {
         DrawSectionHeading("Duties by Type");
@@ -172,8 +187,14 @@ public partial class MainWindow
         var step = (right - left) / plot.Sums.Length;
         var width = Math.Min(step * 0.72f, line * 3);
         var stride = Math.Max(1, (int)Math.Ceiling(ImGui.CalcTextSize("Sept  ").X / step));
-        uint Color(int j) => share && j == plot.Labels.Length - 1 && (chart.Focus != null || chart.Labels.Length > 10)
-            ? ImGui.GetColorU32(ImGuiCol.TextDisabled) : ChartSeriesColor(j);
+        Span<uint> colors = plot.Labels.Length <= 64 ? stackalloc uint[plot.Labels.Length] : new uint[plot.Labels.Length];
+        for (var j = 0; j < colors.Length; j++)
+        {
+            if (!share) colors[j] = DutyTypeColor(plot.Labels[j]);
+            else if (j == colors.Length - 1 && (chart.Focus != null || chart.Labels.Length > 10))
+                colors[j] = ImGui.GetColorU32(ImGuiCol.TextDisabled);
+            else colors[j] = ChartSeriesColor(j);
+        }
         for (var i = 0; i < plot.Sums.Length; i++)
         {
             var month = MonthDate(plot.Start + i);
@@ -192,7 +213,7 @@ public partial class MainWindow
                 var amount = plot.Values[i, j];
                 if (amount <= 0) continue;
                 var top = y - height * (float)(amount / (share ? sum : tick * 4));
-                draw.AddRectFilled(new(center - width / 2, top), new(center + width / 2, y), Color(j));
+                draw.AddRectFilled(new(center - width / 2, top), new(center + width / 2, y), colors[j]);
                 y = top;
                 if (hovered)
                     ImGui.TextUnformatted($"{plot.Labels[j]}  {MonthlyValue(amount, metric)}  ({amount / sum:P1})");
@@ -215,7 +236,7 @@ public partial class MainWindow
             if (sameLine && ImGui.GetItemRectMax().X + ImGui.CalcTextSize(label).X + line * 2 < edge)
                 ImGui.SameLine(0, line);
             var marker = ImGui.GetCursorScreenPos();
-            draw.AddRectFilled(marker + new Vector2(0, line * 0.2f), marker + new Vector2(line * 0.6f, line * 0.8f), Color(j), 2);
+            draw.AddRectFilled(marker + new Vector2(0, line * 0.2f), marker + new Vector2(line * 0.6f, line * 0.8f), colors[j], 2);
             ImGui.Dummy(new(line * 0.6f, line));
             ImGui.SameLine(0, 5);
             ImGui.TextUnformatted(label);
