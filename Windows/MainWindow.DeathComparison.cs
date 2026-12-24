@@ -8,6 +8,7 @@ namespace Noumenon;
 public partial class MainWindow
 {
     private bool showComparison;
+    private bool splitRaceByGender;
     private enum Metric { Deaths, Kills, PvpDeaths, Assists, Damage, Taken, Healing, Wins }
     private Metric comparisonMetric;
     private static readonly string[] MetricLabels =
@@ -70,6 +71,8 @@ public partial class MainWindow
         var rows = new List<ComparisonRow>();
         foreach (var group in GroupStatistics(data, statistic))
         {
+            var name = statistic == PlayerStatistic.RaceAndGender
+                ? $"{group.Key.Item2} {group.Key.Item1}" : group.Key.Item1;
             double exposure = 0;
             var runs = new Dictionary<DutyRecord, (double Actual, double Expected)>();
             var seen = 0;
@@ -90,7 +93,7 @@ public partial class MainWindow
             var expected = runs.Values.Sum(r => r.Expected);
             if (expected <= 0)
             {
-                rows.Add(new(group.Key.Item1, seen, runs.Count, actual, 0, double.PositiveInfinity, 0, 0, exposure));
+                rows.Add(new(name, seen, runs.Count, actual, 0, double.PositiveInfinity, 0, 0, exposure));
                 continue;
             }
 
@@ -104,7 +107,7 @@ public partial class MainWindow
                 // Estimate the spread across matches instead of treating each damage point as an event.
                 var margin = 1.96 * Math.Sqrt(variance) / expected;
                 var upper = comparisonMetric == Metric.Wins ? seen / expected : double.PositiveInfinity;
-                rows.Add(new(group.Key.Item1, seen, runs.Count, actual, expected, ratio,
+                rows.Add(new(name, seen, runs.Count, actual, expected, ratio,
                     Math.Max(0, ratio - margin), Math.Min(upper, ratio + margin), exposure));
                 continue;
             }
@@ -112,7 +115,7 @@ public partial class MainWindow
             var z = 1.96 * Math.Sqrt(dispersion);
             var center = actual + z * z / 2;
             var half = z * Math.Sqrt(actual + z * z / 4);
-            rows.Add(new(group.Key.Item1, seen, runs.Count, actual, expected, ratio,
+            rows.Add(new(name, seen, runs.Count, actual, expected, ratio,
                 Math.Max(0, center - half) / expected, (center + half) / expected, exposure));
         }
         return rows.OrderBy(row => row.Ratio).ThenBy(row => row.Label).ToList();
@@ -131,6 +134,17 @@ public partial class MainWindow
         ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.CalcTextSize("PvP damage taken/min").X + ImGui.GetFrameHeight() * 2));
         EditChoice("##ComparisonStatistic", MetricLabels[(int)comparisonMetric], MetricLabels,
             value => comparisonMetric = (Metric)Array.IndexOf(MetricLabels, value));
+        if (statistic == PlayerStatistic.Race)
+        {
+            if (ImGui.GetContentRegionAvail().X > ImGui.GetItemRectSize().X + ImGui.CalcTextSize("Split by gender").X + ImGui.GetFrameHeight() * 2)
+                ImGui.SameLine();
+            ImGui.Checkbox("Split by gender", ref splitRaceByGender);
+            if (splitRaceByGender)
+            {
+                statistic = PlayerStatistic.RaceAndGender;
+                label = "Race & gender";
+            }
+        }
         var key = (statistic, comparisonMetric);
         if (!data.Comparisons.TryGetValue(key, out var rows))
             data.Comparisons[key] = rows = CompareGroups(data, statistic);
@@ -147,7 +161,7 @@ public partial class MainWindow
         }
         var em = ImGui.GetTextLineHeight();
         var width = ImGui.GetContentRegionAvail().X;
-        var names = Math.Min(width * .31f, rows.Max(r => ImGui.CalcTextSize(r.Label).X) + em);
+        var names = Math.Min(width * .4f, Math.Max(ImGui.CalcTextSize(label).X, rows.Max(r => ImGui.CalcTextSize(r.Label).X)) + em);
         var counts = Math.Max(ImGui.CalcTextSize("Seen").X, rows.Max(r => ImGui.CalcTextSize(r.Seen.ToString("N0")).X));
         var end = width - counts - ImGui.CalcTextSize("  00.00×  ").X;
         var graph = end - names > em * 4;
