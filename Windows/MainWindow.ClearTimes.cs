@@ -8,17 +8,20 @@ public partial class MainWindow
 {
     private static readonly int[] ClearTimeBoundsMinutes = [1, 5, 10, 15, 20, 25, 30];
 
-    private sealed record ClearTimeDistribution(string Scope, int Runs, TimeSpan Median, int[] Counts,
-        double[] Seconds, double[] RollingAverage, double Minimum, double Maximum);
+    private sealed record ClearTimeDistribution(string Scope, DutyRecord[] Records, TimeSpan Median, int[] Counts,
+        double[] Seconds, double[] RollingAverage, double Minimum, double Maximum)
+    {
+        public int Runs => Records.Length;
+    }
 
     private static ClearTimeDistribution BuildClearTimeDistribution(List<DutyRecord> fullRuns)
     {
         var counts = new int[ClearTimeBoundsMinutes.Length + 1];
-        var times = new List<long>(fullRuns.Count);
+        var records = fullRuns.Where(run => run.TimeInDuty > TimeSpan.Zero).ToArray();
+        var times = new List<long>(records.Length);
         var duties = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var run in fullRuns)
+        foreach (var run in records)
         {
-            if (run.TimeInDuty <= TimeSpan.Zero) continue;
             var minutes = run.TimeInDuty.TotalMinutes;
             var bin = 0;
             while (bin < ClearTimeBoundsMinutes.Length && minutes >= ClearTimeBoundsMinutes[bin]) bin++;
@@ -27,7 +30,7 @@ public partial class MainWindow
             duties.Add(run.DutyName);
         }
 
-        if (times.Count == 0) return new("", 0, TimeSpan.Zero, counts, [], [], 0, 0);
+        if (times.Count == 0) return new("", records, TimeSpan.Zero, counts, [], [], 0, 0);
         var seconds = times.Select(ticks => TimeSpan.FromTicks(ticks).TotalSeconds).ToArray();
         var averages = new double[Math.Max(0, seconds.Length - 4)];
         double sum = 0;
@@ -42,7 +45,7 @@ public partial class MainWindow
         var upper = times[times.Count / 2];
         var median = TimeSpan.FromTicks(lower + (upper - lower) / 2);
         var scope = duties.Count == 1 ? duties.First() : $"{duties.Count} different duties";
-        return new(scope, times.Count, median, counts, seconds, averages,
+        return new(scope, records, median, counts, seconds, averages,
             TimeSpan.FromTicks(times[0]).TotalSeconds, TimeSpan.FromTicks(times[^1]).TotalSeconds);
     }
 
@@ -68,7 +71,9 @@ public partial class MainWindow
 
         if (chart.Runs == 1)
         {
+            var run = chart.Records[0];
             ImGui.TextWrapped($"{chart.Scope}  ·  1 clear from the start  ·  {Duration(chart.Seconds[0])}");
+            ImGui.TextUnformatted($"{run.Timestamp:MMM d, yyyy HH:mm}  ·  {RecordedJob(run)}");
             return;
         }
         ImGui.TextWrapped($"{chart.Scope}  ·  {chart.Runs} clears from the start  ·  Fastest {Duration(chart.Minimum)}  ·  Latest {Duration(chart.Seconds[^1])}");
@@ -76,14 +81,16 @@ public partial class MainWindow
         ImGui.TextUnformatted("Individual clears");
         if (chart.RollingAverage.Length > 0)
         {
-            ImGui.SameLine();
-            ImGui.TextColored(WindowAppearance.Accent, $"   5-run average  {Duration(chart.RollingAverage[^1])}");
+            var average = $"5-run average  {Duration(chart.RollingAverage[^1])}";
+            if (ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize("Individual clears   " + average).X)
+                ImGui.SameLine();
+            ImGui.TextColored(WindowAppearance.Accent, average);
         }
 
         var start = ImGui.GetCursorScreenPos();
         var available = ImGui.GetContentRegionAvail();
         var line = ImGui.GetTextLineHeight();
-        var height = Math.Clamp(available.Y - line * 3, line * 5, line * 17);
+        var height = Math.Clamp(available.Y - line * 4, line * 5, line * 17);
         var step = Math.Max(1, Math.Ceiling((chart.Maximum - chart.Minimum) / 4));
         var bottom = Math.Max(0, Math.Floor((chart.Maximum + chart.Minimum) / 2 - 2 * step));
         if (bottom + 4 * step < chart.Maximum) step++;
@@ -95,14 +102,23 @@ public partial class MainWindow
         var text = ImGui.GetColorU32(ImGuiCol.Text);
         DrawChartAxis(left, right, top + height, height, i => Duration(bottom + step * i));
 
+        float X(int index) => left + (right - left) * index / (chart.Runs - 1);
+        float Y(double seconds) => top + height * (1 - (float)((seconds - bottom) / (4 * step)));
+        var axisY = top + height;
+        var tickColor = ImGui.GetColorU32(ImGuiCol.Border);
         void Series(double[] values, int offset, uint color, float thickness)
         {
             var previous = Vector2.Zero;
             for (var i = 0; i < values.Length; i++)
             {
-                var x = left + (right - left) * (i + offset) / (chart.Runs - 1);
-                var y = top + height * (1 - (float)((values[i] - bottom) / (4 * step)));
-                var point = new Vector2(x, y);
+                var point = new Vector2(X(i + offset), Y(values[i]));
+                if (offset == 0 && i > 0)
+                {
+                    var before = chart.Records[i - 1].Timestamp;
+                    var after = chart.Records[i].Timestamp;
+                    if (before.Month != after.Month || before.Year != after.Year)
+                        draw.AddLine(new(point.X, axisY - 5), new(point.X, axisY + 3), tickColor);
+                }
                 if (i > 0) draw.AddLine(previous, point, color, thickness);
                 if (chart.Runs <= 50) draw.AddCircleFilled(point, thickness + 1, color);
                 previous = point;
@@ -110,11 +126,45 @@ public partial class MainWindow
         }
         Series(chart.Seconds, 0, text, 1);
         Series(chart.RollingAverage, 4, ImGui.GetColorU32(WindowAppearance.Accent), 2.5f);
-        var labelY = top + height + 6;
-        draw.AddText(new Vector2(left, labelY), text, "Run 1");
-        var last = $"Run {chart.Runs}";
-        draw.AddText(new Vector2(right - ImGui.CalcTextSize(last).X, labelY), text, last);
-        ImGui.Dummy(new Vector2(available.X, height + line * 2 + 6));
+        string Label(int index) => $"Run {index + 1}\n{chart.Records[index].Timestamp:MMM d, yyyy}";
+        var labelY = axisY + 6;
+        var first = Label(0);
+        var last = Label(chart.Runs - 1);
+        var firstEnd = left + ImGui.CalcTextSize(first).X;
+        var lastStart = right - ImGui.CalcTextSize(last).X;
+        draw.AddText(new(left, labelY), text, first);
+        if (lastStart > firstEnd + 6)
+            draw.AddText(new(lastStart, labelY), text, last);
+        if (chart.Runs > 2)
+        {
+            var mid = (chart.Runs - 1) / 2;
+            var label = Label(mid);
+            var half = ImGui.CalcTextSize(label).X / 2;
+            if (X(mid) - half > firstEnd + 6 && X(mid) + half < lastStart - 6)
+                draw.AddText(new(X(mid) - half, labelY), text, label);
+        }
+        ImGui.Dummy(new Vector2(available.X, height + line * 3 + 6));
+
+        if (!ImGui.IsWindowHovered() || !ImGui.IsMouseHoveringRect(new(left - 4, top - 4), new(right + 4, axisY + 4)))
+            return;
+
+        var fraction = Math.Clamp((ImGui.GetMousePos().X - left) / (right - left), 0f, 1f);
+        var index = (int)MathF.Round(fraction * (chart.Runs - 1));
+        var record = chart.Records[index];
+        var selected = new Vector2(X(index), Y(chart.Seconds[index]));
+        draw.AddLine(new(selected.X, top), new(selected.X, axisY), tickColor);
+        draw.AddCircleFilled(selected, 5, text);
+        draw.AddCircleFilled(selected, 3, ImGui.GetColorU32(WindowAppearance.Accent));
+        ImGui.BeginTooltip();
+        try
+        {
+            ImGui.TextUnformatted($"{record.DutyName}  ·  Run {index + 1} of {chart.Runs}");
+            ImGui.TextUnformatted($"{record.Timestamp:MMM d, yyyy HH:mm}  ·  {RecordedJob(record)}");
+            ImGui.TextUnformatted($"Clear time  {Duration(chart.Seconds[index])}");
+            if (index >= 4)
+                ImGui.TextUnformatted($"5-run average  {Duration(chart.RollingAverage[index - 4])}");
+        }
+        finally { ImGui.EndTooltip(); }
     }
 
     private void DrawClearTimeDistribution(DutyAnalysisData data)
