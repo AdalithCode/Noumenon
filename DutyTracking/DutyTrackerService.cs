@@ -389,8 +389,8 @@ namespace Noumenon.DutyTracking
             var dutyName = CapitalizeFirstLetter(duty.Name.ExtractText());
             var dutyType = DutyClassification.NormalizeType(duty.ContentType.Value.Name.ExtractText());
 
-            if (dutyName.Contains("(Ultimate)", StringComparison.OrdinalIgnoreCase))
-                dutyType = "Ultimate Raids";
+            if (DutyClassification.NamedType(dutyName) is { } namedType)
+                dutyType = namedType;
             else if (dutyName.Contains("Savage"))
                 dutyType = "Savage Raids";
             else if (dutyName.Contains("(Extreme)") ||

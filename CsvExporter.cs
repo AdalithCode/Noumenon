@@ -21,7 +21,7 @@ namespace Noumenon
             CaptureRows(records, playerName);
 
         private static Row[] CaptureRows(IEnumerable<DutyRecord> records, Func<DutyRecord, PartyMemberSnapshot, string> playerName) => records.Select(record => new Row(
-            record.Timestamp, record.DutyName, DutyClassification.NormalizeType(record.DutyType), record.JoinedInProgress,
+            record.Timestamp, record.DutyName, DutyClassification.DutyType(record), record.JoinedInProgress,
             record.WipeCount, record.LalafellCount, record.PlayerJob, record.TimeInDuty,
             record.Completed, record.Party.Select(player => (playerName(record, player), player.Job, player.Race)).ToArray())).ToArray();
 

@@ -210,7 +210,7 @@ namespace Noumenon
 
         private static readonly string[] OrderedDutyTypes =
         [
-            "Dungeons", "Trials", "Extreme Trials", "Raids", "Savage Raids", "Ultimate Raids",
+            "Dungeons", "Trials", "Extreme Trials", "Unreal Trials", "Raids", "Savage Raids", "Ultimate Raids",
             "Alliance Raids", "PvP", "Guildhests", "Deep Dungeons", "V&C Dungeon", "Chaotic Alliance Raid"
         ];
 

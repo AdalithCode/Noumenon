@@ -16,7 +16,15 @@ internal static class DutyClassification
     internal static string NormalizeType(string dutyType) =>
         string.Equals(dutyType, "V&C Dungeon Finder", StringComparison.OrdinalIgnoreCase) ? "V&C Dungeon" : dutyType;
     internal static string DutyType(DutyRecord record) =>
-        record.DutyName.Contains("(Ultimate)", StringComparison.OrdinalIgnoreCase) ? "Ultimate Raids" : NormalizeType(record.DutyType);
+        NamedType(record.DutyName) ?? NormalizeType(record.DutyType);
+
+    internal static string? NamedType(string name)
+    {
+        if (name.Contains("(Unreal)", StringComparison.OrdinalIgnoreCase)) return "Unreal Trials";
+        if (name.Contains("(Ultimate)", StringComparison.OrdinalIgnoreCase)) return "Ultimate Raids";
+        return null;
+    }
+
     internal static string DisplayType(DutyRecord record) => record.DutyType == "PvP" ? Mode(record) switch
     {
         PvpMode.Frontline => "PvP (Frontlines)",

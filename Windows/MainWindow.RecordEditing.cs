@@ -236,7 +236,7 @@ public partial class MainWindow
         if (editRepairMode) return TrySaveRecordRepair(recordToEdit, draft);
         if (string.IsNullOrWhiteSpace(draft.DutyName)) return Error("Give the duty a name.");
         if (EditShows("type") && DutyClassification.DutyType(draft) != draft.DutyType)
-            return Error("An (Ultimate) duty name uses Ultimate Raids. Correct the duty name too if its type is wrong.");
+            return Error($"That duty name goes under {DutyClassification.DutyType(draft)}. Change the name too if the type is wrong.");
         if (EditShows("wipes") && (draft.WipeCount < 0 || draft.WipeCount > 99)) return Error("Keep wipes between 0 and 99.");
         if (EditShows("started") && editStarted != editOriginalStarted)
         {
