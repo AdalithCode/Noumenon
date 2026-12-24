@@ -24,6 +24,8 @@ namespace Noumenon
             public List<PersonalJobRow>? PersonalJobs { get; set; }
             public Dictionary<int, List<PartyLineup>>? PartyLineups { get; set; }
             public (int Column, bool Ascending, List<PersonalJobRow> Rows)? PersonalJobsSort { get; set; }
+            public readonly Dictionary<Metric, Dictionary<(string Duty, int Role), double>> ComparisonRates = new();
+            public readonly Dictionary<(PlayerStatistic, Metric), List<ComparisonRow>> Comparisons = new();
             public readonly Dictionary<PlayerStatistic, MonthlyChart> Monthly = new();
             public readonly Dictionary<PlayerStatistic, List<PlayerStatisticRow>> Statistics = new();
             public readonly Dictionary<PlayerStatistic, (int Column, bool Ascending, List<PlayerStatisticRow> Rows)> StatisticsSort = new();

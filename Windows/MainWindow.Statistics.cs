@@ -168,7 +168,7 @@ namespace Noumenon
         private void DrawRaceStatistics(PlayerViewData data)
         {
             DrawPlayerStatisticTable(data, PlayerStatistic.Race);
-            if (statisticsOverTime) return;
+            if (statisticsOverTime || showComparison) return;
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.Spacing();
@@ -192,7 +192,23 @@ namespace Noumenon
             ImGui.Spacing();
             if (statistic is not (PlayerStatistic.Gender or PlayerStatistic.RaceAndGender))
             {
-                ImGui.Checkbox("Over time", ref statisticsOverTime);
+                if (ImGui.Checkbox("Over time", ref statisticsOverTime) && statisticsOverTime)
+                    showComparison = false;
+            }
+            if (statistic != PlayerStatistic.RaceAndGender)
+            {
+                if (statistic != PlayerStatistic.Gender && ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize("Over time    Compare").X + ImGui.GetFrameHeight() * 3)
+                    ImGui.SameLine();
+                if (ImGui.Checkbox("Compare", ref showComparison) && showComparison)
+                    statisticsOverTime = false;
+                if (showComparison)
+                {
+                    DrawComparison(data, statistic, label);
+                    return;
+                }
+            }
+            if (statistic is not (PlayerStatistic.Gender or PlayerStatistic.RaceAndGender))
+            {
                 if (statisticsOverTime)
                 {
                     DrawMonthlyPlayers(data, statistic);
