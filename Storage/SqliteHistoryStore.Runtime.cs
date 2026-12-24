@@ -44,6 +44,7 @@ public sealed partial class SqliteHistoryStore
                     CheckpointUtc = reader["checkpoint_utc"] is DBNull
                         ? null
                         : DateTime.Parse((string)reader["checkpoint_utc"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                    PremadeCount = reader["premade_count"] is long count ? checked((int)count) : null,
                     ContentFinderConditionId = reader["cfc_id"] is long idValue ? checked((uint)idValue) : null,
                     DutyName = (string)reader["duty_name"], DutyType = (string)reader["duty_type"],
                     JoinedInProgress = (long)reader["joined_in_progress"] != 0,
@@ -100,6 +101,7 @@ public sealed partial class SqliteHistoryStore
                     PvPDamageTaken = reader["pvp_damage_taken"] is DBNull ? null : (long)reader["pvp_damage_taken"],
                     PvPHealingDone = reader["pvp_healing_done"] is DBNull ? null : (long)reader["pvp_healing_done"],
                     PvPIsEnemy = reader["pvp_is_enemy"] is DBNull ? null : (long)reader["pvp_is_enemy"] != 0,
+                    QueuedTogether = (long)reader["queued_together"] != 0,
                     InPartyLineup = reader["in_party_lineup"] is DBNull ? null : (long)reader["in_party_lineup"] != 0,
                     PvPDamageDealt = reader["pvp_damage_dealt"] is DBNull ? null : (long)reader["pvp_damage_dealt"],
                     PvPKills = reader["pvp_kills"] is DBNull ? null : checked((int)(long)reader["pvp_kills"]),
@@ -209,6 +211,7 @@ public sealed partial class SqliteHistoryStore
             var fields = new Dictionary<string, object?>
             {
                 ["id"] = row.Id, ["timestamp"] = record.Timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                ["premade_count"] = record.PremadeCount,
                 ["cfc_id"] = (long?)record.ContentFinderConditionId,
                 ["duty_name"] = record.DutyName ?? string.Empty, ["duty_type"] = record.DutyType ?? string.Empty,
                 ["joined_in_progress"] = record.JoinedInProgress ? 1 : 0, ["wipe_count"] = record.WipeCount,
@@ -243,14 +246,15 @@ public sealed partial class SqliteHistoryStore
                 var player = row.Party[index];
                 Execute(connection, transaction, """
                     INSERT INTO duty_players(duty_id,party_index,name,world,job,race,gender,status,death_count,pvp_scoreboard_deaths,
-                        pvp_team,pvp_is_enemy,pvp_damage_dealt,pvp_kills,pvp_assists,pvp_placement,pvp_damage_taken,pvp_healing_done,in_party_lineup)
-                    VALUES ($duty,$idx,$name,$world,$job,$race,$gender,$status,$deaths,$scoreboard,$team,$enemy,$damage,$kills,$assists,$placement,$damageTaken,$healingDone,$lineup);
+                        pvp_team,pvp_is_enemy,pvp_damage_dealt,pvp_kills,pvp_assists,pvp_placement,pvp_damage_taken,pvp_healing_done,in_party_lineup,queued_together)
+                    VALUES ($duty,$idx,$name,$world,$job,$race,$gender,$status,$deaths,$scoreboard,$team,$enemy,$damage,$kills,$assists,$placement,$damageTaken,$healingDone,$lineup,$together);
                     """, new()
                 {
                     ["duty"] = row.Id, ["idx"] = index, ["name"] = player.Name ?? string.Empty, ["world"] = player.World ?? string.Empty,
                     ["job"] = player.Job ?? string.Empty, ["race"] = player.Race ?? string.Empty, ["gender"] = player.Gender ?? string.Empty,
                     ["status"] = player.Status ?? string.Empty, ["deaths"] = player.DeathCount, ["scoreboard"] = player.PvPScoreboardDeaths,
                     ["team"] = player.PvPTeam, ["enemy"] = player.PvPIsEnemy.HasValue ? (player.PvPIsEnemy.Value ? 1 : 0) : null,
+                    ["together"] = player.QueuedTogether ? 1 : 0,
                     ["lineup"] = player.InPartyLineup,
                     ["damage"] = player.PvPDamageDealt, ["kills"] = player.PvPKills, ["assists"] = player.PvPAssists,
                     ["placement"] = player.PvPPlacement, ["damageTaken"] = player.PvPDamageTaken, ["healingDone"] = player.PvPHealingDone

@@ -13,6 +13,7 @@ public sealed class HistoryData
 internal readonly record struct DutyRow(
     DateTime Timestamp,
     DateTime? CheckpointUtc,
+    int? PremadeCount,
     uint? ContentFinderConditionId,
     string DutyName,
     string DutyType,
@@ -51,6 +52,7 @@ internal readonly record struct PlayerRow(
     int? PvPScoreboardDeaths,
     string PvPTeam,
     bool? PvPIsEnemy,
+    bool QueuedTogether,
     bool? InPartyLineup,
     long? PvPDamageDealt,
     int? PvPKills,
@@ -66,6 +68,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
         var row = new DutyRow(
             record.Timestamp.ToUniversalTime(),
             record.CheckpointUtc?.ToUniversalTime(),
+            record.PremadeCount,
             record.ContentFinderConditionId,
             record.DutyName ?? string.Empty,
             record.DutyType ?? string.Empty,
@@ -103,6 +106,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
             player.PvPScoreboardDeaths,
             player.PvPTeam ?? string.Empty,
             player.PvPIsEnemy,
+            player.QueuedTogether,
             player.InPartyLineup,
             player.PvPDamageDealt,
             player.PvPKills,
@@ -128,6 +132,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
         {
             Timestamp = Record.Timestamp,
             CheckpointUtc = Record.CheckpointUtc,
+            PremadeCount = Record.PremadeCount,
             ContentFinderConditionId = Record.ContentFinderConditionId,
             DutyName = Record.DutyName,
             DutyType = Record.DutyType,
@@ -167,6 +172,7 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
                 PvPScoreboardDeaths = player.PvPScoreboardDeaths,
                 PvPTeam = player.PvPTeam,
                 PvPIsEnemy = player.PvPIsEnemy,
+                QueuedTogether = player.QueuedTogether,
                 InPartyLineup = player.InPartyLineup,
                 PvPDamageDealt = player.PvPDamageDealt,
                 PvPKills = player.PvPKills,

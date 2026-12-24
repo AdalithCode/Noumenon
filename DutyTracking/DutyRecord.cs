@@ -4,6 +4,8 @@ namespace Noumenon.DutyTracking
     {
         public DateTime Timestamp { get; set; } = DateTime.Now;
         public DateTime? CheckpointUtc { get; set; }
+        // Other players at queue pop. Null means no confirmed snapshot.
+        public int? PremadeCount { get; set; }
         public uint? ContentFinderConditionId { get; set; }
 
         internal bool MatchesDuty(uint? id, string name) =>

@@ -4,7 +4,7 @@ namespace Noumenon.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 19;
+        public const int CurrentSchemaVersion = 20;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -196,6 +196,18 @@ namespace Noumenon.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 19)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN premade_count INTEGER CHECK (premade_count >= 0);
+                        ALTER TABLE duty_players ADD COLUMN queued_together INTEGER NOT NULL DEFAULT 0 CHECK (queued_together IN (0, 1));
+                        PRAGMA user_version = 20;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -249,6 +261,7 @@ namespace Noumenon.Storage
             CREATE TABLE duty_runs (
                 id TEXT NOT NULL PRIMARY KEY,
                 timestamp TEXT NOT NULL,
+                premade_count INTEGER CHECK (premade_count >= 0),
                 cfc_id INTEGER CHECK (cfc_id BETWEEN 1 AND 4294967295),
                 duty_name TEXT NOT NULL,
                 duty_type TEXT NOT NULL DEFAULT '',
@@ -299,6 +312,7 @@ namespace Noumenon.Storage
                 pvp_damage_taken INTEGER CHECK (pvp_damage_taken >= 0),
                 pvp_healing_done INTEGER CHECK (pvp_healing_done >= 0),
                 pvp_placement INTEGER CHECK (pvp_placement BETWEEN 1 AND 3),
+                queued_together INTEGER NOT NULL DEFAULT 0 CHECK (queued_together IN (0, 1)),
                 in_party_lineup INTEGER CHECK (in_party_lineup IN (0, 1)),
                 PRIMARY KEY (duty_id, party_index)
             ) STRICT;
