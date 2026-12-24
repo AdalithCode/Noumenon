@@ -29,7 +29,8 @@ and `/nom arm`.
   grouped by pull. Click a duty for details; right-click to favorite, edit, or delete
   it. Starred duties are easy to spot, and **Favorites only** filters to those runs.
 - **Statistics:** your recorded encounters grouped by race, gender, job, status,
-  home world, and datacenter.
+  home world, and datacenter. **Unique players** gives each person's average
+  equal weight. PvE deaths and PvP deaths per minute are separate.
 - **Duty Analysis:** run times, wipes, a day/time heatmap, and recent versus overall
   performance. Type a recent-run count, use -/+, or pick 5, 10, 25, or 50.
 - **People:** players you've met, how often you've met them, and your shared duty
@@ -131,6 +132,30 @@ duty, settings, CSV exports, and older backup/recovery copies.
 
 Update through `/xlplugins`. If an update gets a file-in-use error, disable
 Noumenon, restart the game, update it, then enable it again.
+
+## Who did I queue with?
+
+Open **Duty Analysis → Queue Groups** to compare solo runs, exact groups,
+teammates, or party sizes. Pick a stat and set the minimum number of runs
+with that stat recorded. For clear times, try filtering to one duty first.
+
+If you queue with two friends, that counts once for the trio and once for
+each friend's teammate stats. It doesn't count as a duo. Missing a teammate?
+That run still counts toward party size, but stays out of exact groups.
+Older runs with no queue info stay unknown.
+
+Use **Queue type → Premade** to filter to a group, size, or teammate.
+Leave it on **All queues** to keep solo runs in the comparison. Win rate and
+completion differences are in percentage points.
+
+Colors compare a value to the filtered average. Hover over it for the numbers.
+Change the colors or minimum sample size under **Settings → Appearance**.
+These comparisons depend on the duties, roles, and players in your history.
+
+When a queue pops, Noumenon uses character Content IDs in memory to match
+your party to the duty roster. It discards cancelled snapshots. The queue
+feature saves the number of people you queued with and a flag on matched
+players. It doesn't save those IDs in your history.
 
 ## Known issues and limits
 

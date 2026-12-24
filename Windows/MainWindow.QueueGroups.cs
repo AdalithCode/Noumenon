@@ -88,6 +88,10 @@ public partial class MainWindow
         var exact = parties.Where(p => p.Group != null).GroupBy(p => p.Group!.Key)
             .OrderByDescending(g => g.Count())
             .Select(g => QueueStats(g.First().Group!.Label, g.Select(p => p.Run)) with { ShortLabel = g.First().Group!.ShortLabel }).ToArray();
+        foreach (var duplicate in exact.Select((row, index) => (row.ShortLabel, index))
+                     .Where(x => x.ShortLabel != null).GroupBy(x => x.ShortLabel).Where(g => g.Count() > 1))
+            foreach (var entry in duplicate)
+                exact[entry.index] = exact[entry.index] with { ShortLabel = null };
         var teammates = premade.SelectMany(run => run.Party
                 .Where(p => p.QueuedTogether && !string.IsNullOrWhiteSpace(p.Name) &&
                     !string.IsNullOrWhiteSpace(p.World) && MatchesPlayerFilters(p) && !ExcludedFromStats(run, p))
@@ -131,6 +135,8 @@ public partial class MainWindow
             var rows = stats.Ranked(queueView, metric, queueMinimum);
             if (rows.Length == 0) ImGui.TextWrapped("No groups with enough data for this stat.");
             else DrawQueueTable(QueueViews[queueView], rows, metric, solo, stats.Overall.Get(metric));
+            if (rows.Length > 0 && metric is not (QueueMetric.Runs or QueueMetric.Hours) && solo.Samples < queueMinimum)
+                ImGui.TextDisabled("Not enough solo runs with these filters to compare.");
             if (queueView == 1 && stats.Partial > 0)
                 ImGui.TextWrapped($"{stats.Partial:N0} runs left out because a teammate is missing.");
             if (queueView == 2) ImGui.TextWrapped("Includes every run with that teammate, even in larger groups.");
@@ -188,13 +194,14 @@ public partial class MainWindow
 
     private void DrawQueueTable(string label, QueueGroup[] rows, QueueMetric metric, QueueValue solo, QueueValue overall)
     {
-        var compare = metric is not (QueueMetric.Runs or QueueMetric.Hours);
+        var compare = metric is not (QueueMetric.Runs or QueueMetric.Hours) &&
+            solo.Samples >= (queueView == 0 ? 1 : queueMinimum);
         ImGui.Spacing();
-        if (!BeginStyledTable("QueueGroups" + label, compare ? 4 : 3,
+        if (!BeginStyledTable($"QueueGroups{label}{compare}", compare ? 4 : 3,
             ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp, cellPadding: new(4, 3))) return;
         try
         {
-            ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthStretch, 2f);
+            ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthStretch, 2.5f);
             ImGui.TableSetupColumn(metric == QueueMetric.Runs ? "Last seen" : "Runs", ImGuiTableColumnFlags.WidthStretch, metric == QueueMetric.Runs ? 1.4f : .7f);
             ImGui.TableSetupColumn(metric == QueueMetric.Runs ? "Runs" : "Value", ImGuiTableColumnFlags.WidthStretch, 1.1f);
             if (compare) ImGui.TableSetupColumn("vs. solo", ImGuiTableColumnFlags.WidthStretch, 1.2f);
@@ -204,7 +211,15 @@ public partial class MainWindow
                 var sample = row.Get(metric);
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
-                ImGui.TextUnformatted(row.ShortLabel ?? row.Label);
+                var name = row.ShortLabel ?? row.Label;
+                var width = ImGui.GetContentRegionAvail().X;
+                if (ImGui.CalcTextSize(name).X > width && queueView is 1 or 2)
+                {
+                    ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
+                    try { ImGui.TextUnformatted(name); }
+                    finally { ImGui.PopTextWrapPos(); }
+                }
+                else ImGui.TextUnformatted(name);
                 if (ImGui.IsItemHovered() && row.Runs > 0)
                     ImGui.SetTooltip($"{row.Label}\n{row.First:yyyy-MM-dd} to {row.Last:yyyy-MM-dd}\n{row.Runs:N0} runs · {QueueText(QueueMetric.Hours, row.Get(QueueMetric.Hours).Value)}");
                 ImGui.TableNextColumn();
