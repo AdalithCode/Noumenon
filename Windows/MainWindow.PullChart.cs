@@ -36,6 +36,22 @@ public partial class MainWindow
         }
     }
 
+    private static void DrawPullMarker(Vector2 center, float radius, DutyPullOutcome outcome, uint color)
+    {
+        var draw = ImGui.GetWindowDrawList();
+        var corner = new Vector2(radius);
+        if (outcome == DutyPullOutcome.Wipe)
+        {
+            draw.AddLine(center - corner, center + corner, color, 1.5f);
+            corner.Y = -radius;
+            draw.AddLine(center - corner, center + corner, color, 1.5f);
+        }
+        else if (outcome == DutyPullOutcome.DutyCompleted)
+            draw.AddCircleFilled(center, radius, color);
+        else
+            draw.AddRectFilled(center - corner, center + corner, color);
+    }
+
     private static void DrawPullChart(PullChart chart)
     {
         const int pageSize = 100;
@@ -55,14 +71,21 @@ public partial class MainWindow
         }
         ImGui.TextWrapped($"Pulls {first + 1}–{end} of {pulls.Count}  ·  Longest {DeathTime(chart.Longest)}" +
             (chart.Skipped == 0 ? "" : $"  ·  {chart.Skipped} untimed"));
-        var wipe = new Vector4(0.94f, 0.36f, 0.32f, 1);
-        var clear = new Vector4(0.25f, 0.8f, 0.49f, 1);
         var other = ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled];
-        ImGui.TextColored(wipe, "Wipe");
+        void Legend(string label, Vector4 color, DutyPullOutcome outcome)
+        {
+            var size = ImGui.GetTextLineHeight();
+            var center = ImGui.GetCursorScreenPos() + new Vector2(size / 2);
+            DrawPullMarker(center, size * 0.32f, outcome, ImGui.GetColorU32(color));
+            ImGui.Dummy(new(size));
+            ImGui.SameLine(0, 3);
+            ImGui.TextUnformatted(label);
+        }
+        Legend("Wipe", LowOutcome, DutyPullOutcome.Wipe);
         ImGui.SameLine();
-        ImGui.TextColored(clear, "Clear");
+        Legend("Clear", HighOutcome, DutyPullOutcome.DutyCompleted);
         ImGui.SameLine();
-        ImGui.TextDisabled("Other");
+        Legend("Other", other, DutyPullOutcome.Interrupted);
         var line = ImGui.GetTextLineHeight();
         var pos = ImGui.GetCursorScreenPos();
         var avail = ImGui.GetContentRegionAvail();
@@ -72,7 +95,7 @@ public partial class MainWindow
         if (right <= left) return;
         var draw = ImGui.GetWindowDrawList();
         var text = ImGui.GetColorU32(ImGuiCol.Text);
-        var bottom = pos.Y + height + line / 2;
+        var bottom = pos.Y + height + line;
         DrawChartAxis(left, right, bottom, height, tick => DeathTime(chart.Longest * (tick / 4.0)));
         var step = (right - left) / (end - first);
         var width = Math.Min(32, step * 0.82f);
@@ -83,12 +106,14 @@ public partial class MainWindow
             var center = x + step / 2;
             var color = pull.Outcome switch
             {
-                DutyPullOutcome.Wipe => wipe,
-                DutyPullOutcome.DutyCompleted => clear,
+                DutyPullOutcome.Wipe => LowOutcome,
+                DutyPullOutcome.DutyCompleted => HighOutcome,
                 _ => other
             };
             var bar = Math.Max(1, height * (float)(pull.Duration / chart.Longest));
             draw.AddRectFilled(new(center - width / 2, bottom - bar), new(center + width / 2, bottom), ImGui.GetColorU32(color));
+            var radius = Math.Min(line * 0.23f, step * 0.31f);
+            DrawPullMarker(new(center, bottom - bar - line * 0.48f), radius, pull.Outcome, text);
             if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(new(x, pos.Y), new(x + step, bottom)))
                 ImGui.SetTooltip($"Recorded #{i + 1}  ·  {pull.Visit:yyyy-MM-dd HH:mm}  ·  Pull {pull.Number}\n{DeathTime(pull.Duration)}  ·  {PullOutcomeLabel(pull.Outcome)}");
         }
@@ -99,6 +124,6 @@ public partial class MainWindow
             var x = left + (i - first + 0.5f) * step - ImGui.CalcTextSize(label).X / 2;
             draw.AddText(new(x, bottom + 3), text, label);
         }
-        ImGui.Dummy(new(avail.X, height + line * 1.5f + 3));
+        ImGui.Dummy(new(avail.X, height + line * 2 + 3));
     }
 }

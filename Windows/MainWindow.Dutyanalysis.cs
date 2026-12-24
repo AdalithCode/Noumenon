@@ -380,6 +380,16 @@ namespace Noumenon
             }
         }
 
+        private static readonly Vector4 LowOutcome = new(0.90f, 0.62f, 0.07f, 1);
+        private static readonly Vector4 HighOutcome = new(0.19f, 0.62f, 0.94f, 1);
+
+        private static Vector4 HeatmapTextColor(Vector4 background)
+        {
+            static float Linear(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+            var luminance = 0.2126f * Linear(background.X) + 0.7152f * Linear(background.Y) + 0.0722f * Linear(background.Z);
+            return luminance > 0.179f ? new Vector4(0, 0, 0, 1) : Vector4.One;
+        }
+
         private void DrawDutiesHeatmap(List<DutyHeatmapCell> dutiesByDayAndTime)
         {
             DrawSectionHeading("Duties by Day and Time");
@@ -402,10 +412,13 @@ namespace Noumenon
 
             if (selectedHeatmapMetric == 2)
             {
-                ImGui.TextWrapped("Your team's winrate by recorded duty start time. Only known results count; Frontline wins mean 1st place.");
+                ImGui.TextWrapped("Amber below 50%, blue above. Only known results count. Frontline wins mean 1st place.");
                 ImGui.Spacing();
             }
 
+            var track = ChartTrackColor();
+            var accent = WindowAppearance.Accent;
+            accent.W = 1;
             var timePeriods = new[]
             {
                 "Late Night",
@@ -481,41 +494,15 @@ namespace Noumenon
 
                             ImGui.TableSetColumnIndex(i - first + 1);
 
-                            var intensity = (float)(value / maxValue);
-
-                            Vector4 cellColor;
-
-                            if (selectedHeatmapMetric == 2)
-                            {
-                                var red = new Vector4(0.55f, 0.10f, 0.10f, 1f);
-                                var yellow = new Vector4(0.45f, 0.36f, 0.06f, 1f);
-                                var green = new Vector4(0.08f, 0.45f, 0.18f, 1f);
-                                cellColor = intensity <= 0.5f
-                                    ? Vector4.Lerp(red, yellow, intensity * 2)
-                                    : Vector4.Lerp(yellow, green, (intensity - 0.5f) * 2);
-                            }
-                            else if (selectedHeatmapMetric == 0)
-                            {
-                                cellColor = new Vector4(
-                                    0.08f,
-                                    0.25f + intensity * 0.45f,
-                                    0.12f + intensity * 0.20f,
-                                    1.0f);
-                            }
-                            else
-                            {
-                                cellColor = new Vector4(
-                                    0.15f + intensity * 0.65f,
-                                    0.65f - intensity * 0.45f,
-                                    0.12f,
-                                    1.0f);
-                            }
-
+                            var textColor = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
                             if (count > 0)
                             {
-                                ImGui.TableSetBgColor(
-                                    ImGuiTableBgTarget.CellBg,
-                                    ImGui.ColorConvertFloat4ToU32(cellColor));
+                                var intensity = Math.Clamp((float)(value / maxValue), 0f, 1f);
+                                var cellColor = selectedHeatmapMetric == 2
+                                    ? Vector4.Lerp(track, intensity < 0.5f ? LowOutcome : HighOutcome, Math.Abs(2 * intensity - 1))
+                                    : Vector4.Lerp(track, accent, intensity);
+                                ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, ImGui.ColorConvertFloat4ToU32(cellColor));
+                                textColor = HeatmapTextColor(cellColor);
                             }
 
                             string cellText;
@@ -527,9 +514,10 @@ namespace Noumenon
                                 cellText = $"{value:F1}% ({count} {(count == 1 ? "match" : "matches")})";
                             else
                                 cellText = $"{value:F1}m ({count} {(count == 1 ? "duty" : "duties")})";
-                            if (compact && ImGui.CalcTextSize(cellText).X > ImGui.GetContentRegionAvail().X)
+                            if (compact && selectedHeatmapMetric != 0 &&
+                                ImGui.CalcTextSize(selectedHeatmapMetric == 2 ? "100.0% (100 matches)" : "100.0m (100 duties)").X > ImGui.GetContentRegionAvail().X)
                                 cellText = cellText.Replace(" (", "\n(");
-                            ImGui.TextUnformatted(cellText);
+                            ImGui.TextColored(textColor, cellText);
 
                             if (ImGui.IsItemHovered() && count > 0)
                             {
