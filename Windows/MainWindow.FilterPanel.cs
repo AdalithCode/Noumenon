@@ -8,6 +8,7 @@ namespace Noumenon
     public partial class MainWindow
     {
         private bool filtersExpanded;
+        private bool uniquePlayers;
         private bool favoritesOnly;
         private bool playersWithNotesOnly;
         private bool dutiesWithNotesOnly;
@@ -47,6 +48,7 @@ namespace Noumenon
             selectedTimeRange = 0;
             favoritesOnly = false;
             minimumEncounters = 1;
+            uniquePlayers = false;
             dutyHistoryFilter = null;
             dutyHistoryFullRunsOnly = false;
         }
@@ -68,6 +70,8 @@ namespace Noumenon
                     (encounterFilter && minimumEncounters > 1 ? 1 : 0);
             }
 
+            var canCountPlayers = tab is "Statistics" or "Duty Analysis";
+            if (canCountPlayers && uniquePlayers) activeCount++;
             var countText = activeCount == 0 ? "No filters" : $"{activeCount} active";
             ImGui.SetNextItemOpen(filtersExpanded, ImGuiCond.Always);
             filtersExpanded = ImGui.CollapsingHeader($"Filters — {tab} ({countText})###GlobalFilters");
@@ -108,6 +112,12 @@ namespace Noumenon
                                 if (playerFilters)
                                 {
                                     ImGui.TableNextColumn();
+                                    if (canCountPlayers)
+                                    {
+                                        ImGui.Checkbox("Unique players", ref uniquePlayers);
+                                        if (ImGui.IsItemHovered())
+                                            ImGui.SetTooltip("Count each player once per group or month. Average each player's stats first.\nDuty totals and personal stats stay the same.");
+                                    }
                                     DrawPlayerFilters(encounterFilter);
                                 }
                             }

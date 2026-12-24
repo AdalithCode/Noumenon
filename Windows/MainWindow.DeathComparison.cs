@@ -45,6 +45,9 @@ public partial class MainWindow
     private Dictionary<(string Duty, int Role), double> BuildComparisonRates()
     {
         var totals = new Dictionary<(string, int), (double Total, double Exposure)>();
+        var personal = uniquePlayers
+            ? new Dictionary<((string Duty, int Role) Group, (string, string) Player), (double Total, double Exposure)>()
+            : null;
         var local = objectTable.LocalPlayer?.Name.TextValue;
         var seen = new HashSet<(string, string)>();
         foreach (var run in config.History.Records.Where(ComparisonRun))
@@ -54,11 +57,26 @@ public partial class MainWindow
             {
                 var role = JobCatalog.RoleOrder(player.Job);
                 if (Score(run, player) is not double score || score < 0 || role >= JobCatalog.Roles.Length ||
-                    (!config.IncludeSelfInStatistics && IsRecordingPlayer(run, player, local)) ||
-                    !seen.Add(PlayerIdentityLinks.Resolve(config, player.Name, player.World))) continue;
+                    (!config.IncludeSelfInStatistics && IsRecordingPlayer(run, player, local))) continue;
+                var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+                if (!seen.Add(identity)) continue;
                 var key = (run.DutyName, role);
+                if (personal != null)
+                {
+                    var previous = personal.GetValueOrDefault((key, identity));
+                    personal[(key, identity)] = (previous.Total + score, previous.Exposure + Exposure(run));
+                    continue;
+                }
                 var total = totals.GetValueOrDefault(key);
                 totals[key] = (total.Total + score, total.Exposure + Exposure(run));
+            }
+        }
+        if (personal != null)
+        {
+            foreach (var (key, value) in personal)
+            {
+                var total = totals.GetValueOrDefault(key.Group);
+                totals[key.Group] = (total.Total + value.Total / value.Exposure, total.Exposure + 1);
             }
         }
         return totals.ToDictionary(pair => pair.Key, pair => pair.Value.Total / pair.Value.Exposure);
@@ -75,6 +93,9 @@ public partial class MainWindow
                 ? $"{group.Key.Item2} {group.Key.Item1}" : group.Key.Item1;
             double exposure = 0;
             var runs = new Dictionary<DutyRecord, (double Actual, double Expected)>();
+            var personal = uniquePlayers
+                ? new Dictionary<(string, string), (double Actual, double Expected, double Weight)>()
+                : null;
             var seen = 0;
             foreach (var encounter in group)
             {
@@ -82,11 +103,27 @@ public partial class MainWindow
                 if (!ComparisonRun(run) || Score(run, encounter.Player) is not double score || score < 0 ||
                     !rates.TryGetValue(
                     (run.DutyName, JobCatalog.RoleOrder(encounter.Player.Job)), out var rate)) continue;
+                if (personal != null)
+                {
+                    var identity = StatisticsIdentity(encounter);
+                    var previous = personal.GetValueOrDefault(identity);
+                    var weight = comparisonMetric == Metric.Deaths ? 1 : Exposure(run);
+                    personal[identity] = (previous.Actual + score, previous.Expected + rate * Exposure(run),
+                        previous.Weight + weight);
+                    runs.TryAdd(run, default);
+                    continue;
+                }
                 var total = runs.GetValueOrDefault(run);
                 runs[run] = (total.Actual + score,
                     total.Expected + rate * Exposure(run));
                 exposure += Exposure(run);
                 seen++;
+            }
+            if (personal != null)
+            {
+                if (personal.Count > 0)
+                    rows.Add(ComparePlayerAverages(name, runs.Count, personal.Values));
+                continue;
             }
             if (seen == 0) continue;
             var actual = runs.Values.Sum(r => r.Actual);
@@ -119,6 +156,23 @@ public partial class MainWindow
                 Math.Max(0, center - half) / expected, (center + half) / expected, exposure));
         }
         return rows.OrderBy(row => row.Ratio).ThenBy(row => row.Label).ToList();
+    }
+
+    private ComparisonRow ComparePlayerAverages(string name, int runs,
+        ICollection<(double Actual, double Expected, double Weight)> players)
+    {
+        var count = players.Count;
+        var actual = players.Average(p => p.Actual / p.Weight);
+        var expected = players.Average(p => p.Expected / p.Weight);
+        if (expected <= 0)
+            return new(name, count, runs, actual, 0, double.PositiveInfinity, 0, 0, 1);
+
+        // Each person contributes one rate. Estimate variation between people, not between runs.
+        var ratio = actual / expected;
+        var residuals = players.Sum(p => Math.Pow((p.Actual - ratio * p.Expected) / p.Weight, 2));
+        var margin = count < 2 ? 0 : 1.96 * Math.Sqrt(residuals / count / (count - 1)) / expected;
+        var upper = comparisonMetric == Metric.Wins ? Math.Min(1 / expected, ratio + margin) : ratio + margin;
+        return new(name, count, runs, actual, expected, ratio, Math.Max(0, ratio - margin), upper, 1);
     }
 
     private string FormatScore(double score, double exposure) => comparisonMetric switch
@@ -162,7 +216,8 @@ public partial class MainWindow
         var em = ImGui.GetTextLineHeight();
         var width = ImGui.GetContentRegionAvail().X;
         var names = Math.Min(width * .4f, Math.Max(ImGui.CalcTextSize(label).X, rows.Max(r => ImGui.CalcTextSize(r.Label).X)) + em);
-        var counts = Math.Max(ImGui.CalcTextSize("Seen").X, rows.Max(r => ImGui.CalcTextSize(r.Seen.ToString("N0")).X));
+        var countLabel = uniquePlayers ? "Players" : "Seen";
+        var counts = Math.Max(ImGui.CalcTextSize(countLabel).X, rows.Max(r => ImGui.CalcTextSize(r.Seen.ToString("N0")).X));
         var end = width - counts - ImGui.CalcTextSize("  00.00×  ").X;
         var graph = end - names > em * 4;
         var draw = ImGui.GetWindowDrawList();
@@ -174,7 +229,7 @@ public partial class MainWindow
         void Right(Vector2 at, float right, string value, uint color) =>
             draw.AddText(at + new Vector2(right - ImGui.CalcTextSize(value).X, 0), color, value);
         draw.AddText(origin, text, label);
-        Right(origin, width, "Seen", text);
+        Right(origin, width, countLabel, text);
         Right(origin, width - counts - em, "Ratio", text);
         if (graph)
         {
@@ -191,7 +246,7 @@ public partial class MainWindow
             ImGui.Dummy(new Vector2(width, height));
             if (!ImGui.IsItemVisible()) continue;
             var known = row.Expected > 0;
-            var neutral = !known || row.High <= row.Low || row.Runs < 10 || (row.Low <= 1 && row.High >= 1);
+            var neutral = !known || row.High <= row.Low || row.Runs < 10 || (uniquePlayers && row.Seen < 10) || (row.Low <= 1 && row.High >= 1);
             var favorable = comparisonMetric is Metric.Deaths or Metric.PvpDeaths ? row.Ratio < 1 : row.Ratio > 1;
             var color = neutral ? guide : comparisonMetric == Metric.Taken ? ImGui.GetColorU32(WindowAppearance.Accent)
                 : ImGui.ColorConvertFloat4ToU32(favorable
@@ -221,9 +276,11 @@ public partial class MainWindow
             if (ImGui.IsItemHovered())
             {
                 var range = !known ? "No baseline to compare." : row.High <= row.Low ? "No measurable spread." : $"Estimated range: {row.Low:0.00}–{row.High:0.00}×";
-                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} encounters in {row.Runs:N0} runs\n{MetricLabels[(int)comparisonMetric]}: {FormatScore(row.Actual, row.Exposure)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
+                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)comparisonMetric]}: {FormatScore(row.Actual, row.Exposure)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
             }
         }
-        ImGui.TextWrapped("Gray means inconclusive or fewer than 10 runs. Hover for details.");
+        ImGui.TextWrapped(uniquePlayers
+            ? "Each player counts equally. Gray means inconclusive or fewer than 10 players or runs."
+            : "Gray means inconclusive or fewer than 10 runs. Hover for details.");
     }
 }

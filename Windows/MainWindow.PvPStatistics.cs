@@ -31,7 +31,8 @@ public partial class MainWindow
         public int First { get; init; }
         public int Second { get; init; }
         public int Third { get; init; }
-        public double? WinRate => Percentage(Wins, KnownResults);
+        public double? PlayerWinRate { get; init; }
+        public double? WinRate => PlayerWinRate ?? Percentage(Wins, KnownResults);
         public double? FirstRate => Percentage(First, FrontlineResults);
         public double? SecondRate => Percentage(Second, FrontlineResults);
         public double? ThirdRate => Percentage(Third, FrontlineResults);

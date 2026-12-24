@@ -179,6 +179,7 @@ namespace Noumenon
             selectedPlayerWorlds.Clear();
             selectedTimeRange = 0;
             minimumEncounters = 1;
+            uniquePlayers = false;
 
             IsOpen = true;
         }

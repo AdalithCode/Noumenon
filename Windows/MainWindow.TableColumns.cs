@@ -112,6 +112,12 @@ namespace Noumenon
 
         private string TableColumnLabel(string table, TableColumnOption column)
         {
+            if (uniquePlayers && table.StartsWith("Statistics:", StringComparison.Ordinal))
+            {
+                if (column.Id == "seen") return "Players";
+                if (column.Id == "average") return "Avg deaths";
+                if (column.Id == "deaths") return "Total deaths";
+            }
             if (table == "Familiar Players")
             {
                 if (column.Id == "duties") return "Duties";

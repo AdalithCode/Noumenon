@@ -116,8 +116,12 @@ public partial class MainWindow
         {
             chart = new();
             foreach (var group in GroupStatistics(data, statistic))
-                foreach (var encounter in group)
+            {
+                var entries = uniquePlayers ? group.DistinctBy(e =>
+                    (e.Record.Timestamp.Year, e.Record.Timestamp.Month, StatisticsIdentity(e))) : group;
+                foreach (var encounter in entries)
                     chart.Add(encounter.Record.Timestamp, group.Key.Item1, 1);
+            }
             chart.Labels = chart.Totals.Keys.OrderByDescending(name => chart.Totals[name]).ThenBy(name => name).ToArray();
             data.Monthly[statistic] = chart;
         }
@@ -133,10 +137,13 @@ public partial class MainWindow
                 if (chart.Focus != before) chart.Plot = null;
                 ImGui.EndCombo();
             }
-            if (ImGui.GetContentRegionAvail().X > ImGui.GetFontSize() * 25) ImGui.SameLine();
-            ImGui.TextDisabled("Share of encounters");
+            if (!uniquePlayers)
+            {
+                if (ImGui.GetContentRegionAvail().X > ImGui.GetFontSize() * 25) ImGui.SameLine();
+                ImGui.TextDisabled("Share of encounters");
+            }
         }
-        DrawMonthlyChart(chart, MonthlyMetric.Share);
+        DrawMonthlyChart(chart, MonthlyMetric.Share, uniquePlayers);
     }
 
     private static string MonthlyValue(double value, MonthlyMetric metric) =>
@@ -144,7 +151,7 @@ public partial class MainWindow
 
     private static DateTime MonthDate(int key) => new(key / 12, key % 12 + 1, 1);
 
-    private static void DrawMonthlyChart(MonthlyChart chart, MonthlyMetric metric)
+    private static void DrawMonthlyChart(MonthlyChart chart, MonthlyMetric metric, bool unique = false)
     {
         if (chart.Months.Count == 0)
         {
@@ -167,8 +174,8 @@ public partial class MainWindow
         var total = plot.Sums.Sum();
         var range = MonthDate(plot.Start).ToString("MMM yyyy");
         if (plot.Start != plot.End) range += $" to {MonthDate(plot.End):MMM yyyy}";
-        var unit = share ? " encounters" : metric == MonthlyMetric.Runs ? " runs" : "";
-        ImGui.TextWrapped($"{range}  ·  {MonthlyValue(total, metric)}{unit}");
+        var unit = unique ? " players across groups" : share ? " encounters" : metric == MonthlyMetric.Runs ? " runs" : "";
+        ImGui.TextWrapped(unique ? $"{range}  ·  Unique players per group each month" : $"{range}  ·  {MonthlyValue(total, metric)}{unit}");
         if (total == 0) { ImGui.TextDisabled("No activity in these months."); return; }
 
         var line = ImGui.GetTextLineHeight();

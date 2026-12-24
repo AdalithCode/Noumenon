@@ -188,7 +188,7 @@ namespace Noumenon
                 PlayerStatistic.Datacenter => ("Players by datacenter", "Datacenter", "statsDatacenterDistribution"),
                 _ => throw new ArgumentOutOfRangeException(nameof(statistic))
             };
-            DrawSectionHeading(title);
+            DrawSectionHeading(uniquePlayers ? title + " · Unique players" : title);
             ImGui.Spacing();
             if (statistic is not (PlayerStatistic.Gender or PlayerStatistic.RaceAndGender))
             {

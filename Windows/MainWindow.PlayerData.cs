@@ -82,6 +82,7 @@ namespace Noumenon
                 StartDate = customStartDate.Date,
                 EndDate = customEndDate.Date,
                 minimumEncounters,
+                uniquePlayers,
                 config.IncludeSelfInStatistics,
                 config.UseMostRecentPlayerRace,
                 config.AnonymousMode,
@@ -190,12 +191,39 @@ namespace Noumenon
             });
         }
 
+        private (string Name, string World) StatisticsIdentity(PlayerEncounter encounter) =>
+            PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
+
+        private PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, IEnumerable<PlayerEncounter> group)
+        {
+            var players = group.GroupBy(StatisticsIdentity).ToList();
+            var deaths = players.Average(player => player.Average(e => EffectiveDeaths(e.Record, e.Player)));
+            var pvp = players.Where(player => player.Any(e => e.Record.DutyType == "PvP"))
+                .Select(player => BuildPvpStatistics(player)).ToList();
+            return new PlayerStatisticRow(key.Name, key.Detail, players.Count,
+                TotalKnownDeaths(group.Select(e => EffectiveDeaths(e.Record, e.Player))), deaths)
+            {
+                Pvp = new PvpStatistics
+                {
+                    PlayerWinRate = pvp.Average(p => p.WinRate),
+                    KillsPerMinute = pvp.Average(p => p.KillsPerMinute),
+                    DeathsPerMinute = pvp.Average(p => p.DeathsPerMinute),
+                    AssistsPerMinute = pvp.Average(p => p.AssistsPerMinute),
+                    DamagePerMinute = pvp.Average(p => p.DamagePerMinute),
+                    DamageTakenPerMinute = pvp.Average(p => p.DamageTakenPerMinute),
+                    HealingPerMinute = pvp.Average(p => p.HealingPerMinute)
+                }
+            };
+        }
+
         private List<PlayerStatisticRow> GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
         {
             if (data.Statistics.TryGetValue(statistic, out var cached))
                 return cached;
 
-            var rows = GroupStatistics(data, statistic).Select(group => new PlayerStatisticRow(
+            var rows = GroupStatistics(data, statistic).Select(group => uniquePlayers
+                ? UniqueStatistics(group.Key, group)
+                : new PlayerStatisticRow(
                 group.Key.Item1, group.Key.Item2, group.Count(),
                 TotalKnownDeaths(group.Select(encounter => EffectiveDeaths(encounter.Record, encounter.Player))),
                 group.Average(encounter => EffectiveDeaths(encounter.Record, encounter.Player)))

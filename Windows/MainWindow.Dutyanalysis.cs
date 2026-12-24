@@ -592,6 +592,19 @@ namespace Noumenon
                 .Select(group => new JobBest(group.Key, group.Min(run => run.TimeInDuty)))
                 .OrderBy(best => best.Time).ThenBy(best => best.Job).ToArray();
 
+        private DutyPlayerCounts CountDistinctPlayers(IEnumerable<DutyRecord> runs)
+        {
+            var local = objectTable.LocalPlayer?.Name.TextValue;
+            var players = runs.SelectMany(run => run.Party.Where(player =>
+                    !string.IsNullOrWhiteSpace(player.Name) && MatchesPlayerFilters(player) &&
+                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(run, player, local))))
+                .GroupBy(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World)).ToList();
+            return new DutyPlayerCounts(players.Count,
+                players.Count(group => group.Any(p => GetPlayerStatus(p) == "Sprout")),
+                players.Count(group => group.Any(IsMentor)),
+                players.Count(group => group.Any(MatchesEncounterTarget)), null);
+        }
+
         private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears, bool showJobBests)
         {
             var history = showFirstClears
@@ -602,13 +615,16 @@ namespace Noumenon
             {
                 var runs = group.Where(record => record.Completed).ToList();
                 var counts = runs.Select(GetDutyPlayerCounts).ToList();
+                var distinct = uniquePlayers ? CountDistinctPlayers(runs) : (DutyPlayerCounts?)null;
                 var visits = history?[group.Key] ?? Enumerable.Empty<DutyRecord>();
                 var first = visits.Where(run => run.Completed).MinBy(run => run.Timestamp);
                 return new DutyAnalysisRow(group.Key, group.Count(), runs.Count,
                     TotalKnownDeaths(counts.Select(count => count.Deaths)), AverageKnownDeathsPerRun(runs),
                     runs.Sum(record => record.WipeCount), runs.Count == 0 ? TimeSpan.Zero : TimeSpan.FromTicks((long)runs.Average(record => record.TimeInDuty.Ticks)),
-                    runs.Count(record => record.JoinedInProgress), counts.Sum(count => count.Sprouts),
-                    counts.Sum(count => count.Mentors), counts.Sum(count => count.Players), counts.Sum(count => count.TargetPlayers))
+                    runs.Count(record => record.JoinedInProgress), distinct?.Sprouts ?? counts.Sum(count => count.Sprouts),
+                    distinct?.Mentors ?? counts.Sum(count => count.Mentors),
+                    distinct?.Players ?? counts.Sum(count => count.Players),
+                    distinct?.TargetPlayers ?? counts.Sum(count => count.TargetPlayers))
                 {
                     JobBests = showJobBests ? BestTimesByJob(runs) : [],
                     FirstClear = first?.Timestamp.Add(first.TimeInDuty),
