@@ -217,6 +217,7 @@ namespace Noumenon.DutyTracking
         private void OnFrameworkUpdate(IFramework fw)
         {
             TraceQueue();
+            CheckQueueParty();
             if (!config.StorageAvailable)
                 return;
 
@@ -388,7 +389,6 @@ namespace Noumenon.DutyTracking
             currentStartedThisSession = true;
             recordCurrentNpcDuty = config.RecordNpcDuties;
             var dutyName = CapitalizeFirstLetter(duty.Name.ExtractText());
-            TraceQueueEntry(dutyName);
             var dutyType = DutyClassification.NormalizeType(duty.ContentType.Value.Name.ExtractText());
 
             if (DutyClassification.NamedType(dutyName) is { } namedType)
@@ -416,6 +416,7 @@ namespace Noumenon.DutyTracking
                 JoinedInProgress = true,
                 CheckpointUtc = DateTime.UtcNow
             };
+            TraceQueueEntry(dutyName);
             current.PvPMode = DutyClassification.Mode(current);
             ResetPullTracking();
 

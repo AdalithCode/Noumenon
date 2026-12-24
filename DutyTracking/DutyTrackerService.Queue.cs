@@ -24,6 +24,7 @@ public partial class DutyTrackerService
         if (queueTraceFailed) return;
         if (!clientState.IsLoggedIn)
         {
+            ClearPartyTrace();
             lastQueueState = ContentsFinderQueueState.None;
             observedRoulette = 0;
             acceptedRoulette = null;
@@ -32,14 +33,22 @@ public partial class DutyTrackerService
 
         try
         {
+            if (queueParty.Locked && queuePartyDuty == null && Environment.TickCount64 >= acceptedUntil) ClearPartyTrace();
             var finder = ContentsFinder.Instance();
             if (finder == null) return;
             ref var info = ref finder->QueueInfo;
-            if (ObserveQueue(info.QueueState, info.QueuedContentRouletteId))
-                LogQueueChange(info.QueueState, info.QueuedContentRouletteId);
+            var state = info.QueueState;
+            var id = info.QueuedContentRouletteId;
+            var changed = state != lastQueueState;
+            if (ObserveQueue(state, id))
+            {
+                if (changed) TraceQueueParty(state);
+                LogQueueChange(state, id);
+            }
         }
         catch (Exception ex)
         {
+            ClearPartyTrace();
             queueTraceFailed = true;
             acceptedRoulette = null;
             log.Warning($"Queue trace disabled: {ex.Message}");
@@ -90,6 +99,7 @@ public partial class DutyTrackerService
     {
         if (queueTraceFailed) return;
         var saved = acceptedRoulette;
+        BeginPartyCheck(saved.HasValue && Environment.TickCount64 < acceptedUntil);
         acceptedRoulette = null;
         try
         {
