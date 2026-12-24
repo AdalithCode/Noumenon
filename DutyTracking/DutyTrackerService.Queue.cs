@@ -1,6 +1,5 @@
 using FFXIVClientStructs.FFXIV.Client.Enums;
 using ContentsFinder = FFXIVClientStructs.FFXIV.Client.Game.UI.ContentsFinder;
-using Lumina.Excel.Sheets;
 
 namespace Noumenon.DutyTracking;
 
@@ -12,14 +11,7 @@ public partial class DutyTrackerService
     private long acceptedUntil;
     private bool queueTraceFailed;
 
-    private string RouletteLabel(byte id)
-    {
-        if (id == 0) return "no roulette ID";
-        return dataManager.GetExcelSheet<ContentRoulette>().TryGetRow(id, out var row)
-            ? $"{row.Name.ExtractText()} (ID {id})" : $"unknown roulette (ID {id})";
-    }
-
-    private unsafe void TraceQueue()
+    private unsafe void UpdateQueue()
     {
         if (queueTraceFailed) return;
         if (!clientState.IsLoggedIn)
@@ -40,18 +32,14 @@ public partial class DutyTrackerService
             var state = info.QueueState;
             var id = info.QueuedContentRouletteId;
             var changed = state != lastQueueState;
-            if (ObserveQueue(state, id))
-            {
-                if (changed) TraceQueueParty(state);
-                LogQueueChange(state, id);
-            }
+            if (ObserveQueue(state, id) && changed) UpdateQueueParty(state);
         }
         catch (Exception ex)
         {
             ClearPartyTrace();
             queueTraceFailed = true;
             acceptedRoulette = null;
-            log.Warning($"Queue trace disabled: {ex.Message}");
+            log.Warning($"Queue tracking disabled: {ex.Message}");
         }
     }
 
@@ -88,28 +76,10 @@ public partial class DutyTrackerService
         return true;
     }
 
-    private void LogQueueChange(ContentsFinderQueueState state, byte id)
-    {
-        var locked = acceptedRoulette is byte saved && Environment.TickCount64 < acceptedUntil
-            ? $" | locked: {RouletteLabel(saved)}" : "";
-        log.Information($"Queue trace | {state} | raw: {RouletteLabel(id)}{locked}");
-    }
-
-    private void TraceQueueEntry(string dutyName)
+    private void ApplyAcceptedQueue()
     {
         if (queueTraceFailed) return;
-        var saved = acceptedRoulette;
-        BeginPartyCheck(saved.HasValue && Environment.TickCount64 < acceptedUntil);
+        BeginPartyCheck(acceptedRoulette.HasValue && Environment.TickCount64 < acceptedUntil);
         acceptedRoulette = null;
-        try
-        {
-            var source = saved.HasValue && Environment.TickCount64 < acceptedUntil
-                ? RouletteLabel(saved.Value) : "unknown (no recent acceptance)";
-            log.Information($"Queue trace | entered {dutyName} | source: {source}");
-        }
-        catch (Exception ex)
-        {
-            log.Warning($"Queue trace unavailable: {ex.Message}");
-        }
     }
 }

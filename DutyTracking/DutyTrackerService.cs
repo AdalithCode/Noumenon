@@ -216,7 +216,7 @@ namespace Noumenon.DutyTracking
         }
         private void OnFrameworkUpdate(IFramework fw)
         {
-            TraceQueue();
+            UpdateQueue();
             if (queuePartyDuty != null && queuePartyDuty != current) ClearPartyTrace();
             if (!config.StorageAvailable)
                 return;
@@ -416,7 +416,7 @@ namespace Noumenon.DutyTracking
                 JoinedInProgress = true,
                 CheckpointUtc = DateTime.UtcNow
             };
-            TraceQueueEntry(dutyName);
+            ApplyAcceptedQueue();
             current.PvPMode = DutyClassification.Mode(current);
             ResetPullTracking();
 

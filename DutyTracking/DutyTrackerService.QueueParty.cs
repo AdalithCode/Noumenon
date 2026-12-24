@@ -23,67 +23,62 @@ public partial class DutyTrackerService
             Locked = Waiting = false;
         }
 
-        public string? Observe(ContentsFinderQueueState state, HashSet<ulong>? snapshot)
+        public void Observe(ContentsFinderQueueState state, HashSet<ulong>? snapshot)
         {
             if (state == ContentsFinderQueueState.Ready)
             {
                 Waiting = true;
                 Locked = false;
                 Members = snapshot;
-                return snapshot == null ? "party unavailable at pop" : $"captured {snapshot.Count} other player(s) at pop";
+                return;
             }
             if (state == ContentsFinderQueueState.Accepted)
             {
                 Locked = Waiting && Members != null;
                 Waiting = false;
-                return Locked ? $"locked {Members!.Count} other player(s)" : "accepted without a party snapshot";
+                return;
             }
-            if (state == ContentsFinderQueueState.InContent && Locked) return null;
-            if (!Waiting && !Locked) return null;
+            if (state == ContentsFinderQueueState.InContent && Locked) return;
+            if (!Waiting && !Locked) return;
             Clear();
-            return "queue ended or restarted, snapshot cleared";
         }
 
         public bool Contains(ulong id) => Locked && id != 0 && Members?.Contains(id) == true;
     }
 
-    private unsafe HashSet<ulong>? ReadQueueParty(out string detail)
+    private unsafe HashSet<ulong>? ReadQueueParty()
     {
-        detail = "character loading";
         if (!CanCheckDutyState()) return null;
-        detail = "already bound by duty";
         if (condition[ConditionFlag.BoundByDuty]) return null;
         var state = PlayerState.Instance();
-        detail = "local character ID missing";
         if (state == null || state->ContentId == 0) return null;
         var proxy = InfoProxyCrossRealm.Instance();
-        if (proxy == null) { detail = "party data unavailable"; return null; }
+        if (proxy == null) return null;
         if (proxy->IsInCrossRealmParty)
-            return ReadCrossWorldParty(ref *proxy, state->ContentId, out detail);
+            return ReadCrossWorldParty(ref *proxy, state->ContentId);
 
         var ids = new HashSet<ulong>();
         foreach (var member in partyList) ids.Add((ulong)member.ContentId);
-        detail = $"party list: {ids.Count}/{partyList.Length} distinct slots";
+
         if (ids.Count != partyList.Length) return null;
         if (partyList.IsAlliance)
             for (var i = 0; i < AllianceSlotCount; i++)
                 if (GetAllianceMember(i) is { } ally) ids.Add((ulong)ally.ContentId);
 
-        if (ids.Contains(0)) { detail += ", missing member ID"; return null; }
-        if (ids.Count > 0 && !ids.Remove(state->ContentId))
-        {
-            detail += ", local character missing";
-            return null;
-        }
+        return WithoutSelf(ids, state->ContentId);
+    }
+
+    private static HashSet<ulong>? WithoutSelf(HashSet<ulong> ids, ulong self)
+    {
+        if (ids.Contains(0) || (ids.Count > 0 && !ids.Remove(self))) return null;
         return ids;
     }
 
-    private static HashSet<ulong>? ReadCrossWorldParty(ref InfoProxyCrossRealm proxy, ulong self, out string detail)
+    private static HashSet<ulong>? ReadCrossWorldParty(ref InfoProxyCrossRealm proxy, ulong self)
     {
         var groups = proxy.CrossRealmGroups;
         var local = proxy.LocalPlayerGroupIndex;
-        detail = $"cross-world: local group {local}, reported groups {proxy.GroupCount}";
-        if (local >= groups.Length) { detail += ", invalid local group"; return null; }
+        if (local >= groups.Length) return null;
 
         var ids = new HashSet<ulong>();
         for (var i = 0; i < groups.Length; i++)
@@ -93,24 +88,18 @@ public partial class DutyTrackerService
             var count = group.GroupMemberCount;
             if (count == 0 && i != local) continue;
             var members = group.GroupMembers;
-            detail += $", group {i} has {count} slots";
             if (count == 0 || count > members.Length) return null;
             for (var j = 0; j < count; j++)
             {
                 var id = members[j].ContentId;
-                if (id == 0 || !ids.Add(id))
-                {
-                    detail += $", missing or duplicate ID in slot {j}";
-                    return null;
-                }
+                if (id == 0 || !ids.Add(id)) return null;
             }
-            if (i == local && !ids.Contains(self)) { detail += ", local character missing"; return null; }
+            if (i == local && !ids.Contains(self)) return null;
         }
-        ids.Remove(self);
-        return ids;
+        return WithoutSelf(ids, self);
     }
 
-    private void TraceQueueParty(ContentsFinderQueueState state)
+    private void UpdateQueueParty(ContentsFinderQueueState state)
     {
         if (partyTraceFailed) return;
         try
@@ -121,12 +110,8 @@ public partial class DutyTrackerService
 
             if (state is ContentsFinderQueueState.Pending or ContentsFinderQueueState.Queued or ContentsFinderQueueState.Ready)
                 queuePartyDuty = null;
-            var detail = "";
-            var snapshot = state == ContentsFinderQueueState.Ready ? ReadQueueParty(out detail) : null;
-            var message = queueParty.Observe(state, snapshot);
-            if (message == null) return;
-            var suffix = detail.Length > 0 ? $" | {detail}" : "";
-            log.Information($"Queue trace | party | {message}{suffix}");
+            var snapshot = state == ContentsFinderQueueState.Ready ? ReadQueueParty() : null;
+            queueParty.Observe(state, snapshot);
         }
         catch (Exception ex) { DisablePartyTrace(ex); }
     }
@@ -139,7 +124,7 @@ public partial class DutyTrackerService
             queueParty.Clear();
             return;
         }
-        if (current == null) return;
+        if (current == null) { queueParty.Clear(); return; }
         current.PremadeCount = queueParty.Members.Count;
         if (current.PremadeCount == 0)
         {
@@ -157,11 +142,7 @@ public partial class DutyTrackerService
         if (!IsQueuedTeammate(id) || FindPlayerSnapshot(name, world) is not { } player) return;
         player.QueuedTogether = true;
         queueParty.Members!.Remove(id);
-        if (queueParty.Members.Count == 0)
-        {
-            ClearPartyTrace();
-            log.Information($"Queue trace | party | matched all {current!.PremadeCount} queued teammates");
-        }
+        if (queueParty.Members.Count == 0) ClearPartyTrace();
     }
 
     private void ClearPartyTrace()
@@ -174,6 +155,6 @@ public partial class DutyTrackerService
     {
         ClearPartyTrace();
         partyTraceFailed = true;
-        log.Warning($"Queue trace | party check disabled: {ex.GetType().Name}");
+        log.Warning($"Queue party check disabled: {ex.GetType().Name}");
     }
 }
