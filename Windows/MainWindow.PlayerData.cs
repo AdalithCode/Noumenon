@@ -15,6 +15,7 @@ namespace Noumenon
         {
             public required List<DutyRecord> Records { get; init; }
             public required List<PlayerEncounter> Encounters { get; init; }
+            public int ExcludedPlayers { get; init; }
             public required PlayerOverview Overview { get; init; }
             public List<PeopleTableRow>? People { get; set; }
             public (int Column, int Direction)? PeopleSort { get; set; }
@@ -83,6 +84,7 @@ namespace Noumenon
                 EndDate = customEndDate.Date,
                 minimumEncounters,
                 uniquePlayers,
+                cutoff = excludeFrequentPlayers ? excludeAt : 0,
                 config.IncludeSelfInStatistics,
                 config.UseMostRecentPlayerRace,
                 config.AnonymousMode,
@@ -92,6 +94,44 @@ namespace Noumenon
                 EncounterTargetGender,
                 LocalPlayer = objectTable.LocalPlayer?.Name.TextValue
             });
+        }
+
+        private readonly Dictionary<(string Name, string World), int> lifetimeEncounters = new();
+        private (long Version, int Records, long Aliases, string? Local)? lifetimeKey;
+
+        private void RefreshLifetimeEncounters()
+        {
+            if (!excludeFrequentPlayers) return;
+            var history = config.History;
+            var local = objectTable.LocalPlayer?.Name.TextValue;
+            var key = (history.ChangeVersion, history.Records.Count, playerAliasVersion, local);
+            if (lifetimeKey == key) return;
+
+            lifetimeEncounters.Clear();
+            var seen = new HashSet<(string, string)>();
+            foreach (var record in history.Records)
+            {
+                seen.Clear();
+                foreach (var player in record.Party)
+                {
+                    if (string.IsNullOrWhiteSpace(player.Name) || IsRecordingPlayer(record, player, local)) continue;
+                    var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+                    if (seen.Add(identity))
+                        lifetimeEncounters[identity] = lifetimeEncounters.GetValueOrDefault(identity) + 1;
+                }
+            }
+            lifetimeKey = key;
+        }
+
+        private bool ExcludedFromStats(DutyRecord record, PartyMemberSnapshot player,
+            HashSet<(string, string)>? excluded = null)
+        {
+            if (!excludeFrequentPlayers) return false;
+            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+            if (lifetimeEncounters.GetValueOrDefault(identity) < excludeAt ||
+                IsRecordingPlayer(record, player, lifetimeKey?.Local)) return false;
+            excluded?.Add(identity);
+            return true;
         }
 
         private PlayerViewData GetPlayerViewData()
@@ -107,7 +147,12 @@ namespace Noumenon
                 return playerViewData;
 
             var records = FilterDutyRecords(now, applyPlayerFilters: false).ToList();
-            var encounters = GetMatchingPlayerEncounters(records);
+            var allEncounters = GetMatchingPlayerEncounters(records);
+            RefreshLifetimeEncounters();
+            var excluded = new HashSet<(string, string)>();
+            var encounters = excludeFrequentPlayers
+                ? allEncounters.Where(e => !ExcludedFromStats(e.Record, e.Player, excluded)).ToList()
+                : allEncounters;
             var matchingCounts = encounters.GroupBy(encounter => encounter.Record)
                 .ToDictionary(group => group.Key, group => group.Count());
             var orderedRecords = records.OrderBy(record => record.Timestamp).ToList();
@@ -124,7 +169,9 @@ namespace Noumenon
             playerViewData = new PlayerViewData
             {
                 Records = orderedRecords,
-                Encounters = encounters,
+                Encounters = allEncounters,
+                ExcludedPlayers = excluded.Count,
+                StatisticsEncounters = excludeFrequentPlayers ? encounters.OrderBy(e => e.Record.Timestamp).ToList() : null,
                 Overview = new PlayerOverview(
                     encounters.Select(encounter => PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World)).Distinct().Count(),
                     encounters.Count, matchingCounts.Count, currentDrought, longestDrought)

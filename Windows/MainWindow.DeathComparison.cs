@@ -59,7 +59,7 @@ public partial class MainWindow
                 if (Score(run, player) is not double score || score < 0 || role >= JobCatalog.Roles.Length ||
                     (!config.IncludeSelfInStatistics && IsRecordingPlayer(run, player, local))) continue;
                 var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-                if (!seen.Add(identity)) continue;
+                if (!seen.Add(identity) || ExcludedFromStats(run, player)) continue;
                 var key = (run.DutyName, role);
                 if (personal != null)
                 {

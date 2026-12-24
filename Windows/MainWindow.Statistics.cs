@@ -11,12 +11,19 @@ namespace Noumenon
         private static readonly string[] StatisticsCategories =
             ["Overview", "Your Jobs", "Party Composition", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
 
+        private void DrawExcludedCount(int count)
+        {
+            if (excludeFrequentPlayers)
+                ImGui.TextWrapped($"{count:N0} matching {(count == 1 ? "player" : "players")} excluded · {excludeAt}+ lifetime encounters");
+        }
+
         private void DrawStatisticsTab()
         {
             var data = GetPlayerViewData();
             try
             {
                 if (!ImGui.BeginChild("StatisticsContent", Vector2.Zero, false)) return;
+                DrawExcludedCount(data.ExcludedPlayers);
                 if (data.Records.Count == 0)
                 {
                     ImGui.TextWrapped("No completed duties with these filters.");

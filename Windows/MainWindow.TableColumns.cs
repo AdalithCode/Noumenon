@@ -444,13 +444,13 @@ namespace Noumenon
 
         private readonly record struct DutyPlayerCounts(int Players, int Sprouts, int Mentors, int TargetPlayers, int? Deaths);
 
-        private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record)
+        private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record, HashSet<(string, string)>? excluded = null)
         {
             var localName = objectTable.LocalPlayer?.Name.TextValue;
             var players = record.Party.Where(player =>
                 !string.IsNullOrWhiteSpace(player.Name) &&
                 (config.IncludeSelfInStatistics || !IsRecordingPlayer(record, player, localName)) &&
-                MatchesPlayerFilters(player)).ToList();
+                MatchesPlayerFilters(player) && (excluded == null || !ExcludedFromStats(record, player, excluded))).ToList();
             return new DutyPlayerCounts(players.Count,
                 players.Count(player => GetPlayerStatus(player) == "Sprout"),
                 players.Count(IsMentor), players.Count(MatchesEncounterTarget),

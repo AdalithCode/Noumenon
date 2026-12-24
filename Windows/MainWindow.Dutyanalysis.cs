@@ -25,6 +25,7 @@ namespace Noumenon
         {
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
+            public int ExcludedPlayers { get; init; }
             public List<DutyRecord> AllRuns { get; init; } = [];
             public DutyPage? Page { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
@@ -62,13 +63,16 @@ namespace Noumenon
                     group.Count(HasRecordedPvpResult),
                     group.Count(record => HasRecordedPvpResult(record) && record.PvPPlacement == 1))).ToList();
 
+            RefreshLifetimeEncounters();
+            var excluded = new HashSet<(string, string)>();
             dutyAnalysisData = new DutyAnalysisData(
                 allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
                 records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
                 records.Count(record => record.JoinedInProgress), mostCommon, heatmap,
-                BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests))
+                BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded))
             {
+                ExcludedPlayers = excluded.Count,
                 AllRuns = allRuns,
                 FullRuns = fullRuns,
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
@@ -101,6 +105,7 @@ namespace Noumenon
                     DrawDutyPage(data, selectedDutyPage);
                     return;
                 }
+                DrawExcludedCount(data.ExcludedPlayers);
                 if (data.TotalRuns == 0)
                 {
                     ImGui.TextWrapped("No duties with these filters.");
@@ -557,7 +562,8 @@ namespace Noumenon
             var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
             var deaths = record.Party
                 .Where(player => !string.IsNullOrWhiteSpace(player.Name) && MatchesPlayerFilters(player) &&
-                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(record, player, localPlayerName)))
+                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(record, player, localPlayerName)) &&
+                    !ExcludedFromStats(record, player))
                 .Select(player => EffectiveDeaths(record, player)).ToList();
             return deaths.Count > 0 && deaths.All(count => count.HasValue)
                 ? (double?)deaths.Sum(count => count.GetValueOrDefault()) : null;
@@ -597,7 +603,7 @@ namespace Noumenon
             var local = objectTable.LocalPlayer?.Name.TextValue;
             var players = runs.SelectMany(run => run.Party.Where(player =>
                     !string.IsNullOrWhiteSpace(player.Name) && MatchesPlayerFilters(player) &&
-                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(run, player, local))))
+                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(run, player, local)) && !ExcludedFromStats(run, player)))
                 .GroupBy(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World)).ToList();
             return new DutyPlayerCounts(players.Count,
                 players.Count(group => group.Any(p => GetPlayerStatus(p) == "Sprout")),
@@ -605,7 +611,8 @@ namespace Noumenon
                 players.Count(group => group.Any(MatchesEncounterTarget)), null);
         }
 
-        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears, bool showJobBests)
+        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears, bool showJobBests,
+            HashSet<(string, string)> excluded)
         {
             var history = showFirstClears
                 ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
@@ -614,7 +621,7 @@ namespace Noumenon
             return records.GroupBy(record => record.DutyName).OrderBy(group => group.Key).Select(group =>
             {
                 var runs = group.Where(record => record.Completed).ToList();
-                var counts = runs.Select(GetDutyPlayerCounts).ToList();
+                var counts = runs.Select(run => GetDutyPlayerCounts(run, excluded)).ToList();
                 var distinct = uniquePlayers ? CountDistinctPlayers(runs) : (DutyPlayerCounts?)null;
                 var visits = history?[group.Key] ?? Enumerable.Empty<DutyRecord>();
                 var first = visits.Where(run => run.Completed).MinBy(run => run.Timestamp);

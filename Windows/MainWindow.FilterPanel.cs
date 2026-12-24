@@ -9,6 +9,8 @@ namespace Noumenon
     {
         private bool filtersExpanded;
         private bool uniquePlayers;
+        private bool excludeFrequentPlayers;
+        private int excludeAt = 10;
         private bool favoritesOnly;
         private bool playersWithNotesOnly;
         private bool dutiesWithNotesOnly;
@@ -49,6 +51,8 @@ namespace Noumenon
             favoritesOnly = false;
             minimumEncounters = 1;
             uniquePlayers = false;
+            excludeFrequentPlayers = false;
+            excludeAt = 10;
             dutyHistoryFilter = null;
             dutyHistoryFullRunsOnly = false;
         }
@@ -72,6 +76,7 @@ namespace Noumenon
 
             var canCountPlayers = tab is "Statistics" or "Duty Analysis";
             if (canCountPlayers && uniquePlayers) activeCount++;
+            if (canCountPlayers && excludeFrequentPlayers) activeCount++;
             var countText = activeCount == 0 ? "No filters" : $"{activeCount} active";
             ImGui.SetNextItemOpen(filtersExpanded, ImGuiCond.Always);
             filtersExpanded = ImGui.CollapsingHeader($"Filters — {tab} ({countText})###GlobalFilters");
@@ -119,6 +124,17 @@ namespace Noumenon
                                             ImGui.SetTooltip("Count each player once per group or month. Average each player's stats first.\nDuty totals and personal stats stay the same.");
                                     }
                                     DrawPlayerFilters(encounterFilter);
+                                    if (canCountPlayers)
+                                    {
+                                        ImGui.Spacing();
+                                        ImGui.Checkbox("Exclude frequent players", ref excludeFrequentPlayers);
+                                        if (excludeFrequentPlayers)
+                                        {
+                                            ImGui.SetNextItemWidth(-1);
+                                            ImGui.SliderInt("##ExcludeAt", ref excludeAt, 2, 500, "%d+ encounters", ImGuiSliderFlags.AlwaysClamp);
+                                            ImGui.TextWrapped("Counts all saved duties, even outside your date filters. Your own character is exempt.");
+                                        }
+                                    }
                                 }
                             }
                             finally

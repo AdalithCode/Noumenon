@@ -180,6 +180,8 @@ namespace Noumenon
             selectedTimeRange = 0;
             minimumEncounters = 1;
             uniquePlayers = false;
+            excludeFrequentPlayers = false;
+            excludeAt = 10;
 
             IsOpen = true;
         }
