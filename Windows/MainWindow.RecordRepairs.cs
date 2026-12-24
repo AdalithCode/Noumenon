@@ -130,8 +130,8 @@ public partial class MainWindow
         bool Error(string message) { editError = message; return false; }
         if (draft.Party.Any(player => string.IsNullOrWhiteSpace(player.Name) || string.IsNullOrWhiteSpace(player.World)))
             return Error("Each player needs a name and home world. Remove any empty entries.");
-        if (draft.Party.Select(player => (player.Name, player.World)).Distinct().Count() != draft.Party.Count)
-            return Error("The same player and world are listed more than once.");
+        if (HasInvalidIdentities(draft))
+            return Error("Check for duplicate players or spaces around names and worlds.");
         if (string.IsNullOrWhiteSpace(draft.RecorderName) != string.IsNullOrWhiteSpace(draft.RecorderWorld))
             return Error("Enter both your character name and home world, or leave both blank.");
         var pvp = record.DutyType == "PvP";

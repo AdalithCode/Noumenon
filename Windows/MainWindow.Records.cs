@@ -393,7 +393,7 @@ namespace Noumenon
                                     ImGui.TextUnformatted(Counts(r).Players.ToString());
                                 if (SetConfiguredColumnIndex(12))
                                     ImGui.TextUnformatted(Counts(r).Deaths?.ToString() ?? "-");
-                                DrawTableCell(13, r.DutyType == "PvP" ? PvpPlacementLabel(r.PvPPlacement) : "-");
+                                DrawTableCell(13, r.DutyType == "PvP" ? PvpResultLabel(r, r.PvPPlacement) : "-");
                                 DrawTableCell(14, PvpRatePerMinute(r, RecorderPvpPlayer(r)?.PvPDamageDealt)?.ToString("N0") ?? "-");
                                 DrawTableCell(15, PvpRatePerMinute(r, RecorderPvpPlayer(r)?.PvPKills)?.ToString("N2") ?? "-");
                                 DrawTableCell(16, PvpRatePerMinute(r, RecorderPvpPlayer(r)?.PvPAssists)?.ToString("N2") ?? "-");
@@ -651,7 +651,7 @@ namespace Noumenon
                     if (inProgress) ImGui.TextUnformatted("Status: In progress");
                     else ImGui.Text($"Completed: {(r.Completed ? "Yes" : "No")}");
                     if (r.DutyType == "PvP")
-                        ImGui.Text($"Your team's placement: {PvpPlacementLabel(r.PvPPlacement)}");
+                        ImGui.Text($"Your team's result: {PvpResultLabel(r, r.PvPPlacement)}");
 
                     ImGui.Spacing();
                     ImGui.Separator();

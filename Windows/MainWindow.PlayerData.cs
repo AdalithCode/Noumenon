@@ -241,14 +241,17 @@ namespace Noumenon
         private (string Name, string World) StatisticsIdentity(PlayerEncounter encounter) =>
             PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
 
+        private static int? PveDeaths(PlayerEncounter e) =>
+            e.Record.DutyType == "PvP" ? null : e.Player.DeathCount;
+
         private PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, IEnumerable<PlayerEncounter> group)
         {
             var players = group.GroupBy(StatisticsIdentity).ToList();
-            var deaths = players.Average(player => player.Average(e => EffectiveDeaths(e.Record, e.Player)));
+            var deaths = players.Average(player => player.Average(PveDeaths));
             var pvp = players.Where(player => player.Any(e => e.Record.DutyType == "PvP"))
                 .Select(player => BuildPvpStatistics(player)).ToList();
             return new PlayerStatisticRow(key.Name, key.Detail, players.Count,
-                TotalKnownDeaths(group.Select(e => EffectiveDeaths(e.Record, e.Player))), deaths)
+                TotalKnownDeaths(group.Select(PveDeaths)), deaths)
             {
                 Pvp = new PvpStatistics
                 {
@@ -272,8 +275,8 @@ namespace Noumenon
                 ? UniqueStatistics(group.Key, group)
                 : new PlayerStatisticRow(
                 group.Key.Item1, group.Key.Item2, group.Count(),
-                TotalKnownDeaths(group.Select(encounter => EffectiveDeaths(encounter.Record, encounter.Player))),
-                group.Average(encounter => EffectiveDeaths(encounter.Record, encounter.Player)))
+                TotalKnownDeaths(group.Select(PveDeaths)),
+                group.Average(PveDeaths))
                 { Pvp = BuildPvpStatistics(group) });
 
             var result = statistic is PlayerStatistic.Status or PlayerStatistic.World or PlayerStatistic.Datacenter

@@ -72,6 +72,10 @@ public partial class MainWindow
                 : player.DeathCount.ToString(CultureInfo.InvariantCulture);
     }
 
+    private static bool HasInvalidIdentities(DutyRecord draft) =>
+        draft.Party.Any(p => p.Name != p.Name.Trim() || p.World != p.World.Trim()) ||
+        draft.Party.Select(p => (p.Name.ToUpperInvariant(), p.World.ToUpperInvariant())).Distinct().Count() != draft.Party.Count;
+
     private static void EditText(string label, string value, Action<string> update, int limit = 256)
     {
         if (ImGui.InputText(label, ref value, limit))
@@ -150,7 +154,7 @@ public partial class MainWindow
             var placement = draft.PvPPlacement ?? 0;
             string[] options = DutyClassification.Mode(draft) is PvP.PvpMode.CrystallineConflict or PvP.PvpMode.RivalWings
                 ? ["Unknown", "Win", "Loss"] : ["Unknown", "1st", "2nd", "3rd"];
-            if (ImGui.Combo("Your team's placement", ref placement, options, options.Length))
+            if (ImGui.Combo("Your team's result", ref placement, options, options.Length))
                 draft.PvPPlacement = placement == 0 ? null : placement;
         }
         if (EditShows("pvpPlacement") || EditablePvpScores.Any(EditShowsScore) || EditShows("deaths") || EditShows("completed"))
@@ -256,8 +260,11 @@ public partial class MainWindow
         }
         if (EditShows("players") && draft.Party.Any(p => string.IsNullOrWhiteSpace(p.Name)))
             return Error("Each player needs a name, or remove the empty player.");
-        if (EditShows("players") && draft.Party.Select(p => (p.Name, p.World)).Distinct().Count() != draft.Party.Count)
-            return Error("The same player and world are listed more than once.");
+        if (EditShows("players") && draft.Party.Any(p => string.IsNullOrWhiteSpace(p.World) &&
+            !recordToEdit.Party.Any(old => old.Name == p.Name && old.World == p.World)))
+            return Error("Enter a home world for each new or renamed player.");
+        if (EditShows("players") && HasInvalidIdentities(draft))
+            return Error("Check for duplicate players or spaces around names and worlds.");
         if (EditShows("pvpPlacement") && draft.DutyType == "PvP" && draft.PvPPlacement == 3 &&
             DutyClassification.Mode(draft) is PvP.PvpMode.CrystallineConflict or PvP.PvpMode.RivalWings)
             return Error("Crystalline Conflict and Rival Wings results must be a win or a loss.");

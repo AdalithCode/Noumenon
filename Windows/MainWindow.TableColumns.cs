@@ -34,7 +34,7 @@ namespace Noumenon
                 new("wipes", "Wipes"), new("lalafell", "Lalafell"), new("completed", "Completed"),
                 new("sprouts", "Sprouts seen", false), new("mentors", "Mentors seen", false),
                 new("players", "Players seen", false), new("deaths", "Known deaths", false),
-                new("pvpPlacement", "PvP placement", false), new("pvpDamage", "Your PvP damage", false),
+                new("pvpPlacement", "PvP result", false), new("pvpDamage", "Your PvP damage", false),
                 new("pvpKills", "Your PvP kills", false), new("pvpAssists", "Your PvP assists", false), ..PvpSupportColumns(),
                 PvpDamagePerMinuteColumn("Your PvP damage / min"), ..PvpSupportRateColumns("Your PvP damage taken / min", "Your PvP healing / min"),
                 PvpDeathsPerMinuteColumn(), new("queue", "Queue", false)
@@ -90,8 +90,8 @@ namespace Noumenon
         private static TableColumnOption[] StatisticColumns(string name, bool percentage = false) =>
         [
             new("group", name, Required: true), new("detail", "Gender", Required: true),
-            new("seen", "Encounters"), new("deaths", "Known deaths", !percentage),
-            new("average", "Deaths / encounter"), new("percentage", "Percentage", percentage), ..PvpStatisticColumns(averages: true)
+            new("seen", "Encounters"), new("deaths", "PvE deaths", !percentage),
+            new("average", "PvE deaths / encounter"), new("percentage", "Percentage", percentage), ..PvpStatisticColumns(averages: true)
         ];
 
         private static string StatisticTableKey(PlayerStatistic statistic) =>
@@ -116,8 +116,8 @@ namespace Noumenon
             if (uniquePlayers && table.StartsWith("Statistics:", StringComparison.Ordinal))
             {
                 if (column.Id == "seen") return "Players";
-                if (column.Id == "average") return "Avg deaths";
-                if (column.Id == "deaths") return "Total deaths";
+                if (column.Id == "average") return "Avg PvE deaths";
+                if (column.Id == "deaths") return "Total PvE deaths";
             }
             if (table == "Familiar Players")
             {
@@ -337,6 +337,7 @@ namespace Noumenon
                 "Mentors seen" => "Mentors\nseen",
                 "Players seen" => "Players\nseen",
                 _ when label == $"{EncounterTargetLabel} seen" => $"{EncounterTargetLabel}\nseen",
+                "PvE deaths / encounter" => "PvE deaths /\nencounter",
                 "Known deaths" => "Known\ndeaths",
                 "Average time" => "Average\ntime",
                 _ => label

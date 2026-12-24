@@ -189,7 +189,10 @@ public partial class MainWindow
     }
 
     private static string PvpPlayerResultLabel(DutyRecord record, PartyMemberSnapshot player) =>
-        DutyClassification.Mode(record) == PvpMode.Frontline ? PvpPlacementLabel(player.PvPPlacement) : player.PvPPlacement switch
+        PvpResultLabel(record, player.PvPPlacement);
+
+    private static string PvpResultLabel(DutyRecord record, int? placement) =>
+        DutyClassification.Mode(record) == PvpMode.Frontline ? PvpPlacementLabel(placement) : placement switch
         {
             1 => "Win", 2 => "Loss", _ => "Unknown"
         };
