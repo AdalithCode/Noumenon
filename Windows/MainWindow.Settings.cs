@@ -383,6 +383,8 @@ namespace Noumenon
             ClearFilters();
             filtersExpanded = false;
             selectedHeatmapMetric = 0;
+            queueMinimum = 1;
+            queueView = queueMetric = 0;
             recordsCategory = null;
             recordsCategoryApplied = false;
             summaryCategory = null;
@@ -628,6 +630,7 @@ namespace Noumenon
         private void DrawAppearanceSettings()
         {
             DrawThemeSettings();
+            DrawPerformanceSettings();
             if (!ImGui.TreeNodeEx("Custom colors", ImGuiTreeNodeFlags.SpanAvailWidth)) return;
             BeginSettingsOutline();
             try { DrawCustomColorSettings(); }

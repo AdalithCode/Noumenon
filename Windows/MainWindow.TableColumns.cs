@@ -117,7 +117,7 @@ namespace Noumenon
             {
                 if (column.Id == "seen") return "Players";
                 if (column.Id == "average") return "Avg PvE deaths";
-                if (column.Id == "deaths") return "Total PvE deaths";
+                if (column.Id == "deaths") return "PvE deaths";
             }
             if (table == "Familiar Players")
             {
@@ -337,7 +337,6 @@ namespace Noumenon
                 "Mentors seen" => "Mentors\nseen",
                 "Players seen" => "Players\nseen",
                 _ when label == $"{EncounterTargetLabel} seen" => $"{EncounterTargetLabel}\nseen",
-                "PvE deaths / encounter" => "PvE deaths /\nencounter",
                 "Known deaths" => "Known\ndeaths",
                 "Average time" => "Average\ntime",
                 _ => label
@@ -407,7 +406,8 @@ namespace Noumenon
             {
                 if (!SetConfiguredColumnIndex(i))
                     continue;
-                var header = TableHeaderLabel(labels[i], ImGui.GetContentRegionAvail().X);
+                var header = table.StartsWith("Statistics:", StringComparison.Ordinal) && columns[i].Id == "average"
+                    ? "PvE avg." : TableHeaderLabel(labels[i], ImGui.GetContentRegionAvail().X);
                 headerLines = Math.Max(headerLines, header.Count(character => character == '\n') + 1);
                 ImGui.TableHeader(header);
                 if (ImGui.IsItemHovered())
@@ -415,6 +415,9 @@ namespace Noumenon
                         ? "Score divided by recorded duty minutes, including waiting time. Groups combine each player's score and time. Click to sort."
                         : columns[i].Id switch
                         {
+                            "average" when table.StartsWith("Statistics:", StringComparison.Ordinal) => uniquePlayers
+                                ? "Average PvE deaths per encounter, weighted equally per player."
+                                : "Average deaths per PvE encounter. PvP matches are excluded.",
                             "bestByJob" => "Fastest full PvE clear with these filters. Hover over a time to see each job. Click to sort.",
                             "firstClear" => "First recorded PvE clear across all dates and jobs, regardless of filters.",
                             "runsToFirstClear" => "All recorded PvE visits through your first clear, including the clear. Each visit counts once.",

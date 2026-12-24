@@ -43,6 +43,9 @@ namespace MentorRouletteTracker
         public Dictionary<string, HashSet<string>> TableColumns { get; set; } = new();
         public Dictionary<string, List<string>> TableColumnOrder { get; set; } = new();
         public uint? WindowBackgroundColor { get; set; }
+        public bool ColorPerformance { get; set; } = true;
+        public bool AccessiblePerformanceColors { get; set; }
+        public int PerformanceMinimum { get; set; } = 20;
         public string? AppearanceTheme { get; set; }
         public uint? PanelBackgroundColor { get; set; }
         public uint? TableHeaderBackgroundColor { get; set; }

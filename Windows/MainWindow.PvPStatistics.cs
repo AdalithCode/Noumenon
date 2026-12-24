@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using Noumenon.DutyTracking;
 using Noumenon.PvP;
 
@@ -5,8 +6,22 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
+    private readonly record struct PvpSampleCounts(int Damage, int Kills, int Assists, int Results, int Healing, int Deaths)
+    {
+        public static PvpSampleCounts ForPlayers(List<PvpStatistics> players) => new(
+            players.Count(p => p.DamagePerMinute.HasValue), players.Count(p => p.KillsPerMinute.HasValue),
+            players.Count(p => p.AssistsPerMinute.HasValue), players.Count(p => p.WinRate.HasValue),
+            players.Count(p => p.HealingPerMinute.HasValue), players.Count(p => p.DeathsPerMinute.HasValue));
+
+        public int ForColumn(int index) => index switch
+        {
+            0 => Damage, 1 => Kills, 2 => Assists, 5 => Results, 13 => Healing, 17 => Deaths, _ => 0
+        };
+    }
+
     private sealed class PvpStatistics
     {
+        public PvpSampleCounts Samples { get; init; }
         public long? Damage { get; init; }
         public double? DamagePerMinute { get; init; }
         public double? DamageTakenPerMinute { get; init; }
@@ -42,13 +57,18 @@ public partial class MainWindow
     private static bool HasPvpResult(PlayerEncounter encounter) => encounter.Record.DutyType == "PvP" &&
         PvpMatchResult.IsValidPlacement(DutyClassification.Mode(encounter.Record), encounter.Player.PvPPlacement);
 
-    private static PvpStatistics BuildPvpStatistics(IEnumerable<PlayerEncounter> encounters)
+    private static PvpStatistics BuildPvpStatistics(IEnumerable<PlayerEncounter> encounters, bool countSamples = false)
     {
         var pvp = encounters.Where(encounter => encounter.Record.DutyType == "PvP").ToList();
         var results = pvp.Where(HasPvpResult).ToList();
         var frontline = results.Where(encounter => DutyClassification.Mode(encounter.Record) == PvpMode.Frontline).ToList();
+        int Samples(Func<PartyMemberSnapshot, long?> score) =>
+            pvp.Count(e => e.Record.TimeInDuty > TimeSpan.Zero && score(e.Player) is >= 0);
         return new PvpStatistics
         {
+            Samples = countSamples ? new(Samples(p => p.PvPDamageDealt), Samples(p => p.PvPKills),
+                Samples(p => p.PvPAssists), results.Count, Samples(p => p.PvPHealingDone),
+                Samples(p => p.PvPScoreboardDeaths)) : default,
             Damage = SumPvpScores(pvp.Select(encounter => encounter.Player.PvPDamageDealt)),
             DamagePerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPDamageDealt),
             DamageTakenPerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPDamageTaken),
@@ -181,11 +201,19 @@ public partial class MainWindow
         _ => "-"
     };
 
-    private void DrawPvpStatisticCells(int start, PvpStatistics stats, bool includeScores = true, bool averages = false)
+    private void DrawPvpStatisticCells(int start, PvpStatistics stats, bool includeScores = true, PvpStatistics? baseline = null, string unit = "runs")
     {
         var first = includeScores ? 0 : 3;
         for (var index = first; index < 18; index++)
-            DrawTableCell(start + index - first, PvpTableStatisticText(stats, index));
+        {
+            var column = start + index - first;
+            if (!SetConfiguredColumnIndex(column)) continue;
+            var text = PvpTableStatisticText(stats, index);
+            if (baseline != null && stats.Samples.ForColumn(index) is > 0 and var samples)
+                PerformanceText(text, PvpTableStatisticValue(stats, index) as double?,
+                    PvpTableStatisticValue(baseline, index) as double?, samples, index == 17, unit, index == 5);
+            else ImGui.TextUnformatted(text);
+        }
     }
 
     private static string PvpPlayerResultLabel(DutyRecord record, PartyMemberSnapshot player) =>

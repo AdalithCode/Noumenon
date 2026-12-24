@@ -28,7 +28,7 @@ public partial class MainWindow
     }
 
     private sealed record QueueBreakdown(QueueGroup[] Groups, QueueGroup[] Sizes, QueueGroup[] Teammates,
-        QueueGroup[] Exact, int Unknown, int Partial)
+        QueueGroup[] Exact, QueueGroup Overall, int Unknown, int Partial)
     {
         private (int View, QueueMetric Metric, int Minimum)? sortKey;
         private QueueGroup[] sorted = [];
@@ -96,7 +96,7 @@ public partial class MainWindow
             .ThenBy(g => g.Key.Name).ThenBy(g => g.Key.World)
             .Select(g => QueueStats(DisplayPlayerIdentity(g.Key.Name, g.Key.World), g.Select(e => e.Run))).ToArray();
         return new([QueueStats("Solo", known.Where(r => r.PremadeCount == 0)), QueueStats("Premade", premade)],
-            sizes, teammates, exact, records.Count - known.Count, parties.Count(p => p.Group == null));
+            sizes, teammates, exact, QueueStats("All known", known), records.Count - known.Count, parties.Count(p => p.Group == null));
     }
 
     private void DrawQueueGroups(DutyAnalysisData data)
@@ -120,8 +120,8 @@ public partial class MainWindow
         var solo = stats.Groups[0].Get(metric);
         if (queueView == 0)
         {
-            DrawQueueTable("Queue", stats.Groups, metric, solo);
-            DrawQueueOverview(stats.Groups);
+            DrawQueueTable("Queue", stats.Groups, metric, solo, stats.Overall.Get(metric));
+            DrawQueueOverview(stats.Groups, stats.Overall);
         }
         else
         {
@@ -130,7 +130,7 @@ public partial class MainWindow
             queueMinimum = Math.Clamp(queueMinimum, 1, 99999);
             var rows = stats.Ranked(queueView, metric, queueMinimum);
             if (rows.Length == 0) ImGui.TextWrapped("No groups with enough data for this stat.");
-            else DrawQueueTable(QueueViews[queueView], rows, metric, solo);
+            else DrawQueueTable(QueueViews[queueView], rows, metric, solo, stats.Overall.Get(metric));
             if (queueView == 1 && stats.Partial > 0)
                 ImGui.TextWrapped($"{stats.Partial:N0} runs left out because a teammate is missing.");
             if (queueView == 2) ImGui.TextWrapped("Includes every run with that teammate, even in larger groups.");
@@ -145,7 +145,7 @@ public partial class MainWindow
         });
     }
 
-    private void DrawQueueOverview(QueueGroup[] rows)
+    private void DrawQueueOverview(QueueGroup[] rows, QueueGroup overall)
     {
         if (ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 28) return;
         ImGui.Spacing();
@@ -165,8 +165,8 @@ public partial class MainWindow
                 {
                     ImGui.TableNextColumn();
                     var sample = row.Get(metric);
-                    ImGui.TextUnformatted(QueueText(metric, sample.Value));
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{sample.Samples:N0} runs with data");
+                    PerformanceText(QueueText(metric, sample.Value), sample.Value, overall.Get(metric).Value,
+                        sample.Samples, LowerQueueMetric(metric), "runs", metric != QueueMetric.Wipes);
                 }
             }
         }
@@ -186,7 +186,7 @@ public partial class MainWindow
         });
     }
 
-    private void DrawQueueTable(string label, QueueGroup[] rows, QueueMetric metric, QueueValue solo)
+    private void DrawQueueTable(string label, QueueGroup[] rows, QueueMetric metric, QueueValue solo, QueueValue overall)
     {
         var compare = metric is not (QueueMetric.Runs or QueueMetric.Hours);
         ImGui.Spacing();
@@ -210,7 +210,11 @@ public partial class MainWindow
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(metric == QueueMetric.Runs ? row.Runs > 0 ? row.Last.ToString("yyyy-MM-dd") : "—" : sample.Samples.ToString("N0"));
                 ImGui.TableNextColumn();
-                ImGui.TextUnformatted(QueueText(metric, sample.Value));
+                var average = metric is QueueMetric.Runs or QueueMetric.Hours or QueueMetric.Taken or QueueMetric.BestTime
+                    ? null : overall.Value;
+                PerformanceText(QueueText(metric, sample.Value), sample.Value, average, sample.Samples,
+                    LowerQueueMetric(metric), "runs", metric is QueueMetric.WinRate or QueueMetric.Completion,
+                    QueueText(metric, average));
                 if (!compare) continue;
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(row.Label == "Solo" ? "—" : QueueText(metric, sample.Value - solo.Value, true));

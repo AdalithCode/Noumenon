@@ -28,6 +28,7 @@ namespace Noumenon
             public readonly Dictionary<Metric, Dictionary<(string Duty, int Role), double>> ComparisonRates = new();
             public readonly Dictionary<(PlayerStatistic, Metric), List<ComparisonRow>> Comparisons = new();
             public readonly Dictionary<PlayerStatistic, MonthlyChart> Monthly = new();
+            public readonly Dictionary<PlayerStatistic, PlayerStatisticRow> Averages = new();
             public readonly Dictionary<PlayerStatistic, List<PlayerStatisticRow>> Statistics = new();
             public readonly Dictionary<PlayerStatistic, (int Column, bool Ascending, List<PlayerStatisticRow> Rows)> StatisticsSort = new();
         }
@@ -50,6 +51,7 @@ namespace Noumenon
         private sealed record PlayerStatisticRow(
             string Name, string Detail, int Seen, int? Deaths, double? AverageDeaths)
         {
+            public int PveSamples { get; init; }
             public PvpStatistics Pvp { get; init; } = new();
         }
 
@@ -253,8 +255,10 @@ namespace Noumenon
             return new PlayerStatisticRow(key.Name, key.Detail, players.Count,
                 TotalKnownDeaths(group.Select(PveDeaths)), deaths)
             {
+                PveSamples = players.Count(p => p.Any(e => PveDeaths(e).HasValue)),
                 Pvp = new PvpStatistics
                 {
+                    Samples = PvpSampleCounts.ForPlayers(pvp),
                     PlayerWinRate = pvp.Average(p => p.WinRate),
                     KillsPerMinute = pvp.Average(p => p.KillsPerMinute),
                     DeathsPerMinute = pvp.Average(p => p.DeathsPerMinute),
@@ -271,13 +275,18 @@ namespace Noumenon
             if (data.Statistics.TryGetValue(statistic, out var cached))
                 return cached;
 
-            var rows = GroupStatistics(data, statistic).Select(group => uniquePlayers
-                ? UniqueStatistics(group.Key, group)
-                : new PlayerStatisticRow(
-                group.Key.Item1, group.Key.Item2, group.Count(),
-                TotalKnownDeaths(group.Select(PveDeaths)),
-                group.Average(PveDeaths))
-                { Pvp = BuildPvpStatistics(group) });
+            PlayerStatisticRow Stats((string, string) key, IEnumerable<PlayerEncounter> group) => uniquePlayers
+                ? UniqueStatistics(key, group)
+                : new PlayerStatisticRow(key.Item1, key.Item2, group.Count(),
+                    TotalKnownDeaths(group.Select(PveDeaths)), group.Average(PveDeaths))
+                {
+                    PveSamples = group.Count(e => PveDeaths(e).HasValue),
+                    Pvp = BuildPvpStatistics(group, countSamples: true)
+                };
+
+            var groups = GroupStatistics(data, statistic).ToList();
+            var rows = groups.Select(group => Stats(group.Key, group));
+            data.Averages[statistic] = Stats(("", ""), groups.SelectMany(group => group).ToList());
 
             var result = statistic is PlayerStatistic.Status or PlayerStatistic.World or PlayerStatistic.Datacenter
                 ? rows.OrderByDescending(row => row.Seen).ToList()

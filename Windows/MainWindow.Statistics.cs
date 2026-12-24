@@ -229,6 +229,8 @@ namespace Noumenon
                 return;
             }
 
+            var average = data.Averages[statistic];
+            var unit = uniquePlayers ? "players" : "encounters";
             var key = StatisticTableKey(statistic);
             var detail = statistic == PlayerStatistic.RaceAndGender;
             var total = rows.Sum(row => row.Seen);
@@ -254,9 +256,10 @@ namespace Noumenon
                         DrawTableCell(1, row.Detail);
                         DrawTableCell(2, row.Seen.ToString());
                         DrawTableCell(3, row.Deaths?.ToString() ?? "-");
-                        DrawTableCell(4, row.AverageDeaths?.ToString("F2") ?? "-");
+                        PerformanceCell(4, row.AverageDeaths?.ToString("F2") ?? "-", row.AverageDeaths,
+                            average.AverageDeaths, row.PveSamples, lower: true, unit: unit);
                         DrawTableCell(5, $"{(double)row.Seen / total * 100:F1}%");
-                        DrawPvpStatisticCells(6, row.Pvp, averages: true);
+                        DrawPvpStatisticCells(6, row.Pvp, baseline: average.Pvp, unit: unit);
                     }
                 }
                 finally

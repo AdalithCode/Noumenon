@@ -25,6 +25,9 @@ namespace Noumenon
         {
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
+            public PvpStatistics? PvpBaseline { get; set; }
+            public double? PveWipes { get; init; }
+            public double? PveCompletion { get; init; }
             public QueueBreakdown? Queues { get; set; }
             public int ExcludedPlayers { get; init; }
             public List<DutyRecord> AllRuns { get; init; } = [];
@@ -73,6 +76,8 @@ namespace Noumenon
                 records.Count(record => record.JoinedInProgress), mostCommon, heatmap,
                 BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded))
             {
+                PveWipes = records.Where(r => r.DutyType != "PvP").Average(r => (double?)r.WipeCount),
+                PveCompletion = allRuns.Where(r => r.DutyType != "PvP").Average(r => r.Completed ? (double?)100 : 0),
                 ExcludedPlayers = excluded.Count,
                 AllRuns = allRuns,
                 FullRuns = fullRuns,
@@ -582,6 +587,7 @@ namespace Noumenon
             string Duty, int TotalRuns, int Runs, int? Deaths, double? AverageDeaths, int TotalWipes,
             TimeSpan AverageTime, int InProgress, int Sprouts, int Mentors, int Players, int TargetPlayers)
         {
+            public bool IsPvp { get; init; }
             public JobBest[] JobBests { get; init; } = [];
             public DateTime? FirstClear { get; init; }
             public int? RunsToFirstClear { get; init; }
@@ -639,13 +645,14 @@ namespace Noumenon
                     distinct?.Players ?? counts.Sum(count => count.Players),
                     distinct?.TargetPlayers ?? counts.Sum(count => count.TargetPlayers))
                 {
+                    IsPvp = group.First().DutyType == "PvP",
                     JobBests = showJobBests ? BestTimesByJob(runs) : [],
                     FirstClear = first?.Timestamp.Add(first.TimeInDuty),
                     RunsToFirstClear = first == null ? null : 1 + visits.Count(run => run.Timestamp < first.Timestamp),
                     Pvp = BuildPvpStatistics(runs.Where(record => record.DutyType == "PvP")
                         .Select(record => (Record: record, Player: RecorderPvpPlayer(record)))
                         .Where(entry => entry.Player != null)
-                        .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! }))
+                        .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! }), countSamples: true)
                 };
             }).ToList();
         }
@@ -685,6 +692,9 @@ namespace Noumenon
         private void DrawDutySpecificDetails(DutyAnalysisData data)
         {
             var stats = data.Rows;
+            data.PvpBaseline ??= BuildPvpStatistics(data.AllRuns.Where(r => r.Completed && r.DutyType == "PvP")
+                .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(e => e.Player != null)
+                .Select(e => new PlayerEncounter { Record = e.Run, Player = e.Player! }));
             DrawSectionHeading("Stats by duty");
             ImGui.PushTextWrapPos();
             try
@@ -727,7 +737,8 @@ namespace Noumenon
                                 ImGui.SetTooltip($"View {row.Duty}");
                         }
                         DrawTableCell(1, row.Runs.ToString());
-                        DrawTableCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})");
+                        PerformanceCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})",
+                            row.CompletionRate, row.IsPvp ? null : data.PveCompletion, row.TotalRuns, percent: true);
                         DrawTableCell(31, row.FirstClear?.ToString("yyyy-MM-dd") ?? "-");
                         DrawTableCell(32, row.RunsToFirstClear?.ToString() ?? "-");
                         if (SetConfiguredColumnIndex(33))
@@ -745,14 +756,15 @@ namespace Noumenon
                         DrawTableCell(2, row.Deaths?.ToString() ?? "-");
                         DrawTableCell(3, row.AverageDeaths?.ToString("F2") ?? "-");
                         DrawTableCell(4, row.TotalWipes.ToString());
-                        DrawTableCell(5, row.WipesPerRun.ToString("F2"));
+                        PerformanceCell(5, row.WipesPerRun.ToString("F2"), row.WipesPerRun,
+                            row.IsPvp ? null : data.PveWipes, row.Runs, lower: true);
                         DrawTableCell(6, FormatDuration(row.AverageTime));
                         DrawTableCell(7, row.InProgress.ToString());
                         DrawTableCell(8, row.Sprouts.ToString());
                         DrawTableCell(9, row.Mentors.ToString());
                         DrawTableCell(10, row.Players.ToString());
                         DrawTableCell(11, row.TargetPlayers.ToString());
-                        DrawPvpStatisticCells(12, row.Pvp);
+                        DrawPvpStatisticCells(12, row.Pvp, baseline: data.PvpBaseline);
                     }
                 }
                 finally
