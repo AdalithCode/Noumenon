@@ -217,7 +217,7 @@ namespace Noumenon.DutyTracking
         private void OnFrameworkUpdate(IFramework fw)
         {
             TraceQueue();
-            CheckQueueParty();
+            if (queuePartyDuty != null && queuePartyDuty != current) ClearPartyTrace();
             if (!config.StorageAvailable)
                 return;
 
@@ -492,7 +492,7 @@ namespace Noumenon.DutyTracking
                 if (string.IsNullOrWhiteSpace(name) ||
                     (name == localPlayerName &&
                      member.World.RowId == localPlayer.HomeWorld.RowId) ||
-                    member.GameObject == null)
+                    (member.GameObject == null && !IsQueuedTeammate((ulong)member.ContentId)))
                     continue;
 
                 ProcessPartyMember(member);
@@ -604,13 +604,13 @@ namespace Noumenon.DutyTracking
         private void ProcessPartyMember(IPartyMember member)
         {
             var name = member.Name.TextValue;
-            if (string.IsNullOrWhiteSpace(name))
+            if (string.IsNullOrWhiteSpace(name) || !member.World.IsValid || member.World.RowId == 0)
                 return;
 
             var race = "Unknown";
             var gender = "Unknown";
             var status = "Unknown";
-            var job = member.ClassJob.Value.Abbreviation.ExtractText();
+            var job = member.ClassJob.IsValid ? member.ClassJob.Value.Abbreviation.ExtractText() : "Unknown";
             var world = member.World.Value.Name.ExtractText();
             var gameObject = member.GameObject;
             if (gameObject is ICharacter character)
@@ -622,6 +622,7 @@ namespace Noumenon.DutyTracking
             }
 
             ProcessPlayer(name, job, race, gender, world, status);
+            MarkQueuedTeammate((ulong)member.ContentId, name, world);
             MarkPvpTeammate(name, world);
         }
 

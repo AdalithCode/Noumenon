@@ -9,8 +9,6 @@ public partial class DutyTrackerService
 {
     private readonly QueuePartyTrace queueParty = new();
     private DutyRecord? queuePartyDuty;
-    private long nextPartyCheck;
-    private long partyCheckDeadline;
     private bool partyTraceFailed;
 
     private sealed class QueuePartyTrace
@@ -46,8 +44,7 @@ public partial class DutyTrackerService
             return "queue ended or restarted, snapshot cleared";
         }
 
-        public HashSet<ulong>? Match(IEnumerable<ulong> roster) =>
-            Locked && Members != null ? roster.Where(Members.Contains).ToHashSet() : null;
+        public bool Contains(ulong id) => Locked && id != 0 && Members?.Contains(id) == true;
     }
 
     private unsafe HashSet<ulong>? ReadQueueParty(out string detail)
@@ -60,7 +57,8 @@ public partial class DutyTrackerService
         detail = "local character ID missing";
         if (state == null || state->ContentId == 0) return null;
         var proxy = InfoProxyCrossRealm.Instance();
-        if (proxy != null && proxy->IsInCrossRealmParty)
+        if (proxy == null) { detail = "party data unavailable"; return null; }
+        if (proxy->IsInCrossRealmParty)
             return ReadCrossWorldParty(ref *proxy, state->ContentId, out detail);
 
         var ids = new HashSet<ulong>();
@@ -141,43 +139,29 @@ public partial class DutyTrackerService
             queueParty.Clear();
             return;
         }
-        queuePartyDuty = current;
-        nextPartyCheck = Environment.TickCount64 + 3000;
-        partyCheckDeadline = nextPartyCheck + 12000;
-    }
-
-    private void CheckQueueParty()
-    {
-        if (queuePartyDuty == null) return;
-        if (current != queuePartyDuty)
+        if (current == null) return;
+        current.PremadeCount = queueParty.Members.Count;
+        if (current.PremadeCount == 0)
         {
-            ClearPartyTrace();
+            queueParty.Clear();
             return;
         }
-        var now = Environment.TickCount64;
-        if (now < nextPartyCheck) return;
-        nextPartyCheck = now + 1000;
-        try
-        {
-            var roster = new Dictionary<ulong, string>();
-            foreach (var member in partyList)
-                roster[(ulong)member.ContentId] = member.Name.TextValue;
-            if (partyList.IsAlliance)
-                for (var i = 0; i < AllianceSlotCount; i++)
-                    if (GetAllianceMember(i) is { } ally) roster[(ulong)ally.ContentId] = ally.Name.TextValue;
+        queuePartyDuty = current;
+    }
 
-            var matches = queueParty.Match(roster.Keys);
-            if (matches == null) return;
-            var expected = queueParty.Members!.Count;
-            if (matches.Count < expected && now < partyCheckDeadline) return;
-            var names = config.AnonymousMode || matches.Count == 0 ? ""
-                : $" | queued with: {string.Join(", ", matches.Select(id => roster[id]))}";
-            var result = expected == 0 ? "no other players observed before entry"
-                : $"matched {matches.Count}/{expected}" + (matches.Count < expected ? " (incomplete)" : "");
-            log.Information($"Queue trace | party | {result}{names}");
+    private bool IsQueuedTeammate(ulong id) =>
+        queuePartyDuty != null && queuePartyDuty == current && queueParty.Contains(id);
+
+    private void MarkQueuedTeammate(ulong id, string name, string world)
+    {
+        if (!IsQueuedTeammate(id) || FindPlayerSnapshot(name, world) is not { } player) return;
+        player.QueuedTogether = true;
+        queueParty.Members!.Remove(id);
+        if (queueParty.Members.Count == 0)
+        {
             ClearPartyTrace();
+            log.Information($"Queue trace | party | matched all {current!.PremadeCount} queued teammates");
         }
-        catch (Exception ex) { DisablePartyTrace(ex); }
     }
 
     private void ClearPartyTrace()
