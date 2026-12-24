@@ -5,7 +5,7 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private sealed record PartyChoice(string Key, string Label);
+    private sealed record PartyChoice(string Key, string Label, string? ShortLabel = null);
     private string? partyFilter;
     private (long Version, int Count, Dictionary<string, string> Aliases, bool Anonymous, bool Jobs, bool Worlds)? partyChoiceKey;
     private List<PartyChoice>? partyChoices;
@@ -24,7 +24,9 @@ public partial class MainWindow
             .ThenBy(p => p.World, StringComparer.Ordinal).ToArray();
         if (members.Length != run.PremadeCount) return null;
         return new("group:" + string.Concat(members.Select(PartyMemberKey)),
-            string.Join(" + ", members.Select(p => DisplayPlayerIdentity(p.Name, p.World))));
+            string.Join(" + ", members.Select(p => DisplayPlayerIdentity(p.Name, p.World))),
+            !config.AnonymousMode && members.Select(p => p.Name).Distinct().Count() == members.Length
+                ? string.Join(" + ", members.Select(p => p.Name)) : null);
     }
 
     private bool MatchesPartyChoice(DutyRecord run)

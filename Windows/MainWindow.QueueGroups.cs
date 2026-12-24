@@ -8,17 +8,74 @@ public partial class MainWindow
     private static string QueueDescription(DutyRecord run) =>
         run.PremadeCount is > 0 ? $"Premade ({run.PremadeCount + 1})" : QueueLabel(run);
 
-    private sealed record QueueGroup(string Label, int Runs, int Clears, int PveRuns,
-        double? Wipes, int Wins, int Matches);
-    private sealed record QueueBreakdown(QueueGroup[] Groups, QueueGroup[] Sizes, QueueGroup[] Teammates, QueueGroup[] Exact, int Unknown, int Partial);
+    private enum QueueMetric { Runs, Completion, Wipes, Deaths, AverageTime, BestTime, WinRate, Kills, PvpDeaths, Assists, Damage, Taken, Healing, Hours }
+    private static readonly string[] QueueMetrics =
+    [
+        "Runs", "PvE completion", "PvE wipes/run", "Your PvE deaths/run", "Average clear time", "Fastest clear",
+        "PvP win rate", "Your kills/min", "Your PvP deaths/min", "Your assists/min", "Your damage/min",
+        "Your damage taken/min", "Your healing/min", "Time together"
+    ];
+    private static readonly string[] QueueViews = ["Overview", "Exact groups", "Teammates", "Party size"];
+    private int queueView;
+    private int queueMetric;
+    private int queueMinimum = 1;
+
+    private readonly record struct QueueValue(double? Value, int Samples);
+    private sealed record QueueGroup(string Label, int Runs, DateTime First, DateTime Last, QueueValue[] Values)
+    {
+        public string? ShortLabel { get; init; }
+        public QueueValue Get(QueueMetric metric) => Values[(int)metric];
+    }
+
+    private sealed record QueueBreakdown(QueueGroup[] Groups, QueueGroup[] Sizes, QueueGroup[] Teammates,
+        QueueGroup[] Exact, int Unknown, int Partial)
+    {
+        private (int View, QueueMetric Metric, int Minimum)? sortKey;
+        private QueueGroup[] sorted = [];
+
+        public QueueGroup[] Ranked(int view, QueueMetric metric, int minimum)
+        {
+            if (sortKey == (view, metric, minimum)) return sorted;
+            var rows = view switch { 1 => Exact, 2 => Teammates, _ => Sizes };
+            sorted = rows.Where(r => r.Get(metric).Samples >= minimum && r.Get(metric).Value.HasValue)
+                .OrderBy(r => r.Get(metric).Value * (LowerQueueMetric(metric) ? 1 : -1))
+                .ThenByDescending(r => r.Runs).ThenBy(r => r.Label).ToArray();
+            sortKey = (view, metric, minimum);
+            return sorted;
+        }
+    }
+
+    private static bool LowerQueueMetric(QueueMetric m) => m is QueueMetric.Wipes or QueueMetric.Deaths or
+        QueueMetric.AverageTime or QueueMetric.BestTime or QueueMetric.PvpDeaths;
 
     private static QueueGroup QueueStats(string label, IEnumerable<DutyRecord> source)
     {
         var runs = source.ToList();
         var pve = runs.Where(r => r.DutyType != "PvP").ToList();
+        var clears = pve.Where(r => r.Completed && !r.JoinedInProgress && r.TimeInDuty > TimeSpan.Zero)
+            .Select(r => (double?)r.TimeInDuty.TotalSeconds).ToList();
+        var deaths = pve.Select(r => r.Party.FirstOrDefault(p => p.Name == r.RecorderName &&
+            p.World == r.RecorderWorld && !string.IsNullOrWhiteSpace(p.Name))?.DeathCount).OfType<int>().ToList();
         var results = runs.Where(HasRecordedPvpResult).ToList();
-        return new(label, runs.Count, pve.Count(r => r.Completed), pve.Count,
-            pve.Average(r => (double?)r.WipeCount), results.Count(r => r.PvPPlacement == 1), results.Count);
+        var scores = runs.Where(r => r.DutyType == "PvP" && r.TimeInDuty > TimeSpan.Zero)
+            .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(x => x.Player != null)
+            .Select(x => new PlayerEncounter { Record = x.Run, Player = x.Player! }).ToList();
+        QueueValue Rate(Func<PartyMemberSnapshot, long?> score) =>
+            new(CombinedPvpRatePerMinute(scores, score), scores.Count(e => score(e.Player) is >= 0));
+        static QueueValue Percent(int count, int total) => new(total > 0 ? count * 100d / total : null, total);
+        var timed = runs.Where(r => r.TimeInDuty > TimeSpan.Zero).ToList();
+        return new(label, runs.Count, runs.Min(r => (DateTime?)r.Timestamp) ?? default,
+            runs.Max(r => (DateTime?)r.Timestamp) ?? default,
+        [
+            new(runs.Count, runs.Count), Percent(pve.Count(r => r.Completed), pve.Count),
+            new(pve.Average(r => (double?)r.WipeCount), pve.Count),
+            new(deaths.Average(n => (double?)n), deaths.Count),
+            new(clears.Average(), clears.Count), new(clears.Min(), clears.Count),
+            Percent(results.Count(r => r.PvPPlacement == 1), results.Count),
+            Rate(p => p.PvPKills), Rate(p => p.PvPScoreboardDeaths), Rate(p => p.PvPAssists),
+            Rate(p => p.PvPDamageDealt), Rate(p => p.PvPDamageTaken), Rate(p => p.PvPHealingDone),
+            new(timed.Count == 0 ? null : timed.Sum(r => r.TimeInDuty.TotalSeconds), timed.Count)
+        ]);
     }
 
     private QueueBreakdown BuildQueueBreakdown(List<DutyRecord> records)
@@ -30,7 +87,7 @@ public partial class MainWindow
         var parties = premade.Select(run => (Run: run, Group: ExactParty(run))).ToList();
         var exact = parties.Where(p => p.Group != null).GroupBy(p => p.Group!.Key)
             .OrderByDescending(g => g.Count())
-            .Select(g => QueueStats(g.First().Group!.Label, g.Select(p => p.Run))).ToArray();
+            .Select(g => QueueStats(g.First().Group!.Label, g.Select(p => p.Run)) with { ShortLabel = g.First().Group!.ShortLabel }).ToArray();
         var teammates = premade.SelectMany(run => run.Party
                 .Where(p => p.QueuedTogether && !string.IsNullOrWhiteSpace(p.Name) &&
                     !string.IsNullOrWhiteSpace(p.World) && MatchesPlayerFilters(p) && !ExcludedFromStats(run, p))
@@ -45,7 +102,7 @@ public partial class MainWindow
     private void DrawQueueGroups(DutyAnalysisData data)
     {
         var stats = data.Queues ??= BuildQueueBreakdown(data.AllRuns);
-        DrawSectionHeading("Solo vs. Premade");
+        DrawSectionHeading("Queue Groups");
         var known = data.TotalRuns - stats.Unknown;
         if (known == 0)
         {
@@ -53,46 +110,112 @@ public partial class MainWindow
             return;
         }
         ImGui.TextWrapped($"{known:N0} known queues · {stats.Unknown:N0} unknown · Group size includes you.");
-        DrawQueueTable("Queue", stats.Groups);
-        if (stats.Sizes.Length > 0) DrawQueueTable("Group size", stats.Sizes);
-        if (stats.Exact.Length > 0) DrawQueueTable("Exact group", stats.Exact);
-        if (stats.Partial > 0) ImGui.TextWrapped($"{stats.Partial:N0} runs skipped for exact groups because a teammate is missing.");
-        if (stats.Teammates.Length > 0)
+        var width = ImGui.GetContentRegionAvail().X;
+        ImGui.SetNextItemWidth(width < 360 ? -1 : width * .39f);
+        ImGui.Combo("##queueView", ref queueView, QueueViews, QueueViews.Length);
+        if (width >= 360) ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);
+        ImGui.Combo("##queueMetric", ref queueMetric, QueueMetrics, QueueMetrics.Length);
+        var metric = (QueueMetric)queueMetric;
+        var solo = stats.Groups[0].Get(metric);
+        if (queueView == 0)
         {
-            ImGui.Spacing();
-            DrawSectionHeading("Teammates");
-            DrawQueueTable("Queued with", stats.Teammates);
+            DrawQueueTable("Queue", stats.Groups, metric, solo);
+            DrawQueueOverview(stats.Groups);
         }
-        ImGui.TextWrapped("PvE includes incomplete runs. PvP only counts known results. First place counts as a win.");
+        else
+        {
+            ImGui.SetNextItemWidth(120);
+            ImGui.InputInt("Min. runs with data", ref queueMinimum);
+            queueMinimum = Math.Clamp(queueMinimum, 1, 99999);
+            var rows = stats.Ranked(queueView, metric, queueMinimum);
+            if (rows.Length == 0) ImGui.TextWrapped("No groups with enough data for this stat.");
+            else DrawQueueTable(QueueViews[queueView], rows, metric, solo);
+            if (queueView == 1 && stats.Partial > 0)
+                ImGui.TextWrapped($"{stats.Partial:N0} runs left out because a teammate is missing.");
+            if (queueView == 2) ImGui.TextWrapped("Includes every run with that teammate, even in larger groups.");
+        }
+        ImGui.TextWrapped(metric switch
+        {
+            QueueMetric.WinRate => "Only known results count. First place is a win.",
+            QueueMetric.AverageTime or QueueMetric.BestTime => "Full PvE clears only. Filter to one duty for a fair comparison.",
+            QueueMetric.Completion or QueueMetric.Wipes or QueueMetric.Deaths => "Includes incomplete PvE runs.",
+            QueueMetric.Runs or QueueMetric.Hours => "Hover over a group for dates and time together.",
+            _ => "Your scores per minute across matches with that stat recorded."
+        });
     }
 
-    private void DrawQueueTable(string label, QueueGroup[] rows)
+    private void DrawQueueOverview(QueueGroup[] rows)
     {
-        static string Rate(int value, int total) => total == 0 ? "—" : $"{(double)value / total:P0} ({value}/{total})";
+        if (ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 28) return;
         ImGui.Spacing();
-        if (!BeginStyledTable("QueueGroups" + label, 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+        if (!BeginStyledTable("QueueSummary", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame,
+            cellPadding: new(4, 3))) return;
         try
         {
-            ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthStretch, 2.2f);
-            ImGui.TableSetupColumn("Runs", ImGuiTableColumnFlags.WidthStretch, .7f);
-            ImGui.TableSetupColumn("PvE clears", ImGuiTableColumnFlags.WidthStretch, 1.6f);
-            ImGui.TableSetupColumn("Wipes/run", ImGuiTableColumnFlags.WidthStretch, 1.1f);
-            ImGui.TableSetupColumn("PvP wins", ImGuiTableColumnFlags.WidthStretch, 1.6f);
+            foreach (var heading in new[] { "Queue", "PvE clears", "Wipes/run", "PvP wins" })
+                ImGui.TableSetupColumn(heading);
             ImGui.TableHeadersRow();
             foreach (var row in rows)
             {
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(row.Label);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(row.Label);
+                foreach (var metric in new[] { QueueMetric.Completion, QueueMetric.Wipes, QueueMetric.WinRate })
+                {
+                    ImGui.TableNextColumn();
+                    var sample = row.Get(metric);
+                    ImGui.TextUnformatted(QueueText(metric, sample.Value));
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{sample.Samples:N0} runs with data");
+                }
+            }
+        }
+        finally { EndStyledTable(); }
+    }
+
+    private static string QueueText(QueueMetric metric, double? value, bool difference = false)
+    {
+        if (value is not double v) return "—";
+        var sign = !difference || v == 0 ? "" : v > 0 ? "+" : "-";
+        return sign + (metric switch
+        {
+            QueueMetric.WinRate or QueueMetric.Completion => Math.Abs(v).ToString("F1") + (difference ? " pp" : "%"),
+            QueueMetric.AverageTime or QueueMetric.BestTime or QueueMetric.Hours => FormatDuration(TimeSpan.FromSeconds(Math.Abs(v))),
+            QueueMetric.Runs or QueueMetric.Damage or QueueMetric.Healing or QueueMetric.Taken => Math.Abs(v).ToString("N0"),
+            _ => Math.Abs(v).ToString("N2")
+        });
+    }
+
+    private void DrawQueueTable(string label, QueueGroup[] rows, QueueMetric metric, QueueValue solo)
+    {
+        var compare = metric is not (QueueMetric.Runs or QueueMetric.Hours);
+        ImGui.Spacing();
+        if (!BeginStyledTable("QueueGroups" + label, compare ? 4 : 3,
+            ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp, cellPadding: new(4, 3))) return;
+        try
+        {
+            ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthStretch, 2f);
+            ImGui.TableSetupColumn(metric == QueueMetric.Runs ? "Last seen" : "Runs", ImGuiTableColumnFlags.WidthStretch, metric == QueueMetric.Runs ? 1.4f : .7f);
+            ImGui.TableSetupColumn(metric == QueueMetric.Runs ? "Runs" : "Value", ImGuiTableColumnFlags.WidthStretch, 1.1f);
+            if (compare) ImGui.TableSetupColumn("vs. solo", ImGuiTableColumnFlags.WidthStretch, 1.2f);
+            ImGui.TableHeadersRow();
+            foreach (var row in rows)
+            {
+                var sample = row.Get(metric);
+                ImGui.TableNextRow();
                 ImGui.TableNextColumn();
-                ImGui.TextUnformatted(row.Runs.ToString("N0"));
+                ImGui.TextUnformatted(row.ShortLabel ?? row.Label);
+                if (ImGui.IsItemHovered() && row.Runs > 0)
+                    ImGui.SetTooltip($"{row.Label}\n{row.First:yyyy-MM-dd} to {row.Last:yyyy-MM-dd}\n{row.Runs:N0} runs · {QueueText(QueueMetric.Hours, row.Get(QueueMetric.Hours).Value)}");
                 ImGui.TableNextColumn();
-                ImGui.TextUnformatted(Rate(row.Clears, row.PveRuns));
+                ImGui.TextUnformatted(metric == QueueMetric.Runs ? row.Runs > 0 ? row.Last.ToString("yyyy-MM-dd") : "—" : sample.Samples.ToString("N0"));
                 ImGui.TableNextColumn();
-                ImGui.TextUnformatted(row.Wipes?.ToString("F2") ?? "—");
+                ImGui.TextUnformatted(QueueText(metric, sample.Value));
+                if (!compare) continue;
                 ImGui.TableNextColumn();
-                ImGui.TextUnformatted(Rate(row.Wins, row.Matches));
+                ImGui.TextUnformatted(row.Label == "Solo" ? "—" : QueueText(metric, sample.Value - solo.Value, true));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip($"Solo with these filters: {QueueText(metric, solo.Value)} ({solo.Samples:N0} runs)\nRates differ by percentage points (pp).");
             }
         }
         finally { EndStyledTable(); }
