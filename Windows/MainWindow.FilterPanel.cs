@@ -58,6 +58,7 @@ namespace Noumenon
             minimumEncounters = 1;
             uniquePlayers = false;
             queueFilter = AllQueues;
+            partyFilter = null;
             teammateFilter = AllTeammates;
             excludeFrequentPlayers = false;
             excludeAt = 10;
@@ -206,7 +207,12 @@ namespace Noumenon
             DrawDutyTypeFilter(dutyTypes);
             ImGui.TextUnformatted("Queue type");
             ImGui.SetNextItemWidth(-1);
-            EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value => queueFilter = value);
+            EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value =>
+            {
+                queueFilter = value;
+                partyFilter = null;
+            });
+            if (queueFilter == "Premade") DrawPremadeFilter();
             ImGui.TextUnformatted("Your Job");
             ImGui.SetNextItemWidth(-1);
             ImGui.PushID("YourJob");

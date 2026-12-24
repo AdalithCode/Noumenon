@@ -181,6 +181,7 @@ namespace Noumenon
             minimumEncounters = 1;
             uniquePlayers = false;
             queueFilter = AllQueues;
+            partyFilter = null;
             teammateFilter = AllTeammates;
             excludeFrequentPlayers = false;
             excludeAt = 10;

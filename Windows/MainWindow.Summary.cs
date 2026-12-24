@@ -34,7 +34,7 @@ namespace Noumenon
                 string.Join(",", selectedOwnJobs.Order(StringComparer.Ordinal)),
                 globalDutySearchText.Trim(),
                 selectedTimeRange.ToString(),
-                favoritesOnly.ToString(), queueFilter,
+                favoritesOnly.ToString(), queueFilter, partyFilter,
                 dutiesWithNotesOnly.ToString(),
                 customStartDate.Date.ToString("yyyyMMdd"),
                 customEndDate.Date.ToString("yyyyMMdd"), EncounterTargetRace, EncounterTargetGender,

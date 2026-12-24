@@ -10,7 +10,7 @@ public partial class MainWindow
 
     private sealed record QueueGroup(string Label, int Runs, int Clears, int PveRuns,
         double? Wipes, int Wins, int Matches);
-    private sealed record QueueBreakdown(QueueGroup[] Groups, QueueGroup[] Sizes, QueueGroup[] Teammates, int Unknown);
+    private sealed record QueueBreakdown(QueueGroup[] Groups, QueueGroup[] Sizes, QueueGroup[] Teammates, QueueGroup[] Exact, int Unknown, int Partial);
 
     private static QueueGroup QueueStats(string label, IEnumerable<DutyRecord> source)
     {
@@ -27,14 +27,19 @@ public partial class MainWindow
         var premade = known.Where(r => r.PremadeCount > 0).ToList();
         var sizes = premade.GroupBy(r => r.PremadeCount!.Value + 1).OrderBy(g => g.Key)
             .Select(g => QueueStats($"{g.Key} players", g)).ToArray();
+        var parties = premade.Select(run => (Run: run, Group: ExactParty(run))).ToList();
+        var exact = parties.Where(p => p.Group != null).GroupBy(p => p.Group!.Key)
+            .OrderByDescending(g => g.Count())
+            .Select(g => QueueStats(g.First().Group!.Label, g.Select(p => p.Run))).ToArray();
         var teammates = premade.SelectMany(run => run.Party
-                .Where(p => p.QueuedTogether && MatchesPlayerFilters(p) && !ExcludedFromStats(run, p))
+                .Where(p => p.QueuedTogether && !string.IsNullOrWhiteSpace(p.Name) &&
+                    !string.IsNullOrWhiteSpace(p.World) && MatchesPlayerFilters(p) && !ExcludedFromStats(run, p))
                 .Select(p => (Run: run, Identity: PlayerIdentityLinks.Resolve(config, p.Name, p.World))))
             .Distinct().GroupBy(e => e.Identity).OrderByDescending(g => g.Count())
-            .ThenBy(g => g.Key.Name).ThenBy(g => g.Key.World).Take(5)
+            .ThenBy(g => g.Key.Name).ThenBy(g => g.Key.World)
             .Select(g => QueueStats(DisplayPlayerIdentity(g.Key.Name, g.Key.World), g.Select(e => e.Run))).ToArray();
         return new([QueueStats("Solo", known.Where(r => r.PremadeCount == 0)), QueueStats("Premade", premade)],
-            sizes, teammates, records.Count - known.Count);
+            sizes, teammates, exact, records.Count - known.Count, parties.Count(p => p.Group == null));
     }
 
     private void DrawQueueGroups(DutyAnalysisData data)
@@ -50,10 +55,12 @@ public partial class MainWindow
         ImGui.TextWrapped($"{known:N0} known queues · {stats.Unknown:N0} unknown · Group size includes you.");
         DrawQueueTable("Queue", stats.Groups);
         if (stats.Sizes.Length > 0) DrawQueueTable("Group size", stats.Sizes);
+        if (stats.Exact.Length > 0) DrawQueueTable("Exact group", stats.Exact);
+        if (stats.Partial > 0) ImGui.TextWrapped($"{stats.Partial:N0} runs skipped for exact groups because a teammate is missing.");
         if (stats.Teammates.Length > 0)
         {
             ImGui.Spacing();
-            DrawSectionHeading("Most Frequent Teammates");
+            DrawSectionHeading("Teammates");
             DrawQueueTable("Queued with", stats.Teammates);
         }
         ImGui.TextWrapped("PvE includes incomplete runs. PvP only counts known results. First place counts as a win.");
