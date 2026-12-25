@@ -75,7 +75,7 @@ Queue options and loot rule are captured at the accepted pop. A zero options
 mask means none of the tracked options were on. A missing mask means unknown.
 NPC helper presence is recorded separately from the queue.
 
-New databases create schema 23 directly:
+New databases create schema 24 directly:
 
 - `duty_runs`: duty records, including the pending duty and its checkpoint.
 - `duty_players`: party snapshots in their recorded order.
@@ -144,8 +144,12 @@ Player notes are kept separately from duty notes. Known name/world links are use
 when opening them, and separate notes for linked names are shown together.
 Backups and recovery copies include player notes. Clearing all records removes them too.
 
-Schemas 6 through 22 upgrade to schema 23. Before upgrading, the plugin saves a
-complete backup under `backups/history-before-v23-*.sqlite`. If the backup fails,
+Each player's roster_ms stores the time observed on the party or alliance roster.
+Old records and players seen only on the scoreboard have no value. Roster time
+includes members who stay listed while disconnected.
+
+Schemas 6 through 23 upgrade to schema 24. Before upgrading, the plugin saves a
+complete backup under `backups/history-before-v24-*.sqlite`. If the backup fails,
 the upgrade stops.
 
 Upgrades keep existing records, IDs, player order, and the write revision. They add

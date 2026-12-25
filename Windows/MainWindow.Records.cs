@@ -739,6 +739,13 @@ namespace Noumenon
                                     {
                                         ImGui.TextUnformatted(DisplayPlayerName(member) + (member.QueuedTogether ? " (Premade)" : ""));
                                     }
+                                    if (member.RosterMilliseconds is long ms && ImGui.IsItemHovered())
+                                    {
+                                        var time = TimeSpan.FromMilliseconds(Math.Min(ms, duration.TotalMilliseconds));
+                                        var share = duration > TimeSpan.Zero
+                                            ? $" ({Math.Min(1, ms / duration.TotalMilliseconds):P0} of your run)" : "";
+                                        ImGui.SetTooltip($"Time on roster: {FormatDuration(time)}{share}");
+                                    }
 
                                     ImGui.TableSetColumnIndex(1);
                                     ImGui.TextUnformatted(DisplayPlayerWorld(member.World));

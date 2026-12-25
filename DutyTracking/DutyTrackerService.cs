@@ -227,6 +227,7 @@ namespace Noumenon.DutyTracking
 
             if (!CanCheckDutyState())
             {
+                rosterTimer.Reset();
                 if (current != null || pendingRestoreNeeded)
                 {
                     territoryCheckNeeded = true;
@@ -298,6 +299,7 @@ namespace Noumenon.DutyTracking
                 nextPvpPlayerRefresh = now + PvpPlayerRefreshInterval;
                 CaptureNearbyPvpPlayers();
             }
+            SampleRoster();
             UpdatePullState();
             UpdateDeathStates();
             if (now >= nextHistorySave)
@@ -461,6 +463,7 @@ namespace Noumenon.DutyTracking
             if (current == null)
                 return;
 
+            rosterTimer.Reset();
             current.Completed = completed;
             var end = (endedAtUtc ?? DateTime.UtcNow).ToUniversalTime();
             current.ClosePull(DutyElapsed(end), completed ? DutyPullOutcome.DutyCompleted :
@@ -479,6 +482,39 @@ namespace Noumenon.DutyTracking
 
             previousDeathStates.Clear();
         }
+        private readonly RosterTimer rosterTimer = new();
+
+        private void SampleRoster()
+        {
+            var now = Environment.TickCount64;
+            if (!rosterTimer.Due(now) || current == null) return;
+
+            if (FindPlayerSnapshot(current.RecorderName, current.RecorderWorld) is { } self)
+                rosterTimer.Include(self);
+            foreach (var member in partyList)
+                ObserveRosterMember(member);
+            if (config.TrackAllianceMembers && partyList.IsAlliance)
+                for (var i = 0; i < AllianceSlotCount; i++)
+                    if (GetAllianceMember(i) is { } member)
+                        ObserveRosterMember(member);
+            rosterTimer.CommitSample(now);
+        }
+
+        private void ObserveRosterMember(IPartyMember member)
+        {
+            if (!member.World.IsValid || member.World.RowId == 0) return;
+            var name = member.Name.TextValue;
+            if (string.IsNullOrWhiteSpace(name)) return;
+            var world = member.World.Value.Name.ExtractText();
+            var snapshot = FindPlayerSnapshot(name, world);
+            if (snapshot == null)
+            {
+                ProcessPartyMember(member);
+                snapshot = FindPlayerSnapshot(name, world);
+            }
+            if (snapshot != null) rosterTimer.Include(snapshot);
+        }
+
         private void PopulatePartyDetails()
         {
             if (current == null)
