@@ -2,6 +2,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.DutyState;
+using FFXIVClientStructs.FFXIV.Client.Game.Event;
 
 namespace Noumenon.DutyTracking;
 
@@ -52,6 +53,7 @@ public partial class DutyTrackerService
                 wipeElapsed = null;
                 SavePullCheckpoint(now);
             }
+            SampleBoss(current, now);
         }
         else
         {
@@ -70,6 +72,38 @@ public partial class DutyTrackerService
             }
         }
         combatStateObserved = true;
+    }
+
+    private long nextBossSample;
+
+    private unsafe void SampleBoss(DutyRecord duty, DateTime now)
+    {
+        if (duty.ActivePull is not { } pull || Environment.TickCount64 < nextBossSample) return;
+        nextBossSample = Environment.TickCount64 + 250;
+
+        var events = EventFramework.Instance();
+        var director = events == null ? null : events->GetInstanceContentDirector();
+        if (director == null || director->BNpcBaseBoss == 0) return;
+        var id = director->BNpcBaseBoss;
+        ICharacter? boss = null;
+        foreach (var obj in objectTable.CharacterManagerObjects)
+        {
+            if (obj.ObjectKind != ObjectKind.BattleNpc || obj.BaseId != id || obj is not ICharacter npc ||
+                (npc.StatusFlags & StatusFlags.InCombat) == 0) continue;
+            if (boss != null) return;
+            boss = npc;
+        }
+
+        if (boss == null) return;
+        var hp = boss.CurrentHp;
+        var max = boss.MaxHp;
+        if (max == 0 || hp > max) return;
+        var previous = pull.Boss;
+        var sameBoss = previous != null && previous.BaseId == id && previous.NameId == boss.NameId;
+        // A reset can refill HP before the wipe event arrives.
+        if (sameBoss && hp == max && previous!.Hp < previous.MaxHp) return;
+        var name = sameBoss ? previous!.Name : boss.Name.TextValue;
+        duty.Pulls[^1] = pull with { Boss = new(id, boss.NameId, name, hp, max, DutyElapsed(now)) };
     }
 
     private void PrepareWipedPull()
