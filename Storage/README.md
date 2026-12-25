@@ -71,7 +71,11 @@ direct registration. Older runs have no queue source, job or wait time.
 For duties joined in progress, the original party's start time is optional.
 It never replaces the player's own entry time or changes recorded pull timings.
 
-New databases create schema 22 directly:
+Queue options and loot rule are captured at the accepted pop. A zero options
+mask means none of the tracked options were on. A missing mask means unknown.
+NPC helper presence is recorded separately from the queue.
+
+New databases create schema 23 directly:
 
 - `duty_runs`: duty records, including the pending duty and its checkpoint.
 - `duty_players`: party snapshots in their recorded order.
@@ -140,8 +144,8 @@ Player notes are kept separately from duty notes. Known name/world links are use
 when opening them, and separate notes for linked names are shown together.
 Backups and recovery copies include player notes. Clearing all records removes them too.
 
-Schemas 6 through 21 upgrade to schema 22. Before upgrading, the plugin saves a
-complete backup under `backups/history-before-v22-*.sqlite`. If the backup fails,
+Schemas 6 through 22 upgrade to schema 23. Before upgrading, the plugin saves a
+complete backup under `backups/history-before-v23-*.sqlite`. If the backup fails,
 the upgrade stops.
 
 Upgrades keep existing records, IDs, player order, and the write revision. They add
