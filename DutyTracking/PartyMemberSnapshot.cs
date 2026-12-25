@@ -11,6 +11,7 @@
         public string Status { get; set; } = string.Empty;
         public int DeathCount { get; set; }
         public bool QueuedTogether { get; set; }
+        public long? RosterMilliseconds { get; set; }
         public bool? InPartyLineup { get; set; }
         public int? PvPScoreboardDeaths { get; set; }
         public string PvPTeam { get; set; } = string.Empty;
