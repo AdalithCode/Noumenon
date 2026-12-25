@@ -65,7 +65,10 @@ Queue history stores the number of other players at the accepted queue pop and m
 confirmed teammates. A missing count means unknown, including older runs. Zero means
 solo. Character IDs used for matching stay in memory.
 
-New databases create schema 20 directly:
+Queue source, queued job and wait time are optional. A zero roulette ID means
+direct registration. Older runs have no queue source, job or wait time.
+
+New databases create schema 21 directly:
 
 - `duty_runs`: duty records, including the pending duty and its checkpoint.
 - `duty_players`: party snapshots in their recorded order.
@@ -134,8 +137,8 @@ Player notes are kept separately from duty notes. Known name/world links are use
 when opening them, and separate notes for linked names are shown together.
 Backups and recovery copies include player notes. Clearing all records removes them too.
 
-Schemas 6 through 19 upgrade to schema 20. Before upgrading, the plugin saves a
-complete backup under `backups/history-before-v20-*.sqlite`. If the backup fails,
+Schemas 6 through 20 upgrade to schema 21. Before upgrading, the plugin saves a
+complete backup under `backups/history-before-v21-*.sqlite`. If the backup fails,
 the upgrade stops.
 
 Upgrades keep existing records, IDs, player order, and the write revision. They add

@@ -6,6 +6,10 @@ namespace Noumenon.DutyTracking
         public DateTime? CheckpointUtc { get; set; }
         // Other players at queue pop. Null means no confirmed snapshot.
         public int? PremadeCount { get; set; }
+        // Zero means a confirmed regular registration. Null means the source wasn't observed.
+        public byte? QueueRouletteId { get; set; }
+        public uint? QueuedJobId { get; set; }
+        public int? QueueWaitSeconds { get; set; }
         public uint? ContentFinderConditionId { get; set; }
 
         internal bool MatchesDuty(uint? id, string name) =>

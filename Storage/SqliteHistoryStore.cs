@@ -4,7 +4,7 @@ namespace Noumenon.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 20;
+        public const int CurrentSchemaVersion = 21;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -208,6 +208,19 @@ namespace Noumenon.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 20)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN queue_roulette_id INTEGER CHECK (queue_roulette_id BETWEEN 0 AND 255);
+                        ALTER TABLE duty_runs ADD COLUMN queued_job_id INTEGER CHECK (queued_job_id BETWEEN 1 AND 4294967295);
+                        ALTER TABLE duty_runs ADD COLUMN queue_wait_seconds INTEGER CHECK (queue_wait_seconds >= 0);
+                        PRAGMA user_version = 21;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -262,6 +275,9 @@ namespace Noumenon.Storage
                 id TEXT NOT NULL PRIMARY KEY,
                 timestamp TEXT NOT NULL,
                 premade_count INTEGER CHECK (premade_count >= 0),
+                queue_roulette_id INTEGER CHECK (queue_roulette_id BETWEEN 0 AND 255),
+                queued_job_id INTEGER CHECK (queued_job_id BETWEEN 1 AND 4294967295),
+                queue_wait_seconds INTEGER CHECK (queue_wait_seconds >= 0),
                 cfc_id INTEGER CHECK (cfc_id BETWEEN 1 AND 4294967295),
                 duty_name TEXT NOT NULL,
                 duty_type TEXT NOT NULL DEFAULT '',
