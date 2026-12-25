@@ -646,6 +646,12 @@ namespace Noumenon
                     ImGui.Text(
                         $"Joined in progress: {(r.JoinedInProgress ? "Yes" : "No")}");
 
+                    if (r.TimeBeforeJoining() is { } before)
+                    {
+                        ImGui.TextUnformatted($"Before you joined: {FormatDuration(before)}");
+                        if (r.Completed || inProgress)
+                            ImGui.TextUnformatted($"Total duty time: {FormatDuration(before + duration)}");
+                    }
                     ImGui.Text($"Wipes: {r.WipeCount}");
                     ImGui.Text($"{EncounterTargetLabel} count: {GetDutyPlayerCounts(r).TargetPlayers}");
 

@@ -103,8 +103,7 @@ namespace Noumenon.DutyTracking
             CheckCurrentTerritory();
             if (!pendingRestoreNeeded && !territoryCheckNeeded && dutyStartedWhileWaiting)
             {
-                if (current != null)
-                    current.JoinedInProgress = false;
+                ApplyDutyStartFallback();
                 dutyStartedWhileWaiting = false;
             }
         }
@@ -161,7 +160,12 @@ namespace Noumenon.DutyTracking
                 OnTerritoryChanged(clientState.TerritoryType);
                 return;
             }
-            if (current != null && current.DutyName != string.Empty)
+            ApplyDutyStartFallback();
+        }
+
+        private void ApplyDutyStartFallback()
+        {
+            if (currentStartedThisSession && !joinStatusFromPop && current != null)
                 current.JoinedInProgress = false;
         }
         private void OnDutyWiped(IDutyStateEventArgs args)

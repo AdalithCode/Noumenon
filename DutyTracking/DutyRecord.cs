@@ -10,6 +10,14 @@ namespace Noumenon.DutyTracking
         public byte? QueueRouletteId { get; set; }
         public uint? QueuedJobId { get; set; }
         public int? QueueWaitSeconds { get; set; }
+        public long? InProgressStartUnix { get; set; }
+
+        internal TimeSpan? TimeBeforeJoining()
+        {
+            if (!JoinedInProgress || InProgressStartUnix is not > 0) return null;
+            var seconds = new DateTimeOffset(Timestamp.ToUniversalTime()).ToUnixTimeSeconds() - InProgressStartUnix.Value;
+            return seconds is >= 0 and < 86400 ? TimeSpan.FromSeconds(seconds) : null;
+        }
         public uint? ContentFinderConditionId { get; set; }
 
         internal bool MatchesDuty(uint? id, string name) =>
