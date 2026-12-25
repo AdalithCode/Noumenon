@@ -130,6 +130,18 @@ History is stored locally. Backups, restore, CSV export, and **Clear all records
 are under **Settings → History & exports**. Clearing records keeps your current
 duty, settings, CSV exports, and older backup/recovery copies.
 
+<details>
+<summary>Going back to Beta.14 after installing Beta.15</summary>
+
+Beta.14 can't read the newer history database. Before switching back, make a
+backup in **Settings → History & exports** and keep it somewhere safe.
+After installing Beta.14, use the restore option on the history load error
+screen and choose the automatic `history-before-v20-*.sqlite` backup.
+It only includes runs saved before the update. Keep the newer backup for
+when you return to Beta.15.
+
+</details>
+
 Update through `/xlplugins`. If an update gets a file-in-use error, disable
 Noumenon, restart the game, update it, then enable it again.
 
