@@ -43,7 +43,8 @@ namespace Noumenon
             IChatGui chat,
             IContextMenu contextMenu,
             ITextureProvider textureProvider,
-            IGameGui gameGui)
+            IGameGui gameGui,
+            IAgentLifecycle agents)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
@@ -77,7 +78,7 @@ namespace Noumenon
                     framework,
                     log,
                     config,
-                    () => PvpAvailability.IsEnabled(pluginInterface));
+                    () => PvpAvailability.IsEnabled(pluginInterface), agents: agents);
 
                 pvpMatchService = new PvpMatchService(
                     pluginInterface,

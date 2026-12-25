@@ -138,7 +138,7 @@ before the update. Save another backup in **Settings → History & exports**
 before switching back so you can keep your newer runs too.
 
 After reinstalling Beta.15, choose Restore on the history error screen and
-select the history-before-v24 backup from the day you updated. That copy
+select the history-before-v25 backup from the day you updated. That copy
 only contains runs from before the update. Keep your newer backup for
 when you return to Beta.16.
 
@@ -165,6 +165,9 @@ Open a run in **Records** to see which roulette you queued for, your job at
 registration and how long you waited. If you joined in progress, you may also
 see how long the group was there before you joined. These details depend on
 Noumenon seeing the queue pop.
+
+When you register through Trust or Duty Support, the party label shows which
+mode you used. If the registration is unclear, you'll see NPC helpers.
 
 Hover over a name in the party list in PvE duty details to see roughly how
 long they were on your roster. A disconnected player still counts while
