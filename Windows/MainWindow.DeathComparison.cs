@@ -175,9 +175,9 @@ public partial class MainWindow
         return new(name, count, runs, actual, expected, ratio, Math.Max(0, ratio - margin), upper, 1);
     }
 
-    private string FormatScore(double score, double exposure) => comparisonMetric switch
+    private string FormatScore(double score, double exposure, bool recorded = false) => comparisonMetric switch
     {
-        Metric.Deaths => score.ToString("N2"),
+        Metric.Deaths => score.ToString(recorded && !uniquePlayers ? "N0" : "N2"),
         Metric.Wins => (score / exposure).ToString("P1"),
         _ => (score / exposure).ToString("N2") + "/min"
     };
@@ -204,9 +204,9 @@ public partial class MainWindow
             data.Comparisons[key] = rows = CompareGroups(data, statistic);
         ImGui.TextWrapped(comparisonMetric switch
         {
-            Metric.Deaths => "1× = expected deaths for the duty, role and time played. Excludes alliance raids.",
-            Metric.Wins => "1× = expected win rate for the map and role. Only first place counts as a win.",
-            _ => "1× = expected per minute for the map and role. Missing scores are skipped."
+            Metric.Deaths => "1× = all-time deaths expected for this duty, role and time played. Excludes alliance raids.",
+            Metric.Wins => "1× = all-time win rate for the map and role. Only first place counts as a win.",
+            _ => "1× = all-time rate per minute for the map and role. Missing scores are skipped."
         });
         if (rows.Count == 0)
         {
@@ -248,9 +248,9 @@ public partial class MainWindow
             var known = row.Expected > 0;
             var neutral = !known || row.High <= row.Low || row.Runs < 10 || (uniquePlayers && row.Seen < 10) || (row.Low <= 1 && row.High >= 1);
             var favorable = comparisonMetric is Metric.Deaths or Metric.PvpDeaths ? row.Ratio < 1 : row.Ratio > 1;
-            var color = neutral ? guide : comparisonMetric == Metric.Taken ? ImGui.GetColorU32(WindowAppearance.Accent)
-                : ImGui.ColorConvertFloat4ToU32(favorable
-                ? new Vector4(.26f, .8f, .49f, 1) : new Vector4(.98f, .39f, .32f, 1));
+            var color = neutral ? guide : !config.ColorPerformance || comparisonMetric == Metric.Taken
+                ? ImGui.GetColorU32(WindowAppearance.Accent)
+                : ImGui.ColorConvertFloat4ToU32(PerformanceColor(favorable ? 1 : -1));
             var line = at + new Vector2(0, (height - em) / 2);
             draw.PushClipRect(at, at + new Vector2(names - 2, height), true);
             draw.AddText(line, text, row.Label);
@@ -276,7 +276,7 @@ public partial class MainWindow
             if (ImGui.IsItemHovered())
             {
                 var range = !known ? "No baseline to compare." : row.High <= row.Low ? "No measurable spread." : $"Estimated range: {row.Low:0.00}–{row.High:0.00}×";
-                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)comparisonMetric]}: {FormatScore(row.Actual, row.Exposure)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
+                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)comparisonMetric]}: {FormatScore(row.Actual, row.Exposure, recorded: true)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
             }
         }
         ImGui.TextWrapped(uniquePlayers

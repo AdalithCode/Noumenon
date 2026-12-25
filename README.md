@@ -142,15 +142,21 @@ with that stat recorded. For clear times, try filtering to one duty first.
 If you queue with two friends, that counts once for the trio and once for
 each friend's teammate stats. It doesn't count as a duo. Missing a teammate?
 That run still counts toward party size, but stays out of exact groups.
-Older runs with no queue info stay unknown.
+Older runs with no queue info stay unknown. Trust, Duty Support and custom
+matches without a queue pop also show up as unknown, even if you went in alone.
 
 Use **Queue type → Premade** to filter to a group, size, or teammate.
 Leave it on **All queues** to keep solo runs in the comparison. Win rate and
 completion differences are in percentage points.
 
-Colors compare a value to the filtered average. Hover over it for the numbers.
+Queue Groups includes every confirmed teammate in the matching runs, even
+when you exclude frequent players from player statistics.
+
+Table colors compare a value to the filtered average. Hover over it for the numbers.
 Change the colors or minimum sample size under **Settings → Appearance**.
-These comparisons depend on the duties, roles, and players in your history.
+The Compare chart uses all-time rates by duty and role. Date and queue filters
+change which runs you compare. Teammate and frequent-player exclusions also
+apply to the all-time rates.
 
 When a queue pops, Noumenon uses character Content IDs in memory to match
 your party to the duty roster. It discards cancelled snapshots. The queue

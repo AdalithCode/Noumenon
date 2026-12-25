@@ -111,7 +111,7 @@ namespace Noumenon
                     DrawDutyPage(data, selectedDutyPage);
                     return;
                 }
-                DrawExcludedCount(data.ExcludedPlayers);
+                if (dutyAnalysisCategory != "Queue Groups") DrawExcludedCount(data.ExcludedPlayers);
                 if (data.TotalRuns == 0)
                 {
                     ImGui.TextWrapped("No duties with these filters.");

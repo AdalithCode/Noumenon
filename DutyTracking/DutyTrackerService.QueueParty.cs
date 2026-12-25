@@ -61,6 +61,7 @@ public partial class DutyTrackerService
         foreach (var member in partyList) ids.Add((ulong)member.ContentId);
 
         if (ids.Count != partyList.Length) return null;
+        if (ids.Count == 0 && (partyList.PartyId != 0 || partyList.IsAlliance)) return null;
         if (partyList.IsAlliance)
             for (var i = 0; i < AllianceSlotCount; i++)
                 if (GetAllianceMember(i) is { } ally) ids.Add((ulong)ally.ContentId);

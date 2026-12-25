@@ -92,11 +92,9 @@ public partial class MainWindow
                      .Where(x => x.ShortLabel != null).GroupBy(x => x.ShortLabel).Where(g => g.Count() > 1))
             foreach (var entry in duplicate)
                 exact[entry.index] = exact[entry.index] with { ShortLabel = null };
-        var teammates = premade.SelectMany(run => run.Party
-                .Where(p => p.QueuedTogether && !string.IsNullOrWhiteSpace(p.Name) &&
-                    !string.IsNullOrWhiteSpace(p.World) && MatchesPlayerFilters(p) && !ExcludedFromStats(run, p))
-                .Select(p => (Run: run, Identity: PlayerIdentityLinks.Resolve(config, p.Name, p.World))))
-            .Distinct().GroupBy(e => e.Identity).OrderByDescending(g => g.Count())
+        var teammates = premade.SelectMany(run => QueuedPlayers(run)
+                .Select(identity => (Run: run, Identity: identity)))
+            .GroupBy(e => e.Identity).OrderByDescending(g => g.Count())
             .ThenBy(g => g.Key.Name).ThenBy(g => g.Key.World)
             .Select(g => QueueStats(DisplayPlayerIdentity(g.Key.Name, g.Key.World), g.Select(e => e.Run))).ToArray();
         return new([QueueStats("Solo", known.Where(r => r.PremadeCount == 0)), QueueStats("Premade", premade)],
