@@ -900,6 +900,7 @@ namespace Noumenon
             if (options.HasFlag(DutyOptions.MinimumItemLevel)) labels.Add("Minimum item level");
             if (options.HasFlag(DutyOptions.SilenceEcho)) labels.Add("Silence Echo");
             if (options.HasFlag(DutyOptions.LimitedLeveling)) labels.Add("Limited leveling");
+            if (labels.Count == 0 && run.QueueLootRule == 0) return null;
             if (labels.Count == 0) labels.Add("Standard");
             var loot = run.QueueLootRule switch
             {
