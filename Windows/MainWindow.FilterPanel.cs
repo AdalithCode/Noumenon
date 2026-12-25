@@ -17,6 +17,23 @@ namespace Noumenon
         private bool uniquePlayers;
         private bool excludeFrequentPlayers;
         private int excludeAt = 10;
+        private int? pendingExcludeAt;
+        private int? pendingMinimumEncounters;
+
+        private static void DrawEncounterSlider(string id, ref int applied, ref int? pending, int min, int max, string format)
+        {
+            var value = pending ?? applied;
+            var changed = ImGui.SliderInt(id, ref value, min, max, format, ImGuiSliderFlags.AlwaysClamp);
+            if (ImGui.IsItemActive())
+            {
+                pending = value;
+                return;
+            }
+
+            if (changed || ImGui.IsItemDeactivatedAfterEdit())
+                applied = value;
+            pending = null;
+        }
         private bool favoritesOnly;
         private bool playersWithNotesOnly;
         private bool dutiesWithNotesOnly;
@@ -55,6 +72,7 @@ namespace Noumenon
             selectedPlayerWorlds.Clear();
             selectedTimeRange = 0;
             favoritesOnly = false;
+            pendingMinimumEncounters = pendingExcludeAt = null;
             minimumEncounters = 1;
             uniquePlayers = false;
             queueFilter = AllQueues;
@@ -140,7 +158,7 @@ namespace Noumenon
                                         if (excludeFrequentPlayers)
                                         {
                                             ImGui.SetNextItemWidth(-1);
-                                            ImGui.SliderInt("##ExcludeAt", ref excludeAt, 2, 500, "%d+ encounters", ImGuiSliderFlags.AlwaysClamp);
+                                            DrawEncounterSlider("##ExcludeAt", ref excludeAt, ref pendingExcludeAt, 2, 500, "%d+ encounters");
                                             ImGui.TextWrapped("Counts all saved duties, even outside your date filters. Your own character is exempt.");
                                         }
                                     }
@@ -371,7 +389,7 @@ namespace Noumenon
             {
                 ImGui.TextUnformatted("Minimum encounters");
                 ImGui.SetNextItemWidth(-1);
-                ImGui.SliderInt("##MinimumEncounters", ref minimumEncounters, 1, 100, "%d", ImGuiSliderFlags.AlwaysClamp);
+                DrawEncounterSlider("##MinimumEncounters", ref minimumEncounters, ref pendingMinimumEncounters, 1, 100, "%d");
                 ImGui.PushTextWrapPos();
                 try
                 {
