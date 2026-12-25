@@ -167,9 +167,15 @@ namespace Noumenon.DutyTracking
 
         private void ApplyDutyStartFallback()
         {
-            if (currentStartedThisSession && !joinStatusFromPop && current != null)
+            if (current != null && !joinStatusFromPop &&
+                (currentStartedThisSession || CanCorrectRestoredStart(current)))
                 current.JoinedInProgress = false;
         }
+
+        private static bool CanCorrectRestoredStart(DutyRecord run) =>
+            run.QueueOptions == null && run.QueueRouletteId == null && run.QueuedJobId == null &&
+            run.QueueWaitSeconds == null && run.QueueLootRule == null && run.InProgressStartUnix == null;
+
         private void OnDutyWiped(IDutyStateEventArgs args)
         {
             if (current != null)
@@ -328,6 +334,7 @@ namespace Noumenon.DutyTracking
             pendingRestoreNeeded = false;
             currentStartedThisSession = false;
             recordCurrentNpcDuty = config.RecordNpcDuties;
+            joinStatusFromPop = false;
             current = config.History.PendingDuty;
             if (current == null)
                 return;
@@ -540,8 +547,7 @@ namespace Noumenon.DutyTracking
                     lineup.Add((name, member.World.Value.Name.ExtractText()));
                 if (string.IsNullOrWhiteSpace(name) ||
                     (name == localPlayerName &&
-                     member.World.RowId == localPlayer.HomeWorld.RowId) ||
-                    (member.GameObject == null && !IsQueuedTeammate((ulong)member.ContentId)))
+                     member.World.RowId == localPlayer.HomeWorld.RowId))
                     continue;
 
                 ProcessPartyMember(member);
@@ -652,6 +658,8 @@ namespace Noumenon.DutyTracking
 
         private void ProcessPartyMember(IPartyMember member)
         {
+            var gameObject = member.GameObject;
+            if (gameObject == null) return;
             var name = member.Name.TextValue;
             if (string.IsNullOrWhiteSpace(name) || !member.World.IsValid || member.World.RowId == 0)
                 return;
@@ -661,7 +669,6 @@ namespace Noumenon.DutyTracking
             var status = "Unknown";
             var job = member.ClassJob.IsValid ? member.ClassJob.Value.Abbreviation.ExtractText() : "Unknown";
             var world = member.World.Value.Name.ExtractText();
-            var gameObject = member.GameObject;
             if (gameObject is ICharacter character)
             {
                 race = RaceIdToName(character.Customize[(int)CustomizeIndex.Race]);
