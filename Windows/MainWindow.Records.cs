@@ -885,7 +885,13 @@ namespace Noumenon
 
         private static string? DutySettingsLabel(DutyRecord run)
         {
-            if (run.HasNpcHelpers == true) return "Party: NPC helpers";
+            if (run.HasNpcHelpers == true)
+                return run.IsTrust switch
+                {
+                    true => "Party: Trust",
+                    false => "Party: Duty Support",
+                    null => "Party: NPC helpers"
+                };
             if (run.DutyType == "PvP" || run.QueueOptions is not { } options) return null;
             var labels = new List<string>();
             if (options.HasFlag(DutyOptions.Unrestricted))

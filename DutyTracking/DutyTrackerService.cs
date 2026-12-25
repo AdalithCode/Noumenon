@@ -81,7 +81,7 @@ namespace Noumenon.DutyTracking
             this.pvpStatsEnabled = pvpStatsEnabled ?? (() => false);
             this.readDutyMode = readDutyMode ?? DutyRecordingModeReader.Read;
 
-            StartNpcTrace(agents);
+            WatchNpcRegistration(agents);
             this.clientState.TerritoryChanged += OnTerritoryChanged;
             this.dutyState.DutyStarted += OnDutyStarted;
             this.dutyState.DutyWiped += OnDutyWiped;
@@ -276,10 +276,7 @@ namespace Noumenon.DutyTracking
             }
 
             if (mode == DutyRecordingMode.NpcParty && current.HasNpcHelpers != true)
-            {
-                current.HasNpcHelpers = true;
-                log.Information($"NPC trace | helpers confirmed late | duty {current.ContentFinderConditionId}");
-            }
+                ConfirmNpcMode(current);
 
             if (current.DutyType == "PvP" && !PvpTrackingAvailable)
                 return;
@@ -432,7 +429,7 @@ namespace Noumenon.DutyTracking
                 CheckpointUtc = DateTime.UtcNow
             };
             if (current.HasNpcHelpers == true)
-                log.Information($"NPC trace | helpers confirmed | duty {dutyId}");
+                ConfirmNpcMode(current);
             ApplyAcceptedQueue();
             current.PvPMode = DutyClassification.Mode(current);
             ResetPullTracking();
@@ -472,6 +469,7 @@ namespace Noumenon.DutyTracking
                 return;
 
             rosterTimer.Reset();
+            npcRegistration = null;
             current.Completed = completed;
             var end = (endedAtUtc ?? DateTime.UtcNow).ToUniversalTime();
             current.ClosePull(DutyElapsed(end), completed ? DutyPullOutcome.DutyCompleted :

@@ -24,6 +24,7 @@ namespace Noumenon.DutyTracking
         public DutyOptions? QueueOptions { get; set; }
         public byte? QueueLootRule { get; set; }
         public bool? HasNpcHelpers { get; set; }
+        public bool? IsTrust { get; set; }
         public long? InProgressStartUnix { get; set; }
 
         internal TimeSpan? TimeBeforeJoining()

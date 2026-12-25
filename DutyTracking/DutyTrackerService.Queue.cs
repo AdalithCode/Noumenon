@@ -67,6 +67,7 @@ public partial class DutyTrackerService
         {
             ClearPartyTrace();
             queueDetails = default;
+            npcRegistration = null;
             lastQueueState = ContentsFinderQueueState.None;
             observedRoulette = 0;
             acceptedRoulette = null;
