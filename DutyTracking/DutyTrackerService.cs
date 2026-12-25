@@ -66,7 +66,8 @@ namespace Noumenon.DutyTracking
             IPluginLog log,
             Configuration config,
             Func<bool>? pvpStatsEnabled = null,
-            Func<uint, DutyRecordingMode>? readDutyMode = null)
+            Func<uint, DutyRecordingMode>? readDutyMode = null,
+            IAgentLifecycle? agents = null)
         {
             this.clientState = clientState;
             this.dutyState = dutyState;
@@ -80,6 +81,7 @@ namespace Noumenon.DutyTracking
             this.pvpStatsEnabled = pvpStatsEnabled ?? (() => false);
             this.readDutyMode = readDutyMode ?? DutyRecordingModeReader.Read;
 
+            StartNpcTrace(agents);
             this.clientState.TerritoryChanged += OnTerritoryChanged;
             this.dutyState.DutyStarted += OnDutyStarted;
             this.dutyState.DutyWiped += OnDutyWiped;
@@ -272,7 +274,11 @@ namespace Noumenon.DutyTracking
                 return;
             }
 
-            if (mode == DutyRecordingMode.NpcParty) current.HasNpcHelpers = true;
+            if (mode == DutyRecordingMode.NpcParty && current.HasNpcHelpers != true)
+            {
+                current.HasNpcHelpers = true;
+                log.Information($"NPC trace | helpers confirmed late | duty {current.ContentFinderConditionId}");
+            }
 
             if (current.DutyType == "PvP" && !PvpTrackingAvailable)
                 return;
@@ -423,6 +429,8 @@ namespace Noumenon.DutyTracking
                 JoinedInProgress = true,
                 CheckpointUtc = DateTime.UtcNow
             };
+            if (current.HasNpcHelpers == true)
+                log.Information($"NPC trace | helpers confirmed | duty {dutyId}");
             ApplyAcceptedQueue();
             current.PvPMode = DutyClassification.Mode(current);
             ResetPullTracking();
@@ -843,6 +851,7 @@ namespace Noumenon.DutyTracking
         }
         public void Dispose()
         {
+            agents?.UnregisterListener(OnNpcEvent);
             this.clientState.TerritoryChanged -= OnTerritoryChanged;
             this.dutyState.DutyStarted -= OnDutyStarted;
             this.dutyState.DutyWiped -= OnDutyWiped;
