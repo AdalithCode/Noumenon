@@ -44,6 +44,9 @@ public sealed partial class SqliteHistoryStore
                     CheckpointUtc = reader["checkpoint_utc"] is DBNull
                         ? null
                         : DateTime.Parse((string)reader["checkpoint_utc"], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                    QueueRouletteId = reader["queue_roulette_id"] is long roulette ? checked((byte)roulette) : null,
+                    QueuedJobId = reader["queued_job_id"] is long jobId ? checked((uint)jobId) : null,
+                    QueueWaitSeconds = reader["queue_wait_seconds"] is long wait ? checked((int)wait) : null,
                     PremadeCount = reader["premade_count"] is long count ? checked((int)count) : null,
                     ContentFinderConditionId = reader["cfc_id"] is long idValue ? checked((uint)idValue) : null,
                     DutyName = (string)reader["duty_name"], DutyType = (string)reader["duty_type"],
@@ -212,6 +215,9 @@ public sealed partial class SqliteHistoryStore
             {
                 ["id"] = row.Id, ["timestamp"] = record.Timestamp.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
                 ["premade_count"] = record.PremadeCount,
+                ["queue_roulette_id"] = (int?)record.QueueRouletteId,
+                ["queued_job_id"] = (long?)record.QueuedJobId,
+                ["queue_wait_seconds"] = record.QueueWaitSeconds,
                 ["cfc_id"] = (long?)record.ContentFinderConditionId,
                 ["duty_name"] = record.DutyName ?? string.Empty, ["duty_type"] = record.DutyType ?? string.Empty,
                 ["joined_in_progress"] = record.JoinedInProgress ? 1 : 0, ["wipe_count"] = record.WipeCount,
