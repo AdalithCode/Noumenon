@@ -1,5 +1,16 @@
 namespace Noumenon.DutyTracking
 {
+    [Flags]
+    public enum DutyOptions
+    {
+        None = 0,
+        Unrestricted = 1,
+        LevelSync = 2,
+        MinimumItemLevel = 4,
+        SilenceEcho = 8,
+        LimitedLeveling = 16
+    }
+
     public class DutyRecord
     {
         public DateTime Timestamp { get; set; } = DateTime.Now;
@@ -10,6 +21,9 @@ namespace Noumenon.DutyTracking
         public byte? QueueRouletteId { get; set; }
         public uint? QueuedJobId { get; set; }
         public int? QueueWaitSeconds { get; set; }
+        public DutyOptions? QueueOptions { get; set; }
+        public byte? QueueLootRule { get; set; }
+        public bool? HasNpcHelpers { get; set; }
         public long? InProgressStartUnix { get; set; }
 
         internal TimeSpan? TimeBeforeJoining()

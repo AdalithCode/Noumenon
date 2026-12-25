@@ -4,7 +4,7 @@ namespace Noumenon.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 22;
+        public const int CurrentSchemaVersion = 23;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -232,6 +232,19 @@ namespace Noumenon.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 22)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN queue_options INTEGER CHECK (queue_options BETWEEN 0 AND 31);
+                        ALTER TABLE duty_runs ADD COLUMN queue_loot_rule INTEGER CHECK (queue_loot_rule BETWEEN 0 AND 255);
+                        ALTER TABLE duty_runs ADD COLUMN npc_helpers INTEGER CHECK (npc_helpers IN (0, 1));
+                        PRAGMA user_version = 23;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -290,6 +303,9 @@ namespace Noumenon.Storage
                 queued_job_id INTEGER CHECK (queued_job_id BETWEEN 1 AND 4294967295),
                 queue_wait_seconds INTEGER CHECK (queue_wait_seconds >= 0),
                 in_progress_start_unix INTEGER CHECK (in_progress_start_unix > 0),
+                queue_options INTEGER CHECK (queue_options BETWEEN 0 AND 31),
+                queue_loot_rule INTEGER CHECK (queue_loot_rule BETWEEN 0 AND 255),
+                npc_helpers INTEGER CHECK (npc_helpers IN (0, 1)),
                 cfc_id INTEGER CHECK (cfc_id BETWEEN 1 AND 4294967295),
                 duty_name TEXT NOT NULL,
                 duty_type TEXT NOT NULL DEFAULT '',
