@@ -628,6 +628,7 @@ namespace Noumenon
                     ImGui.Text($"Type: {DutyClassification.DisplayType(r)}");
                     ImGui.Text($"Your job: {r.PlayerJob}");
                     ImGui.TextUnformatted($"Queue: {QueueDescription(r)}");
+                    DrawQueueDetails(r);
                     if (r.PremadeCount is > 0)
                     {
                         var matched = r.Party.Where(p => p.QueuedTogether).Select(p => DisplayPlayerName(p)).ToArray();
@@ -866,6 +867,26 @@ namespace Noumenon
                 noteRecord = null;
                 noteDraft = string.Empty;
             }
+        }
+
+        private void DrawQueueDetails(DutyRecord run)
+        {
+            if (run.QueueRouletteId == null && run.QueuedJobId == null && run.QueueWaitSeconds == null) return;
+            var source = "Unknown";
+            if (run.QueueRouletteId is byte id)
+            {
+                source = id == 0 ? "Direct registration" : $"Queue #{id}";
+                if (id > 0 && GameData != null &&
+                    GameData.GetExcelSheet<Lumina.Excel.Sheets.ContentRoulette>().TryGetRow(id, out var row) &&
+                    !string.IsNullOrWhiteSpace(row.Name.ExtractText()))
+                    source = row.Name.ExtractText();
+            }
+            ImGui.TextWrapped($"Queued for: {source}");
+            if (run.QueuedJobId is uint jobId && GameData != null &&
+                GameData.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>().TryGetRow(jobId, out var job))
+                ImGui.TextUnformatted($"Queued as: {job.Abbreviation.ExtractText()}");
+            if (run.QueueWaitSeconds is int seconds)
+                ImGui.TextUnformatted($"Queue wait: {FormatDuration(TimeSpan.FromSeconds(seconds))}");
         }
 
         private static string FormatDuration(TimeSpan span)

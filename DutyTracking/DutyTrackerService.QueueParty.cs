@@ -100,14 +100,16 @@ public partial class DutyTrackerService
         return WithoutSelf(ids, self);
     }
 
+    private bool EnteringQueuedDuty() =>
+        queuePartyDuty != null || condition[ConditionFlag.BetweenAreas] ||
+        condition[ConditionFlag.BetweenAreas51] || condition[ConditionFlag.BoundByDuty];
+
     private void UpdateQueueParty(ContentsFinderQueueState state)
     {
         if (partyTraceFailed) return;
         try
         {
-            if (state == ContentsFinderQueueState.None && queueParty.Locked &&
-                (queuePartyDuty != null || condition[ConditionFlag.BetweenAreas] ||
-                 condition[ConditionFlag.BetweenAreas51] || condition[ConditionFlag.BoundByDuty])) return;
+            if (state == ContentsFinderQueueState.None && queueParty.Locked && EnteringQueuedDuty()) return;
 
             if (state is ContentsFinderQueueState.Pending or ContentsFinderQueueState.Queued or ContentsFinderQueueState.Ready)
                 queuePartyDuty = null;
