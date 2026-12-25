@@ -150,7 +150,7 @@ namespace Noumenon.DutyTracking
                 !config.TrackedContentTypeIds.Contains(cfc.Value.ContentType.RowId))
                 return;
 
-            StartNewDuty(cfc.Value, dutyId);
+            StartNewDuty(cfc.Value, dutyId, mode);
         }
         private void OnDutyStarted(IDutyStateEventArgs args)
         {
@@ -272,6 +272,8 @@ namespace Noumenon.DutyTracking
                 return;
             }
 
+            if (mode == DutyRecordingMode.NpcParty) current.HasNpcHelpers = true;
+
             if (current.DutyType == "PvP" && !PvpTrackingAvailable)
                 return;
 
@@ -382,7 +384,7 @@ namespace Noumenon.DutyTracking
             log.Information($"Recovered incomplete duty: {current.DutyName}");
             FinalizeCurrent(completed: false, endedAtUtc: checkpoint);
         }
-        private void StartNewDuty(ContentFinderCondition duty, uint? dutyId)
+        private void StartNewDuty(ContentFinderCondition duty, uint? dutyId, DutyRecordingMode mode)
         {
             if (duty.ContentType.RowId == 6 && !PvpTrackingAvailable)
             {
@@ -409,6 +411,7 @@ namespace Noumenon.DutyTracking
             current = new DutyRecord
             {
                 ContentFinderConditionId = dutyId,
+                HasNpcHelpers = mode == DutyRecordingMode.NpcParty,
                 DutyName = dutyName,
                 DutyType = dutyType,
                 DeathTimestampsRecorded = dutyType != "PvP",

@@ -18,6 +18,19 @@ public partial class DutyTrackerService
     {
         public bool? InProgress { get; init; }
         public long? PartyStart { get; init; }
+        public DutyOptions? Options { get; init; }
+        public byte? LootRule { get; init; }
+
+        public QueueDetails WithSettings(in FFXIVClientStructs.FFXIV.Client.Game.UI.ContentsFinderQueueInfo info)
+        {
+            var options = DutyOptions.None;
+            if (info.PoppedContentIsUnrestrictedParty) options |= DutyOptions.Unrestricted;
+            if (info.PoppedContentIsLevelSync) options |= DutyOptions.LevelSync;
+            if (info.PoppedContentIsMinimalIL) options |= DutyOptions.MinimumItemLevel;
+            if (info.PoppedContentIsSilenceEcho) options |= DutyOptions.SilenceEcho;
+            if (info.PoppedContentIsLimitedLeveling) options |= DutyOptions.LimitedLeveling;
+            return this with { Options = options, LootRule = (byte)info.PoppedContentLootRule };
+        }
 
         public QueueDetails WithPop(bool inProgress, ulong started, long now) => this with
         {
@@ -42,6 +55,8 @@ public partial class DutyTrackerService
             run.QueueWaitSeconds = WaitSeconds;
             if (InProgress is bool joined) run.JoinedInProgress = joined;
             run.InProgressStartUnix = PartyStart;
+            run.QueueOptions = Options;
+            run.QueueLootRule = LootRule;
         }
     }
 
@@ -86,7 +101,7 @@ public partial class DutyTrackerService
                     now);
                 if (popped)
                     queueDetails = queueDetails.WithPop(info.PoppedContentIsInProgress,
-                        info.PoppedContentInProgressStartTimestamp, now);
+                        info.PoppedContentInProgressStartTimestamp, now).WithSettings(in info);
             }
         }
         catch (Exception ex)
@@ -138,7 +153,7 @@ public partial class DutyTrackerService
     {
         joinStatusFromPop = false;
         if (queueTraceFailed) return;
-        var accepted = acceptedRoulette.HasValue && Environment.TickCount64 < acceptedUntil;
+        var accepted = current?.HasNpcHelpers != true && acceptedRoulette.HasValue && Environment.TickCount64 < acceptedUntil;
         if (accepted && current != null)
         {
             queueDetails.Apply(current, acceptedRoulette.GetValueOrDefault());

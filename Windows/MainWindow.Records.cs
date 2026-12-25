@@ -629,6 +629,7 @@ namespace Noumenon
                     ImGui.Text($"Your job: {r.PlayerJob}");
                     ImGui.TextUnformatted($"Queue: {QueueDescription(r)}");
                     DrawQueueDetails(r);
+                    if (DutySettingsLabel(r) is { } settings) ImGui.TextWrapped(settings);
                     if (r.PremadeCount is > 0)
                     {
                         var matched = r.Party.Where(p => p.QueuedTogether).Select(p => DisplayPlayerName(p)).ToArray();
@@ -873,6 +874,25 @@ namespace Noumenon
                 noteRecord = null;
                 noteDraft = string.Empty;
             }
+        }
+
+        private static string? DutySettingsLabel(DutyRecord run)
+        {
+            if (run.HasNpcHelpers == true) return "Party: NPC helpers";
+            if (run.DutyType == "PvP" || run.QueueOptions is not { } options) return null;
+            var labels = new List<string>();
+            if (options.HasFlag(DutyOptions.Unrestricted))
+                labels.Add(options.HasFlag(DutyOptions.LevelSync) ? "Unrestricted with level sync" : "Unrestricted (unsynced)");
+            else if (options.HasFlag(DutyOptions.LevelSync)) labels.Add("Level sync");
+            if (options.HasFlag(DutyOptions.MinimumItemLevel)) labels.Add("Minimum item level");
+            if (options.HasFlag(DutyOptions.SilenceEcho)) labels.Add("Silence Echo");
+            if (options.HasFlag(DutyOptions.LimitedLeveling)) labels.Add("Limited leveling");
+            if (labels.Count == 0) labels.Add("Standard");
+            var loot = run.QueueLootRule switch
+            {
+                0 => "Normal", 1 => "Greed only", 2 => "Lootmaster", _ => "Unknown"
+            };
+            return $"Duty settings: {string.Join(", ", labels)}  ·  Loot: {loot}";
         }
 
         private void DrawQueueDetails(DutyRecord run)
