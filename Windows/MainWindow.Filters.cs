@@ -100,6 +100,7 @@ namespace Noumenon
         };
 
         private bool MatchesDutyCategoryFilters(DutyRecord record) =>
+            MatchesActivity(record) &&
             (queueFilter == AllQueues || queueFilter == QueueLabel(record)) && MatchesPartyChoice(record) &&
             (selectedOwnJobs.Count == 0 || selectedOwnJobs.Contains(RecordedJob(record))) &&
             (!favoritesOnly || record.IsFavorite) &&

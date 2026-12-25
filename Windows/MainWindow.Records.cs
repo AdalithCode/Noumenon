@@ -95,7 +95,7 @@ namespace Noumenon
         private void DrawActiveDutySummary()
         {
             var duty = tracker.ActiveDuty;
-            if (duty == null || duty.Completed)
+            if (duty == null || duty.Completed || !MatchesActivity(duty))
                 return;
             var elapsed = DateTime.UtcNow - duty.Timestamp.ToUniversalTime();
             if (elapsed < TimeSpan.Zero)
@@ -875,11 +875,7 @@ namespace Noumenon
             var source = "Unknown";
             if (run.QueueRouletteId is byte id)
             {
-                source = id == 0 ? "Direct registration" : $"Queue #{id}";
-                if (id > 0 && GameData != null &&
-                    GameData.GetExcelSheet<Lumina.Excel.Sheets.ContentRoulette>().TryGetRow(id, out var row) &&
-                    !string.IsNullOrWhiteSpace(row.Name.ExtractText()))
-                    source = row.Name.ExtractText();
+                source = QueueSource(id);
             }
             ImGui.TextWrapped($"Queued for: {source}");
             if (run.QueuedJobId is uint jobId && GameData != null &&

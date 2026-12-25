@@ -67,7 +67,7 @@ namespace Noumenon
             }
             return JsonSerializer.Serialize(new
             {
-                playerAliasVersion,
+                playerAliasVersion, activity, activityDetail,
                 DutyTypes = selectedDutyTypes.Order(StringComparer.Ordinal),
                 PvpModes = selectedPvpModes.Order(),
                 Races = selectedPlayerRaces.Order(StringComparer.Ordinal),

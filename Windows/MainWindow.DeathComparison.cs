@@ -50,7 +50,7 @@ public partial class MainWindow
             : null;
         var local = objectTable.LocalPlayer?.Name.TextValue;
         var seen = new HashSet<(string, string)>();
-        foreach (var run in config.History.Records.Where(ComparisonRun))
+        foreach (var run in config.History.Records.Where(MatchesActivity).Where(ComparisonRun))
         {
             seen.Clear();
             foreach (var player in run.Party)

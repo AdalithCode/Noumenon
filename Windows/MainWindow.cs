@@ -126,6 +126,7 @@ namespace Noumenon
         public void OpenSettings()
         {
             showIntroduction = false;
+            showActivityHome = false;
             openSettings = true;
             openDutyHistory = false;
             IsOpen = true;
@@ -159,6 +160,7 @@ namespace Noumenon
             if (string.IsNullOrWhiteSpace(duty.DutyName))
                 return;
 
+            SelectActivity(Activity.All);
             dutyHistoryFilter = (duty.DutyName, duty.ContentFinderConditionId);
             dutyHistoryFullRunsOnly = fullRunsOnly;
             openDutyHistory = true;
@@ -259,6 +261,14 @@ namespace Noumenon
             if (showIntroduction)
             {
                 DrawIntroduction();
+                return;
+            }
+
+            if (openDutyHistory || openSettings) showActivityHome = false;
+            DrawActivityBar();
+            if (showActivityHome)
+            {
+                DrawActivityHome();
                 return;
             }
 

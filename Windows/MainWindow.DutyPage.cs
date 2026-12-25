@@ -32,12 +32,12 @@ public partial class MainWindow
         string? firstClear = null;
         if (!pvp)
         {
-            var history = config.History.Records.Where(run => run.DutyName == name && run.DutyType != "PvP").ToList();
+            var history = config.History.Records.Where(MatchesActivity).Where(run => run.DutyName == name && run.DutyType != "PvP").ToList();
             var first = history.Where(run => run.Completed).MinBy(run => run.Timestamp);
             if (first != null)
             {
                 var attempts = 1 + history.Count(run => run.Timestamp < first.Timestamp);
-                firstClear = $"First recorded clear  {first.Timestamp.Add(first.TimeInDuty):yyyy-MM-dd}  ·  Visit #{attempts} across all records";
+                firstClear = $"First recorded clear  {first.Timestamp.Add(first.TimeInDuty):yyyy-MM-dd}  ·  Visit #{attempts} across all dates";
             }
         }
 

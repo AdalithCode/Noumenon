@@ -222,7 +222,7 @@ namespace Noumenon
 
             var dutyTypes = config.History.Records.Select(DutyClassification.DutyType)
                 .Where(type => !string.IsNullOrWhiteSpace(type));
-            DrawDutyTypeFilter(dutyTypes);
+            if (activity == Activity.All) DrawDutyTypeFilter(dutyTypes);
             ImGui.TextUnformatted("Queue type");
             ImGui.SetNextItemWidth(-1);
             EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value =>

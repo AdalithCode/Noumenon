@@ -627,7 +627,7 @@ namespace Noumenon
             HashSet<(string, string)> excluded)
         {
             var history = showFirstClears
-                ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
+                ? config.History.Records.Where(MatchesActivity).Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
                 : null;
 
             return records.GroupBy(record => record.DutyName).OrderBy(group => group.Key).Select(group =>
