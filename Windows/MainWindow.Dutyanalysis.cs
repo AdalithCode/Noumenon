@@ -25,6 +25,7 @@ namespace Noumenon
         {
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
+            public string? JoinSummary { get; init; }
             public PvpStatistics? PvpBaseline { get; set; }
             public double? PveWipes { get; init; }
             public double? PveCompletion { get; init; }
@@ -67,15 +68,29 @@ namespace Noumenon
                     group.Count(HasRecordedPvpResult),
                     group.Count(record => HasRecordedPvpResult(record) && record.PvPPlacement == 1))).ToList();
 
+            var joined = allRuns.Where(r => r.JoinedInProgress).ToList();
+            var delays = joined.Select(r => r.TimeBeforeJoining()).OfType<TimeSpan>().ToList();
+            string? joinSummary = null;
+            if (joined.Count > 0)
+            {
+                var cleared = joined.Count(r => r.Completed);
+                joinSummary = $"Completed {cleared:N0} of {joined.Count:N0} runs joined in progress ({(double)cleared / joined.Count:P1}).";
+                if (delays.Count > 0)
+                {
+                    var average = TimeSpan.FromSeconds(delays.Average(d => d.TotalSeconds));
+                    joinSummary += $"\nAverage time before you joined: {FormatDuration(average)} ({delays.Count:N0} runs with timing data).";
+                }
+            }
             RefreshLifetimeEncounters();
             var excluded = new HashSet<(string, string)>();
             dutyAnalysisData = new DutyAnalysisData(
                 allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
                 records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
-                records.Count(record => record.JoinedInProgress), mostCommon, heatmap,
+                joined.Count, mostCommon, heatmap,
                 BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded))
             {
+                JoinSummary = joinSummary,
                 PveWipes = records.Where(r => r.DutyType != "PvP").Average(r => (double?)r.WipeCount),
                 PveCompletion = allRuns.Where(r => r.DutyType != "PvP").Average(r => r.Completed ? (double?)100 : 0),
                 ExcludedPlayers = excluded.Count,
@@ -123,7 +138,7 @@ namespace Noumenon
                         "Completed runs out of all recorded runs. PvP losses count as completed matches."),
                     new("Average time", data.AverageFullRunTime.HasValue ? FormatDuration(data.AverageFullRunTime.Value) : "N/A", "Completed runs entered from the start."),
                     new("Wipes / duty", data.CompletedDuties == 0 ? "N/A" : data.AverageWipes.ToString("F2")),
-                    new("Joined in progress", data.JoinedInProgress.ToString())
+                    new("Joined in progress", data.JoinedInProgress.ToString("N0"), data.JoinSummary)
                 ]);
                 ImGui.Spacing();
                 dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", DutyAnalysisCategories, dutyAnalysisCategory, title =>

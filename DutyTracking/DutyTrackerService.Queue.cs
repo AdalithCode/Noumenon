@@ -12,9 +12,20 @@ public partial class DutyTrackerService
     private long acceptedUntil;
     private bool queueTraceFailed;
     private QueueDetails queueDetails;
+    private bool joinStatusFromPop;
 
     private readonly record struct QueueDetails(bool Regular, uint? Job, int? WaitSeconds)
     {
+        public bool? InProgress { get; init; }
+        public long? PartyStart { get; init; }
+
+        public QueueDetails WithPop(bool inProgress, ulong started, long now) => this with
+        {
+            InProgress = inProgress,
+            PartyStart = inProgress && started > 0 && started <= (ulong)now && now - (long)started < 86400
+                ? (long)started : null
+        };
+
         public static QueueDetails Capture(QueueDetails previous, bool regular, uint job,
             int entered, int ready, long now)
         {
@@ -29,6 +40,8 @@ public partial class DutyTrackerService
             run.QueueRouletteId = roulette > 0 || Regular ? roulette : null;
             run.QueuedJobId = Job;
             run.QueueWaitSeconds = WaitSeconds;
+            if (InProgress is bool joined) run.JoinedInProgress = joined;
+            run.InProgressStartUnix = PartyStart;
         }
     }
 
@@ -67,9 +80,13 @@ public partial class DutyTrackerService
                 foreach (var entry in info.QueuedEntries)
                     if (entry.ContentType == ContentsType.Regular && entry.Id != 0) regular = true;
                 var popped = state == ContentsFinderQueueState.Ready;
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 queueDetails = QueueDetails.Capture(queueDetails, regular,
                     info.QueuedClassJobId, info.EnteredQueueTimestamp, popped ? info.QueueReadyTimestamp : 0,
-                    DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    now);
+                if (popped)
+                    queueDetails = queueDetails.WithPop(info.PoppedContentIsInProgress,
+                        info.PoppedContentInProgressStartTimestamp, now);
             }
         }
         catch (Exception ex)
@@ -119,10 +136,14 @@ public partial class DutyTrackerService
 
     private void ApplyAcceptedQueue()
     {
+        joinStatusFromPop = false;
         if (queueTraceFailed) return;
         var accepted = acceptedRoulette.HasValue && Environment.TickCount64 < acceptedUntil;
         if (accepted && current != null)
+        {
             queueDetails.Apply(current, acceptedRoulette.GetValueOrDefault());
+            joinStatusFromPop = queueDetails.InProgress.HasValue;
+        }
         BeginPartyCheck(accepted);
         queueDetails = default;
         acceptedRoulette = null;
