@@ -159,10 +159,10 @@ public partial class MainWindow
         return selected;
     }
 
-    private bool DrawDashboardCards(string id, IReadOnlyList<DashboardCard> cards)
+    private bool DrawDashboardCards(string id, IReadOnlyList<DashboardCard> cards, bool compact = false)
     {
         if (cards.Count == 0) return false;
-        var columns = Math.Clamp((int)(ImGui.GetContentRegionAvail().X / (ImGui.GetFontSize() * 12)), 1, cards.Count);
+        var columns = Math.Clamp((int)(ImGui.GetContentRegionAvail().X / (ImGui.GetFontSize() * (compact ? 9 : 12))), 1, cards.Count);
         if (cards.Count == 4 && columns == 3) columns = 2;
         if (columns == 1 && cards.Count >= 2)
         {
@@ -174,12 +174,12 @@ public partial class MainWindow
         var innerWidth = Math.Max(1, ImGui.GetContentRegionAvail().X / columns - 30);
         var labelHeight = cards.Max(card => ImGui.CalcTextSize(card.Label, false, innerWidth).Y);
         float valueHeight;
-        using (dashboardFont?.Push())
+        using (compact ? null : dashboardFont?.Push())
             valueHeight = cards.Max(card => ImGui.CalcTextSize(card.Value, false, innerWidth).Y);
-        var height = labelHeight + 4 + valueHeight + 20;
+        var height = labelHeight + 4 + valueHeight + (compact ? 14 : 20);
         ImGui.PushID(id);
         ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(4, 4));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, compact ? 5 : 8));
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 4f);
         var border = ImGui.GetStyle().Colors[(int)ImGuiCol.Border];
         border.W *= 0.55f;
@@ -202,7 +202,7 @@ public partial class MainWindow
                             try { ImGui.TextColored(WindowAppearance.Accent, card.Label); }
                             finally { ImGui.PopTextWrapPos(); }
                             ImGui.SetCursorPosY(labelTop + labelHeight + 4);
-                            using (dashboardFont?.Push())
+                            using (compact ? null : dashboardFont?.Push())
                                 DrawDashboardText(card.Value);
                         }
                     }

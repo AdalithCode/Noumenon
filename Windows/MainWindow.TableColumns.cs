@@ -182,7 +182,7 @@ namespace Noumenon
             var horizontalScroll = minimumWidth > availableWidth;
             var cellPadding = table == "Familiar Players"
                 ? new Vector2(4, PartyInfoCellVerticalPadding)
-                : new Vector2(8, TableCellVerticalPadding);
+                : table is "Records" or "PvP records" ? new Vector2(7, 4) : new Vector2(8, TableCellVerticalPadding);
             var order = GetConfiguredColumnOrder(table);
             var tableId = order.Where((index, position) => index != position).Any()
                 ? id + "##order:" + string.Join(',', order) : id;
@@ -395,6 +395,15 @@ namespace Noumenon
                     label = "Gender";
                 labels[i] = label;
                 var weight = i == 0 ? 2f : 1f;
+                if (table == "Records")
+                    weight = columns[i].Id switch
+                    {
+                        "duty" => 2.4f,
+                        "started" => 1.65f,
+                        "type" => 1.5f,
+                        "job" => 0.72f,
+                        _ => 1f
+                    };
                 if (table == "Your Jobs")
                     weight = columns[i].Id switch
                     {

@@ -19,7 +19,29 @@ namespace Noumenon
         private bool recordsCategoryApplied;
         private static readonly string[] RecordsCategories = ["Completed Duties", "Incomplete Duties"];
 
+        private static void PushRecordStyle()
+        {
+            var divider = ImGui.GetStyle().Colors[(int)ImGuiCol.TableBorderLight];
+            divider.W *= 0.32f;
+            ImGui.PushStyleColor(ImGuiCol.TableBorderLight, divider);
+            ImGui.PushStyleVar(ImGuiStyleVar.TabRounding, 5f);
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 4f);
+        }
+
+        private static void PopRecordStyle()
+        {
+            ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor();
+        }
+
         private void DrawRecordsTab()
+        {
+            PushRecordStyle();
+            try { DrawRecordViews(); }
+            finally { PopRecordStyle(); }
+        }
+
+        private void DrawRecordViews()
         {
             // Keep the table IDs used by the old Completed/Incomplete tabs, including saved sorting.
             ImGuiP.PushOverrideID(ImGui.GetID("DutyRecordTabs"));
@@ -67,8 +89,13 @@ namespace Noumenon
                             config.Save();
                         }
                         ImGui.Spacing();
+                        var radius = ImGui.GetFontSize() * 0.25f;
+                        var dot = ImGui.GetCursorScreenPos() + new Vector2(radius + 2, ImGui.GetTextLineHeight() / 2);
+                        ImGui.GetWindowDrawList().AddCircleFilled(dot, radius,
+                            ImGui.GetColorU32(tracker.Armed ? WindowAppearance.Accent : RecordWarningColor));
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + radius * 2 + 8);
                         if (tracker.Armed)
-                            ImGui.TextDisabled("Recording on");
+                            ImGui.TextUnformatted("Recording on");
                         else
                             ImGui.TextColored(RecordWarningColor, "Recording off");
                         if (ImGui.IsItemHovered())
@@ -374,7 +401,14 @@ namespace Noumenon
 
                                 DrawTableCell(1, DutyClassification.DisplayType(r));
                                 DrawTableCell(2, r.PlayerJob);
-                                DrawTableCell(3, r.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"));
+                                if (SetConfiguredColumnIndex(3))
+                                {
+                                    var width = ImGui.GetContentRegionAvail().X;
+                                    var format = width >= ImGui.CalcTextSize("0000-00-00 00:00").X
+                                        ? "yyyy-MM-dd HH:mm" : "MMM d HH:mm";
+                                    ImGui.TextUnformatted(r.Timestamp.ToString(format));
+                                    if (ImGui.IsItemHovered()) ImGui.SetTooltip(r.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"));
+                                }
                                 DrawTableCell(4, FormatDuration(r.TimeInDuty));
                                 DrawTableCell(5, r.JoinedInProgress ? "Yes" : "No");
                                 DrawTableCell(6, r.WipeCount.ToString());
@@ -599,25 +633,15 @@ namespace Noumenon
             finally { ImGui.PopTextWrapPos(); }
             DrawDashboardText($"{DutyClassification.DisplayType(run)}  ·  {run.PlayerJob}  ·  {run.Timestamp:yyyy-MM-dd HH:mm:ss}");
             ImGui.Spacing();
-            var columns = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 34 ? 4 : 2;
-            if (!ImGui.BeginTable("DutyFacts", columns, ImGuiTableFlags.SizingStretchSame)) return;
-            try
-            {
-                static void Fact(string label, string value)
-                {
-                    ImGui.TableNextColumn();
-                    ImGui.PushTextWrapPos();
-                    try { ImGui.TextDisabled(label); }
-                    finally { ImGui.PopTextWrapPos(); }
-                    DrawDashboardText(value);
-                }
-                Fact("Status", state);
-                Fact("Duration", FormatDuration(duration));
-                if (run.DutyType == "PvP") Fact("Result", PvpResultLabel(run, run.PvPPlacement));
-                else Fact("Wipes", run.WipeCount.ToString());
-                Fact(EncounterTargetLabel, GetDutyPlayerCounts(run).TargetPlayers.ToString());
-            }
-            finally { ImGui.EndTable(); }
+            DrawDashboardCards("RunSummary",
+            [
+                new("Status", state),
+                new("Duration", FormatDuration(duration)),
+                run.DutyType == "PvP"
+                    ? new("Result", PvpResultLabel(run, run.PvPPlacement))
+                    : new("Wipes", run.WipeCount.ToString()),
+                new(EncounterTargetLabel, GetDutyPlayerCounts(run).TargetPlayers.ToString())
+            ], compact: true);
             ImGui.Spacing();
         }
 
@@ -792,6 +816,7 @@ namespace Noumenon
                 ImGuiCond.FirstUseEver);
 
             var isOpen = showDetailWindow;
+            PushRecordStyle();
 
             try
             {
@@ -845,6 +870,7 @@ namespace Noumenon
             finally
             {
                 ImGui.End();
+                PopRecordStyle();
             }
 
             showDetailWindow = isOpen;
