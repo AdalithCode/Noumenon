@@ -163,7 +163,7 @@ namespace Noumenon
             var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
 
             return record.Party.Any(player =>
-                (config.IncludeSelfInStatistics ||
+                (IncludeSelfInView ||
                  !IsRecordingPlayer(record, player, localPlayerName)) &&
                 MatchesPlayerFilters(player));
         }

@@ -64,6 +64,6 @@ public partial class MainWindow
             }
             finally { ImGui.EndTable(); }
         }
-        ImGui.TextWrapped("Player filters and Include yourself in statistics still apply. Unknown race or gender won't match a specific choice.");
+        ImGui.TextWrapped("Player filters and your choice to include yourself still apply. Unknown race or gender won't match a specific choice.");
     }
 }

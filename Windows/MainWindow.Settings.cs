@@ -22,7 +22,7 @@ namespace Noumenon
         private string settingsSearch = "";
         private static readonly (string Group, string Title, string Keywords)[] SettingsPages =
         [
-            ("Tracking", "Player tracking", "record duties recording trust duty support include yourself self statistics race people most observed recently seen encounter target gender drought"),
+            ("Tracking", "Player tracking", "record duties recording trust duty support include yourself self statistics counting presets race people most observed recently seen encounter target gender drought"),
             ("Tracking", "Party player info", "party player information include new familiar players chat notification auto open roster detailed default view new players pvp columns duty types"),
             ("Tracking", "Duty timer", "show timer display visibility show duty types dungeons trials raids pvp"),
             ("Display", "Appearance", "theme colors colours colorblind friendly custom background opacity transparency performance statistics sample size colorblind accessible orange pink dark white"),
@@ -189,14 +189,15 @@ namespace Noumenon
             bool includeSelf = config.IncludeSelfInStatistics;
 
             if (DrawSettingsCheckbox(
-                "Include yourself in statistics",
+                "Include yourself by default",
                 ref includeSelf))
             {
+                includeSelfOverride = null;
                 config.IncludeSelfInStatistics = includeSelf;
                 config.Save();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Your data is still recorded when this is off. It just won't be included in statistics.");
+                ImGui.SetTooltip("Your data is always recorded. Use Filters in Statistics or Duty Analysis to try a different counting preset.");
 
             ImGui.Spacing();
             var raceDisplay = config.UseMostRecentPlayerRace ? 1 : 0;

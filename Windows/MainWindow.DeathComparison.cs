@@ -59,7 +59,7 @@ public partial class MainWindow
             {
                 var role = JobCatalog.RoleOrder(player.Job);
                 if (Score(run, player) is not double score || score < 0 || role >= JobCatalog.Roles.Length ||
-                    (!config.IncludeSelfInStatistics && IsRecordingPlayer(run, player, local))) continue;
+                    (!IncludeSelfInView && IsRecordingPlayer(run, player, local))) continue;
                 var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
                 if (!MatchesTeammateFilter(player) || !seen.Add(identity) || ExcludedFromStats(run, player)) continue;
                 var key = (run.DutyName, role);

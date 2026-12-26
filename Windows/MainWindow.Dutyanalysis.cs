@@ -578,7 +578,7 @@ namespace Noumenon
             var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
             var deaths = record.Party
                 .Where(player => !string.IsNullOrWhiteSpace(player.Name) && MatchesPlayerFilters(player) &&
-                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(record, player, localPlayerName)) &&
+                    (IncludeSelfInView || !IsRecordingPlayer(record, player, localPlayerName)) &&
                     !ExcludedFromStats(record, player))
                 .Select(player => EffectiveDeaths(record, player)).ToList();
             return deaths.Count > 0 && deaths.All(count => count.HasValue)
@@ -620,7 +620,7 @@ namespace Noumenon
             var local = objectTable.LocalPlayer?.Name.TextValue;
             var players = runs.SelectMany(run => run.Party.Where(player =>
                     !string.IsNullOrWhiteSpace(player.Name) && MatchesPlayerFilters(player) &&
-                    (config.IncludeSelfInStatistics || !IsRecordingPlayer(run, player, local)) && !ExcludedFromStats(run, player)))
+                    (IncludeSelfInView || !IsRecordingPlayer(run, player, local)) && !ExcludedFromStats(run, player)))
                 .GroupBy(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World)).ToList();
             return new DutyPlayerCounts(players.Count,
                 players.Count(group => group.Any(p => GetPlayerStatus(p) == "Sprout")),

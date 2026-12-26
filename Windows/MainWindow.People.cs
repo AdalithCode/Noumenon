@@ -57,7 +57,7 @@ namespace Noumenon
                 }
                 foreach (var player in record.Party)
                 {
-                    if ((!config.IncludeSelfInStatistics && IsRecordingPlayer(record, player, localPlayerName)) ||
+                    if ((!IncludeSelfInView && IsRecordingPlayer(record, player, localPlayerName)) ||
                         !MatchesPlayerFilters(player))
                         continue;
                     var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);

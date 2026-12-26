@@ -65,6 +65,11 @@ becomes available after it ends.
 Overview, Statistics, and Duty Analysis show one category at a time.
 Pick one on the left or use the dropdown at the top in smaller windows.
 
+In **Statistics** or **Duty Analysis**, open **Filters → Count players** to include
+everyone, leave yourself out, count each player once, or exclude yourself and
+confirmed queue partners. These presets keep your other duty and player searches.
+**Clear all** restores your preference from **Player Tracking**.
+
 Use **Customize** above a table to show or hide columns and drag names to reorder them.
 Statistics tables share a layout across activities. If a table isn't visible yet,
 use **Overview → Customize → Table Columns**.

@@ -87,7 +87,7 @@ namespace Noumenon
                 minimumEncounters,
                 uniquePlayers, queueFilter, partyFilter, teammateFilter,
                 cutoff = excludeFrequentPlayers ? excludeAt : 0,
-                config.IncludeSelfInStatistics,
+                IncludeSelfInView,
                 config.UseMostRecentPlayerRace,
                 config.AnonymousMode,
                 config.AnonymousUseJobs,

@@ -484,7 +484,7 @@ namespace Noumenon
             var localName = objectTable.LocalPlayer?.Name.TextValue;
             var players = record.Party.Where(player =>
                 !string.IsNullOrWhiteSpace(player.Name) &&
-                (config.IncludeSelfInStatistics || !IsRecordingPlayer(record, player, localName)) &&
+                (IncludeSelfInView || !IsRecordingPlayer(record, player, localName)) &&
                 MatchesPlayerFilters(player) && (excluded == null || !ExcludedFromStats(record, player, excluded))).ToList();
             return new DutyPlayerCounts(players.Count,
                 players.Count(player => GetPlayerStatus(player) == "Sprout"),
