@@ -592,6 +592,27 @@ namespace Noumenon
             }
         }
 
+        private static bool BeginCustomizationPopup(string label, string popup, bool alignRight)
+        {
+            var style = ImGui.GetStyle();
+            if (ImGui.SmallButton(label)) ImGui.OpenPopup(popup);
+            if (!ImGui.IsPopupOpen(popup)) return false;
+            var viewport = ImGui.GetMainViewport();
+            var size = viewport.WorkSize;
+            var origin = viewport.WorkPos;
+            var widthLimit = Math.Min(ImGui.GetFontSize() * 38, size.X * .92f);
+            var button = ImGui.GetItemRectMin();
+            var anchor = ImGui.GetItemRectMax();
+            var above = button.Y - origin.Y > origin.Y + size.Y - anchor.Y;
+            anchor.X = Math.Clamp(alignRight ? anchor.X - widthLimit : button.X, origin.X, origin.X + size.X - widthLimit);
+            anchor.Y = above ? button.Y - style.ItemSpacing.Y : anchor.Y + style.ItemSpacing.Y;
+            var room = above ? anchor.Y - origin.Y : origin.Y + size.Y - anchor.Y;
+            ImGui.SetNextWindowPos(anchor, ImGuiCond.Appearing, new Vector2(0, above ? 1 : 0));
+            ImGui.SetNextWindowSizeConstraints(new Vector2(widthLimit, 0),
+                new Vector2(widthLimit, Math.Min(room - style.WindowPadding.Y, size.Y * .8f)));
+            return ImGui.BeginPopup(popup);
+        }
+
         private void DrawColumnsButton(string section, bool alignRight = true, bool includePvp = true)
         {
             var style = ImGui.GetStyle();
@@ -604,22 +625,7 @@ namespace Noumenon
             ImGui.PushID(section);
             try
             {
-                if (ImGui.SmallButton("Columns")) ImGui.OpenPopup("ColumnEditor");
-                if (!ImGui.IsPopupOpen("ColumnEditor")) return;
-                var viewport = ImGui.GetMainViewport();
-                var size = viewport.WorkSize;
-                var origin = viewport.WorkPos;
-                var widthLimit = Math.Min(ImGui.GetFontSize() * 38, size.X * .92f);
-                var button = ImGui.GetItemRectMin();
-                var anchor = ImGui.GetItemRectMax();
-                var above = button.Y - origin.Y > origin.Y + size.Y - anchor.Y;
-                anchor.X = Math.Clamp(alignRight ? anchor.X - widthLimit : button.X, origin.X, origin.X + size.X - widthLimit);
-                anchor.Y = above ? button.Y - style.ItemSpacing.Y : anchor.Y + style.ItemSpacing.Y;
-                var room = above ? anchor.Y - origin.Y : origin.Y + size.Y - anchor.Y;
-                ImGui.SetNextWindowPos(anchor, ImGuiCond.Appearing, new Vector2(0, above ? 1 : 0));
-                ImGui.SetNextWindowSizeConstraints(new Vector2(widthLimit, 0),
-                    new Vector2(widthLimit, Math.Min(room - style.WindowPadding.Y, size.Y * .8f)));
-                if (!ImGui.BeginPopup("ColumnEditor")) return;
+                if (!BeginCustomizationPopup("Columns", "ColumnEditor", alignRight)) return;
                 try
                 {
                     DrawSectionHeading(section == "Familiar Players" ? "Party Player Info" : CategoryDisplayLabel(section));

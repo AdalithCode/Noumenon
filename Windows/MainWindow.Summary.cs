@@ -51,7 +51,8 @@ namespace Noumenon
                 localName != milestonePlayerName ||
                 milestonesIncludeSelf != config.IncludeSelfInStatistics)
             {
-                RebuildMilestones(localName, now, forSettings);
+                milestoneOptions.Clear();
+                RebuildMilestones(localName, now, forSettings, milestoneSections);
                 milestoneDateIndex = dateIndex;
                 milestoneDay = now.Date;
                 milestoneFilterKey = dutyFilterKey;
@@ -123,7 +124,7 @@ namespace Noumenon
             _ => GeneralCards
         };
 
-        private bool customizingOverview;
+        private readonly List<(string Title, List<(string Label, MilestoneResult Value)> Rows)> milestoneOptions = new();
         private bool? milestoneExpansion;
 
         private void DrawOverviewOptions()
@@ -153,19 +154,20 @@ namespace Noumenon
             if (ImGui.SmallButton("Expand groups")) milestoneExpansion = true;
             ImGui.Spacing();
             config.HiddenMilestones ??= new();
-            RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue, forSettings: true);
+            if (milestoneOptions.Count == 0)
+                RebuildMilestones(objectTable.LocalPlayer?.Name.TextValue, DateTime.Now, true, milestoneOptions);
 
             var changed = false;
-            if (ImGui.Button("Show all milestones") && config.HiddenMilestones.Count > 0)
+            if (ImGui.SmallButton("Show all milestones") && config.HiddenMilestones.Count > 0)
             {
                 config.HiddenMilestones.Clear();
                 changed = true;
             }
             ImGui.Separator();
 
-            if (milestoneSections.Count == 0)
+            if (milestoneOptions.Count == 0)
                 ImGui.TextWrapped("Complete a duty to see its milestone options.");
-            foreach (var section in milestoneSections)
+            foreach (var section in milestoneOptions)
             {
                 ImGui.PushID(section.Title);
                 try
@@ -222,14 +224,17 @@ namespace Noumenon
         private void DrawSummaryTab()
         {
             config.HiddenMilestones ??= new();
-            if (ImGui.SmallButton(customizingOverview ? "Done" : "Customize"))
-                customizingOverview = !customizingOverview;
-            if (customizingOverview)
-            {
-                DrawOverviewOptions();
-                return;
-            }
             RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue);
+            if (BeginCustomizationPopup("Customize", "OverviewEditor", alignRight: false))
+            {
+                try
+                {
+                    DrawOverviewOptions();
+                    ImGui.Separator();
+                    if (ImGui.SmallButton("Done")) ImGui.CloseCurrentPopup();
+                }
+                finally { ImGui.EndPopup(); }
+            }
             try
             {
                 if (!ImGui.BeginChild("SummaryContent", Vector2.Zero, false)) return;
@@ -438,13 +443,14 @@ namespace Noumenon
             return (lastSeen.Count, streak, gap);
         }
 
-        private void RebuildMilestones(string? localName, DateTime now, bool forSettings)
+        private void RebuildMilestones(string? localName, DateTime now, bool forSettings,
+            List<(string Title, List<(string Label, MilestoneResult Value)> Rows)> sections)
         {
-            milestoneSections.Clear();
+            sections.Clear();
 
             var today = (forSettings ? config.History.Records : FilterDutyRecords(now, completed: null, applyPlayerFilters: false))
                 .Where(record => record.Timestamp.Date == now.Date).ToList();
-            milestoneSections.Add(("Today", BuildTodayRecap(today, localName, now)));
+            sections.Add(("Today", BuildTodayRecap(today, localName, now)));
 
             var records = (forSettings ? config.History.Records.Where(r => r.Completed) : FilterDutyRecords(now, applyPlayerFilters: false))
                 .OrderBy(r => r.Timestamp)
@@ -492,7 +498,7 @@ namespace Noumenon
             if (records.Count == 0)
             {
                 if (lifetimePvpRecords.Count > 0)
-                    milestoneSections.Add(("PvP player stats", lifetimePvpRows));
+                    sections.Add(("PvP player stats", lifetimePvpRows));
                 return;
             }
 
@@ -540,7 +546,7 @@ namespace Noumenon
                 MatchesEncounterTarget(e.Player));
 
             void Add(string title, List<(string Label, MilestoneResult Value)> rows) =>
-                milestoneSections.Add((title, rows));
+                sections.Add((title, rows));
 
             string NoData = "N/A";
 
