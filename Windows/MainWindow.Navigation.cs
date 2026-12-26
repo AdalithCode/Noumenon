@@ -71,6 +71,14 @@ public partial class MainWindow
         return selected!;
     }
 
+    private void DrawEmptyResults(string message)
+    {
+        ImGui.Spacing();
+        ImGui.TextWrapped(message);
+        if (activeFilterCount > 0 && !filtersExpanded && ImGui.SmallButton("Review filters"))
+            filtersExpanded = true;
+    }
+
     private static int DrawViewPicker(string id, string[] choices, int selected)
     {
         var style = ImGui.GetStyle();
@@ -156,6 +164,13 @@ public partial class MainWindow
         if (cards.Count == 0) return false;
         var columns = Math.Clamp((int)(ImGui.GetContentRegionAvail().X / (ImGui.GetFontSize() * 12)), 1, cards.Count);
         if (cards.Count == 4 && columns == 3) columns = 2;
+        if (columns == 1 && cards.Count >= 2)
+        {
+            var half = ImGui.GetContentRegionAvail().X / 2 - 30;
+            if (half >= ImGui.GetFontSize() * 8 &&
+                cards.All(card => ImGui.CalcTextSize(card.Label, false, half).Y <= ImGui.GetTextLineHeight() * 2))
+                columns = 2;
+        }
         var innerWidth = Math.Max(1, ImGui.GetContentRegionAvail().X / columns - 30);
         var labelHeight = cards.Max(card => ImGui.CalcTextSize(card.Label, false, innerWidth).Y);
         float valueHeight;

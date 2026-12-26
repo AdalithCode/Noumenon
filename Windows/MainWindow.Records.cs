@@ -223,9 +223,7 @@ namespace Noumenon
 
             if (records.Count == 0)
             {
-                ImGui.TextWrapped(completed
-                    ? "No completed duties match these filters."
-                    : "No incomplete duties match these filters.");
+                DrawEmptyResults(completed ? "No completed duties in this view." : "No incomplete duties in this view.");
                 return;
             }
 

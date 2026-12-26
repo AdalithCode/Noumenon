@@ -33,7 +33,7 @@ namespace Noumenon
                 DrawExcludedCount(data.ExcludedPlayers);
                 if (data.Records.Count == 0)
                 {
-                    ImGui.TextWrapped("No completed duties with these filters.");
+                    DrawEmptyResults("No completed duties in this view.");
                     return;
                 }
                 var overview = data.Overview;
@@ -237,7 +237,7 @@ namespace Noumenon
             var rows = GetPlayerStatistics(data, statistic);
             if (rows.Count == 0)
             {
-                ImGui.TextDisabled("No players match these filters in this section.");
+                DrawEmptyResults("No players in this group match your filters.");
                 return;
             }
 

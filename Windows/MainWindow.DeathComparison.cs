@@ -266,7 +266,7 @@ public partial class MainWindow
             draw.AddText(line, text, row.Label);
             draw.PopClipRect();
             Right(line, width, row.Seen.ToString("N0"), text);
-            Right(line, width - counts - em, known ? $"{row.Ratio:0.00}×" : "—", neutral ? text : color);
+            Right(line, width - counts - em, known ? $"{row.Ratio:0.00}×" : "N/A", neutral ? text : color);
             if (graph)
             {
                 var axis = at + new Vector2(X(1), 0);
@@ -285,8 +285,10 @@ public partial class MainWindow
             }
             if (ImGui.IsItemHovered())
             {
+                var reading = !known ? "No baseline" : neutral ? "Inconclusive"
+                    : row.Ratio > 1 ? "Above expected" : "Below expected";
                 var range = !known ? "No baseline to compare." : row.High <= row.Low ? "No measurable spread." : $"Estimated range: {row.Low:0.00}–{row.High:0.00}×";
-                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)ComparisonMetric]}: {FormatScore(row.Actual, row.Exposure, recorded: true)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
+                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)ComparisonMetric]}: {FormatScore(row.Actual, row.Exposure, recorded: true)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{reading} · {range}");
             }
         }
         ImGui.TextWrapped(uniquePlayers

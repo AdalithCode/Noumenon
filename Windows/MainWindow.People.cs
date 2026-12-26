@@ -167,7 +167,7 @@ namespace Noumenon
             ImGui.Spacing();
             if (people.Count == 0)
             {
-                ImGui.TextWrapped("No players match these filters. Clear filters or lower minimum encounters to see more players.");
+                DrawEmptyResults(minimumEncounters > 1 ? "No players found. Try lowering minimum encounters." : "No players in this view.");
                 return;
             }
             var repeatShare = (double)data.RepeatPlayers / people.Count;
@@ -402,29 +402,33 @@ namespace Noumenon
                             ImGui.TextDisabled($"Showing {history.Count} of {selected.Encounters.Count} duties");
                             ImGui.Spacing();
                         }
+                        var scrollHistory = ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 36;
                         if (history.Count == 0)
                         {
                             ImGui.TextUnformatted("No duties match your search.");
                         }
                         else if (BeginStyledTable(
                             "playerHistoryTable", 5,
+                            (scrollHistory ? ImGuiTableFlags.ScrollX : ImGuiTableFlags.None) |
                             ImGuiTableFlags.Borders |
                             ImGuiTableFlags.RowBg |
                             ImGuiTableFlags.ScrollY |
                             ImGuiTableFlags.Resizable |
                             ImGuiTableFlags.Sortable |
                             ImGuiTableFlags.SizingStretchProp,
-                            new Vector2(0, FittedTableHeight("playerHistoryTable", history.Count,
+                            new Vector2(0, FittedTableHeight("playerHistoryTable", history.Count, scrollHistory,
                                 maxHeight: Math.Max(1, ImGui.GetContentRegionAvail().Y)))))
                         {
                             try
                             {
                                 ImGui.TableSetupScrollFreeze(0, 1);
-                                ImGui.TableSetupColumn("Duty", ImGuiTableColumnFlags.WidthStretch, 3);
-                                ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 2);
+                                var flexible = scrollHistory ? ImGuiTableColumnFlags.WidthFixed : ImGuiTableColumnFlags.WidthStretch;
+                                var unit = scrollHistory ? ImGui.GetFontSize() * 5 : 1f;
+                                ImGui.TableSetupColumn("Duty", flexible, 3 * unit);
+                                ImGui.TableSetupColumn("Type", flexible, 2 * unit);
                                 ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 3.5f);
                                 ImGui.TableSetupColumn("Started",
-                                    ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending | ImGuiTableColumnFlags.WidthStretch, 2);
+                                    ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending | flexible, 2 * unit);
                                 ImGui.TableSetupColumn("Deaths", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 5);
                                 ImGui.TableHeadersRow();
 

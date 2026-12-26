@@ -143,7 +143,7 @@ namespace Noumenon
                 if (dutyAnalysisCategory != "Queue Groups") DrawExcludedCount(data.ExcludedPlayers);
                 if (data.TotalRuns == 0)
                 {
-                    ImGui.TextWrapped("No duties with these filters.");
+                    DrawEmptyResults("No duties in this view.");
                     return;
                 }
                 DrawDashboardCards("DutyAnalysis",
@@ -180,7 +180,7 @@ namespace Noumenon
                     }
                     if (data.CompletedDuties == 0)
                     {
-                        ImGui.TextWrapped("No completed duties with these filters.");
+                        DrawEmptyResults("No completed duties in this view.");
                         return;
                     }
                     switch (title)
@@ -703,7 +703,7 @@ namespace Noumenon
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled("Select a duty to see its history. First clears use your full history.");
+                ImGui.TextWrapped("Select a duty for details. First clears use your full history.");
             }
             finally
             {
