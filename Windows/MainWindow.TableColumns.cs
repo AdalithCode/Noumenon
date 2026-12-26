@@ -171,6 +171,8 @@ namespace Noumenon
                 .Count(index => IsTableColumnVisible(table, index) && (includePvp || PvpColumnRank(table, TableColumnOptions[table][index].Id) < 0) &&
                     (!table.StartsWith("Statistics: ", StringComparison.Ordinal) || index != 1 || showDetail));
             if (!includePvp) id += "##NoPvp";
+            if (activity != Activity.All && table is not ("PvP records" or "Familiar Players"))
+                id += PvpOnly ? "##Pvp" : "##Pve";
             var availableWidth = Math.Max(1f, ImGui.GetContentRegionAvail().X);
             var minimumWidth = ImGui.GetFontSize() * (table == "Familiar Players"
                 ? 12f + Math.Max(0, visibleCount - 1) * 7f
@@ -345,6 +347,19 @@ namespace Noumenon
 
         private bool IsTableColumnVisible(string table, int index)
         {
+            if (!IsColumnEnabled(table, index)) return false;
+            if (activity == Activity.All || table is "Familiar Players" or "PvP records") return true;
+
+            var id = TableColumnOptions[table][index].Id;
+            if (PveOnly)
+                return !id.StartsWith("pvp", StringComparison.Ordinal) && id is not ("teammates" or "enemies");
+            if (table.StartsWith("Statistics: ", StringComparison.Ordinal))
+                return id is not ("deaths" or "average");
+            return id is not ("wipes" or "averageWipes" or "firstClear" or "runsToFirstClear" or "bestByJob");
+        }
+
+        private bool IsColumnEnabled(string table, int index)
+        {
             var column = TableColumnOptions[table][index];
             if (IsRetiredPvpColumn(column.Id))
                 return false;
@@ -481,8 +496,8 @@ namespace Noumenon
             ImGui.PushID(column.Id);
             try
             {
-                var visible = tables.All(target => IsTableColumnVisible(target, index));
-                var mixed = !visible && tables.Any(target => IsTableColumnVisible(target, index));
+                var visible = tables.All(target => IsColumnEnabled(target, index));
+                var mixed = !visible && tables.Any(target => IsColumnEnabled(target, index));
                 var label = ColumnChoiceLabel(table, column, statistics);
                 var pvpDisabled = BeginPvpControl(table == "PvP records" || column.Id.StartsWith("pvp", StringComparison.Ordinal));
                 try

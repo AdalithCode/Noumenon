@@ -13,6 +13,8 @@ public partial class MainWindow
         ["Extreme Trials", "Unreal Trials", "Savage Raids", "Ultimate Raids", "Chaotic Alliance Raid"];
     private static readonly string[] StandardTypes =
         ["Dungeons", "Trials", "Raids", "Alliance Raids", "Guildhests"];
+    private bool PvpOnly => activity == Activity.Pvp;
+    private bool PveOnly => activity is not (Activity.All or Activity.Pvp);
     private Activity activity;
     private string? activityDetail;
     private bool showActivityHome;
@@ -103,6 +105,7 @@ public partial class MainWindow
         if (activity == next && activityDetail == detail) return;
         activity = next;
         activityDetail = detail;
+        partyFilter = null;
         selectedDutyTypes.Clear();
         selectedPvpModes.Clear();
         globalDutySearchText = string.Empty;

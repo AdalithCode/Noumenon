@@ -7,7 +7,7 @@ public partial class MainWindow
 {
     private sealed record PartyChoice(string Key, string Label, string? ShortLabel = null);
     private string? partyFilter;
-    private (long Version, int Count, Dictionary<string, string> Aliases, bool Anonymous, bool Jobs, bool Worlds)? partyChoiceKey;
+    private (long Version, int Count, Dictionary<string, string> Aliases, bool Anonymous, bool Jobs, bool Worlds, Activity Activity, string? Detail)? partyChoiceKey;
     private List<PartyChoice>? partyChoices;
 
     private IEnumerable<(string Name, string World)> QueuedPlayers(DutyRecord run) =>
@@ -43,10 +43,10 @@ public partial class MainWindow
     {
         var history = config.History;
         var key = (history.ChangeVersion, history.Records.Count, config.PlayerTrackAliases,
-            config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds);
+            config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds, activity, activityDetail);
         if (partyChoices == null || partyChoiceKey != key)
         {
-            var runs = history.Records.Where(r => r.PremadeCount > 0).ToList();
+            var runs = history.Records.Where(r => r.PremadeCount > 0 && MatchesActivity(r)).ToList();
             var sizes = runs.Select(r => r.PremadeCount!.Value + 1).Distinct().Order()
                 .Select(n => new PartyChoice($"size:{n}", $"{n} players including you"));
             var players = runs.SelectMany(QueuedPlayers).Distinct()

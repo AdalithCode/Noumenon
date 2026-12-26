@@ -8,22 +8,20 @@ namespace Noumenon
         private static readonly string[] PlayerStatusOrder =
             ["Mentor", "Party Member", "Returner", "Sprout", "Trade Mentor"];
         private string[] statusFilterOptions = Array.Empty<string>();
-        private long statusFilterHistoryVersion = -1;
-        private int statusFilterRecordCount = -1;
+        private (long Version, int Count, Activity Activity, string? Detail)? statusOptionsKey;
 
         private IEnumerable<string> GetStatusFilterOptions()
         {
-            if (statusFilterHistoryVersion != config.History.ChangeVersion ||
-                statusFilterRecordCount != config.History.Records.Count)
+            var key = (config.History.ChangeVersion, config.History.Records.Count, activity, activityDetail);
+            if (statusOptionsKey != key)
             {
                 statusFilterOptions = PlayerStatusOrder
-                    .Concat(config.History.Records.SelectMany(record => record.Party)
+                    .Concat(config.History.Records.Where(MatchesActivity).SelectMany(record => record.Party)
                         .Select(GetPlayerStatus))
                     .Distinct(StringComparer.Ordinal)
                     .Order(StringComparer.OrdinalIgnoreCase)
                     .ToArray();
-                statusFilterHistoryVersion = config.History.ChangeVersion;
-                statusFilterRecordCount = config.History.Records.Count;
+                statusOptionsKey = key;
             }
 
             return PlayerStatusOrder.Concat(statusFilterOptions.Concat(selectedPlayerStatuses)

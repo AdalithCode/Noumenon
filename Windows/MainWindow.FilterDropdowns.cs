@@ -5,20 +5,20 @@ namespace Noumenon;
 public partial class MainWindow
 {
     private (string Name, string[] Options)[]? worldFilterGroups;
-    private (long Version, int RecordCount)? recordedFilterOptionsKey;
+    private (long Version, int RecordCount, Activity Activity, string? Detail)? recordedFilterOptionsKey;
     private string[] recordedJobOptions = [];
     private string[] recordedWorldOptions = [];
 
     private void RefreshRecordedFilterOptions()
     {
         var history = config.History;
-        var key = (history.ChangeVersion, history.Records.Count);
+        var key = (history.ChangeVersion, history.Records.Count, activity, activityDetail);
         if (recordedFilterOptionsKey == key)
             return;
 
         var jobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var record in history.Records)
+        foreach (var record in history.Records.Where(MatchesActivity))
         {
             foreach (var player in record.Party)
             {

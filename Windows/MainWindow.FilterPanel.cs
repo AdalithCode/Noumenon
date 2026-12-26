@@ -87,7 +87,7 @@ namespace Noumenon
         private void DrawFilterPanel(string tab, bool playerFilters = true, bool encounterFilter = false)
         {
             static int Active(HashSet<string> selection) => selection.Count > 0 ? 1 : 0;
-            var activeCount = (queueFilter != AllQueues ? 1 : 0) + Active(selectedDutyTypes) + Active(selectedOwnJobs) +
+            var activeCount = (queueFilter != AllQueues ? 1 : 0) + (PvpOnly ? 0 : Active(selectedDutyTypes)) + Active(selectedOwnJobs) +
                 (selectedPvpModes.Count > 0 ? 1 : 0) +
                 (string.IsNullOrWhiteSpace(globalDutySearchText) ? 0 : 1) +
                 (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0) +
@@ -220,9 +220,9 @@ namespace Noumenon
             ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100);
             ImGui.Spacing();
 
-            var dutyTypes = config.History.Records.Select(DutyClassification.DutyType)
-                .Where(type => !string.IsNullOrWhiteSpace(type));
-            if (activity == Activity.All) DrawDutyTypeFilter(dutyTypes);
+            if (activity == Activity.Roulettes || activityDetail == null &&
+                activity is Activity.All or Activity.Standard or Activity.HighEnd or Activity.Pvp)
+                DrawDutyTypeFilter();
             ImGui.TextUnformatted("Queue type");
             ImGui.SetNextItemWidth(-1);
             EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value =>
@@ -237,7 +237,7 @@ namespace Noumenon
             try
             {
                 DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedOwnJobs, JobCatalog.Roles,
-                    config.History.Records.Select(RecordedJob));
+                    config.History.Records.Where(MatchesActivity).Select(RecordedJob));
             }
             finally { ImGui.PopID(); }
 
@@ -287,13 +287,26 @@ namespace Noumenon
                 selectedDutyTypes.Add("PvP");
         }
 
-        private void DrawDutyTypeFilter(IEnumerable<string> dutyTypes)
+        private IEnumerable<string> ActivityDutyTypes()
         {
-            ImGui.TextUnformatted("Duty types");
+            if (activity == Activity.Standard) return StandardTypes;
+            if (activity == Activity.HighEnd) return HighEndTypes;
+            if (activity == Activity.Pvp) return ["PvP"];
+
+            var recorded = config.History.Records.Where(MatchesActivity).Select(DutyClassification.DutyType)
+                .Where(type => !string.IsNullOrWhiteSpace(type)).Concat(selectedDutyTypes).ToHashSet();
+            var ordered = activity == Activity.All ? OrderedDutyTypes : OrderedDutyTypes.Where(recorded.Contains);
+            return ordered.Concat(recorded.Except(OrderedDutyTypes).Order(StringComparer.OrdinalIgnoreCase));
+        }
+
+        private void DrawDutyTypeFilter()
+        {
+            var allLabel = PvpOnly ? "All modes" : "All duty types";
+            ImGui.TextUnformatted(PvpOnly ? "PvP modes" : "Duty types");
             ImGui.SetNextItemWidth(-1);
             var preview = selectedDutyTypes.Count switch
             {
-                0 => "All duty types",
+                0 => allLabel,
                 1 when selectedDutyTypes.Contains("PvP") && selectedPvpModes.Count == 1 =>
                     PvpModeOptions.First(option => selectedPvpModes.Contains(option.Mode)).Label,
                 1 when selectedDutyTypes.Contains("PvP") && selectedPvpModes.Count > 1 => $"PvP ({selectedPvpModes.Count} modes)",
@@ -308,16 +321,23 @@ namespace Noumenon
             try
             {
                 var allTypes = selectedDutyTypes.Count == 0;
-                if (ImGui.Checkbox("All duty types", ref allTypes))
+                if (ImGui.Checkbox(allLabel, ref allTypes))
                 {
                     selectedDutyTypes.Clear();
                     selectedPvpModes.Clear();
                 }
                 ImGui.Separator();
+                if (PvpOnly)
+                {
+                    foreach (var (mode, label) in PvpModeOptions)
+                    {
+                        var selected = selectedPvpModes.Contains(mode);
+                        if (ImGui.Checkbox(label, ref selected)) TogglePvpMode(mode);
+                    }
+                    return;
+                }
                 ImGui.TextDisabled("Duty types");
-                var additional = dutyTypes.Concat(selectedDutyTypes).Except(OrderedDutyTypes, StringComparer.Ordinal)
-                    .Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase);
-                foreach (var dutyType in OrderedDutyTypes.Concat(additional).ToList())
+                foreach (var dutyType in ActivityDutyTypes())
                 {
                     if (dutyType != "PvP")
                     {
