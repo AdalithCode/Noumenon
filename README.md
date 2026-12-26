@@ -25,6 +25,18 @@ Recording is on by default and stays on unless you turn it off in Settings.
 Your choice is saved between reloads and restarts. You can also use `/nom disarm`
 and `/nom arm`.
 
+Pick an activity on **Home** or use the menu above the tabs. Pick **All Activities**
+to see everything again. Noumenon remembers your last activity and subcategory.
+Under **Edit Home**, favorite the ones you use most or hide cards you don't need.
+You can still get to hidden activities from the menu.
+
+Home counts all saved runs before filters. If a roulette gives you an Extreme trial,
+it shows up under both Roulettes and High-End Content, and counts once in All
+Activities. Older runs with no recorded queue source still show up by duty type.
+
+Changing activities affects the five tabs below. Recording, the timer, exports,
+and your settings still cover your whole history.
+
 - **Records:** past runs, players, deaths, wipes, notes, and PvE death timestamps
   grouped by pull. Click a duty for details; right-click to favorite, edit, or delete
   it. Starred duties are easy to spot, and **Favorites only** filters to those runs.

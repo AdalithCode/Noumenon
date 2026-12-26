@@ -75,7 +75,14 @@ public partial class MainWindow
         if (valid) activityDetail = detail;
     }
 
-    private string DetailLabel() => activityDetail == null ? "All " + ActivityNames[(int)activity] : activity switch
+    private string AllDetailLabel => activity switch
+    {
+        Activity.Pvp => "All PvP Modes",
+        Activity.Roulettes => "All Roulettes",
+        _ => "All Duty Types"
+    };
+
+    private string DetailLabel() => activityDetail == null ? AllDetailLabel : activity switch
     {
         Activity.Roulettes => rouletteNames.GetValueOrDefault(activityDetail) ?? $"Queue #{activityDetail}",
         Activity.Pvp => PvpModeOptions.First(p => p.Mode.ToString() == activityDetail).Label,
@@ -103,6 +110,10 @@ public partial class MainWindow
             config.Save();
         }
         if (activity == next && activityDetail == detail) return;
+        // A temporary fallback (e.g. no Party Composition in PvP) shouldn't replace the last choice.
+        statisticsCategory = config.DashboardCategories.GetValueOrDefault("Statistics") ?? statisticsCategory;
+        dutyAnalysisCategory = config.DashboardCategories.GetValueOrDefault("DutyAnalysis") ?? dutyAnalysisCategory;
+        summaryCategory = config.DashboardCategories.GetValueOrDefault("Summary") ?? summaryCategory;
         activity = next;
         activityDetail = detail;
         partyFilter = null;
@@ -156,7 +167,8 @@ public partial class MainWindow
 
     private void DrawActivityBar()
     {
-        if (ImGui.Button(showActivityHome ? "Back" : "Home"))
+        var homeButton = config.LastActivity == null ? "View All" : "Back";
+        if (ImGui.Button(showActivityHome ? homeButton : "Home"))
         {
             showActivityHome = !showActivityHome;
             if (!showActivityHome) SelectActivity(activity, activityDetail);
@@ -174,6 +186,8 @@ public partial class MainWindow
                 ImGui.SameLine(right - editWidth);
             }
             if (ImGui.Button("Edit Home")) ImGui.OpenPopup("EditHome");
+            var anchor = ImGui.GetItemRectMax() + new Vector2(0, ImGui.GetStyle().ItemSpacing.Y);
+            ImGui.SetNextWindowPos(anchor, ImGuiCond.Appearing, new Vector2(1, 0));
             DrawHomePreferences();
             return;
         }
@@ -200,7 +214,7 @@ public partial class MainWindow
             {
                 if (ImGui.Selectable(label + "###choice" + key, activityDetail == key)) SelectActivity(activity, key);
             }
-            Option(null, "All " + ActivityNames[(int)activity]);
+            Option(null, AllDetailLabel);
             if (activity == Activity.Roulettes)
             {
                 foreach (var (key, name) in rouletteNames.OrderBy(p => p.Value)) Option(key, name);
@@ -292,9 +306,14 @@ public partial class MainWindow
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled("All saved runs, before filters. A roulette also appears under the duty you got.");
-                if (!config.HiddenActivities.Contains(nameof(Activity.Roulettes)))
-                    ImGui.TextDisabled("Older runs without a recorded queue source won't appear in Roulettes.");
+                if (activityCounts[0] == 0)
+                    ImGui.TextDisabled("Your first recorded duty will show up here. Pick any card to explore the tabs or open Settings.");
+                else
+                {
+                    ImGui.TextDisabled("Counts include all saved runs, before filters.");
+                    if (!config.HiddenActivities.Contains(nameof(Activity.Roulettes)))
+                        ImGui.TextDisabled("Roulettes also count under the duty you got. Older runs without a queue source only show up by duty type.");
+                }
             }
             finally { ImGui.PopTextWrapPos(); }
         }
@@ -311,6 +330,7 @@ public partial class MainWindow
         var size = new Vector2(width, em * (all ? 5.4f : 4.8f));
         if (ImGui.InvisibleButton("Activity" + index, size)) SelectActivity(group);
         var hovered = ImGui.IsItemHovered();
+        if (hovered) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
         var draw = ImGui.GetWindowDrawList();
@@ -322,7 +342,9 @@ public partial class MainWindow
         draw.AddRect(min, max, active || hovered ? accent : ImGui.GetColorU32(ImGuiCol.Border), 5);
         if (active) draw.AddRectFilled(min + new Vector2(0, 5), new Vector2(min.X + 3, max.Y - 5), accent);
         var runs = count == 0 ? "No runs yet" : $"{count:N0} {(count == 1 ? "run" : "runs")}";
-        var full = activityTime[index] <= TimeSpan.Zero ? runs : $"{runs}  ·  {FormatDuration(activityTime[index])}";
+        var time = activityTime[index];
+        var duration = time.TotalHours >= 1 ? $"{(long)time.TotalHours:N0}h {time.Minutes}m" : FormatDuration(time);
+        var full = time <= TimeSpan.Zero ? runs : $"{runs}  ·  {duration}";
         var left = min.X + em;
         var room = width - 2 * em;
         var top = min.Y + (size.Y - em * 2.5f) / 2;

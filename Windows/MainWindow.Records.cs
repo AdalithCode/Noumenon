@@ -109,7 +109,8 @@ namespace Noumenon
                 ImGui.TextDisabled($"{FormatDuration(elapsed)} in duty · {players}");
                 var job = string.IsNullOrWhiteSpace(duty.PlayerJob) ? "Unknown" : duty.PlayerJob;
                 var deaths = TotalKnownDeaths(duty.Party.Select(player => EffectiveDeaths(duty, player)));
-                ImGui.TextDisabled($"Your job: {job} · Wipes: {duty.WipeCount} · Known deaths: {deaths?.ToString() ?? "-"}");
+                var wipes = duty.DutyType == "PvP" ? "" : $" · Wipes: {duty.WipeCount}";
+                ImGui.TextDisabled($"Your job: {job}{wipes} · Known deaths: {deaths?.ToString() ?? "-"}");
             }
             finally { ImGui.PopTextWrapPos(); }
             ImGui.EndGroup();
@@ -653,7 +654,7 @@ namespace Noumenon
                         if (r.Completed || inProgress)
                             ImGui.TextUnformatted($"Total duty time: {FormatDuration(before + duration)}");
                     }
-                    ImGui.Text($"Wipes: {r.WipeCount}");
+                    if (r.DutyType != "PvP") ImGui.Text($"Wipes: {r.WipeCount}");
                     ImGui.Text($"{EncounterTargetLabel} count: {GetDutyPlayerCounts(r).TargetPlayers}");
 
                     if (inProgress) ImGui.TextUnformatted("Status: In progress");
