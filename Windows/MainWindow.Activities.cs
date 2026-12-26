@@ -206,7 +206,9 @@ public partial class MainWindow
         {
             if (ImGui.Button("Home")) showActivityHome = true;
             ImGui.SameLine();
-            var width = settingsX - gap - ImGui.GetCursorPosX();
+            var filterWidth = ImGui.CalcTextSize("Filters (00)").X + 2 * style.FramePadding.X;
+            var filtersX = settingsX - gap - filterWidth;
+            var width = filtersX - gap - ImGui.GetCursorPosX();
             var inline = HasActivityDetail && width > ImGui.GetFontSize() * 24;
             var selected = (int)activity;
             ImGui.SetNextItemWidth(inline ? (width - gap) * .44f : width);
@@ -216,9 +218,11 @@ public partial class MainWindow
             if (HasActivityDetail && inline)
             {
                 ImGui.SameLine();
-                ImGui.SetNextItemWidth(settingsX - gap - ImGui.GetCursorPosX());
+                ImGui.SetNextItemWidth(filtersX - gap - ImGui.GetCursorPosX());
                 DrawActivityDetail();
             }
+            ImGui.SameLine(filtersX);
+            DrawFilterToggle(filterWidth);
         }
         ImGui.SameLine(settingsX);
         if (ImGui.Button("Settings")) OpenSettings();

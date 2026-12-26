@@ -259,75 +259,12 @@ namespace Noumenon
                 ImGuiP.PushOverrideID(mainTabsScope);
                 try
                 {
-                    if (ImGui.BeginTabItem("Overview###Summary"))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("Overview", playerFilters: false);
-                            DrawSummaryTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    var recordsTabFlags = openDutyHistory
-                        ? ImGuiTabItemFlags.SetSelected
-                        : ImGuiTabItemFlags.None;
-
-                    if (ImGui.BeginTabItem("Records", recordsTabFlags))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("Records");
-                            DrawRecordsTab();
-                            openDutyHistory = false;
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    if (ImGui.BeginTabItem("People"))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("People", encounterFilter: true);
-                            DrawPeopleTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    if (ImGui.BeginTabItem("Statistics"))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("Statistics", encounterFilter: true);
-                            DrawStatisticsTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    if (ImGui.BeginTabItem("Duty Analysis"))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("Duty Analysis");
-                            DrawDutyAnalysisTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
+                    DrawDataTab("Overview###Summary", static window => window.DrawSummaryTab(), playerFilters: false);
+                    if (DrawDataTab("Records", static window => window.DrawRecordsTab(), select: openDutyHistory))
+                        openDutyHistory = false;
+                    DrawDataTab("People", static window => window.DrawPeopleTab(), encounterFilter: true);
+                    DrawDataTab("Statistics", static window => window.DrawStatisticsTab(), encounterFilter: true, counting: true);
+                    DrawDataTab("Duty Analysis", static window => window.DrawDutyAnalysisTab(), counting: true);
                 }
                 finally
                 {

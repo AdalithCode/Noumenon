@@ -8,7 +8,7 @@ namespace Noumenon
     public partial class MainWindow
     {
         private bool filtersExpanded;
-        private bool showPlayerFilters;
+        private int activeFilterCount;
         private const string AllQueues = "All queues";
         private const string AllTeammates = "All players";
         private const string OnlyPremades = "Only queued teammates";
@@ -58,7 +58,6 @@ namespace Noumenon
 
         private void ClearFilters()
         {
-            showPlayerFilters = false;
             dateInputs.Clear();
             globalPlayerSearchText = string.Empty;
             playersWithNotesOnly = false;
@@ -88,57 +87,121 @@ namespace Noumenon
 
         private static readonly string[] TimeRanges = ["All Time", "Last 7 Days", "Last 30 Days", "Last 90 Days", "Custom Range"];
 
-        private void DrawFilterPanel(string tab, bool playerFilters = true, bool encounterFilter = false)
+        private bool DrawDataTab(string title, Action<MainWindow> draw, bool playerFilters = true, bool encounterFilter = false,
+            bool counting = false, bool select = false)
         {
-            var canCountPlayers = tab is "Statistics" or "Duty Analysis";
-            var style = ImGui.GetStyle();
-            var gap = style.ItemSpacing.X;
-            var width = ImGui.GetContentRegionAvail().X;
-            var font = ImGui.GetFontSize();
-            var wide = width >= font * 38;
-            var compact = width < font * 28;
-            var clearWidth = ImGui.CalcTextSize("Clear all").X + 2 * style.FramePadding.X;
-            var toggleWidth = Math.Max(ImGui.CalcTextSize("Filters +").X, ImGui.CalcTextSize("Filters -").X) + 2 * style.FramePadding.X;
-            if (ImGui.Button(filtersExpanded ? "Filters -###MoreFilters" : "Filters +###MoreFilters", new Vector2(toggleWidth, 0)))
+            if (!ImGui.BeginTabItem(title, select ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None))
+                return false;
+            try
+            {
+                DrawFilteredView(draw, playerFilters, encounterFilter, counting);
+                return true;
+            }
+            finally { ImGui.EndTabItem(); }
+        }
+
+        private void DrawFilterToggle(float width)
+        {
+            var text = activeFilterCount == 0 ? "Filters" : $"Filters ({activeFilterCount})";
+            if (ImGui.Button(text + "###FilterToggle", new Vector2(width, 0)))
                 filtersExpanded = !filtersExpanded;
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Show or hide filters. Selections carry across tabs where they apply.");
+                ImGui.SetTooltip("Show or hide filters. Closing the panel keeps your selections.");
+        }
+
+        private int CountActiveFilters(bool players, bool encounters, bool counting)
+        {
+            static int Active(bool enabled) => enabled ? 1 : 0;
+            var count = Active(selectedTimeRange != 0) + Active(selectedOwnJobs.Count > 0) +
+                Active(queueFilter != AllQueues) + Active(partyFilter != null) +
+                Active(selectedDutyTypes.Count > 0 || selectedPvpModes.Count > 0) +
+                Active(!string.IsNullOrWhiteSpace(globalDutySearchText)) + Active(favoritesOnly) +
+                Active(dutiesWithNotesOnly && !config.AnonymousMode);
+            if (!players) return count;
+            return count + Active(teammateFilter != AllTeammates) + Active(selectedPlayerRaces.Count > 0) +
+                Active(selectedPlayerGenders.Count > 0) + Active(selectedPlayerStatuses.Count > 0) +
+                Active(selectedPlayerJobs.Count > 0) + Active(selectedPlayerWorlds.Count > 0) +
+                Active(!string.IsNullOrWhiteSpace(globalPlayerSearchText)) +
+                Active(playersWithNotesOnly && !config.AnonymousMode) + Active(encounters && minimumEncounters > 1) +
+                Active(counting && uniquePlayers) + Active(counting && excludeFrequentPlayers);
+        }
+
+        private void DrawFilteredView(Action<MainWindow> draw, bool players, bool encounters, bool counting)
+        {
+            activeFilterCount = CountActiveFilters(players, encounters, counting);
             if (!filtersExpanded)
             {
-                DrawActiveFilters(playerFilters, encounterFilter, canCountPlayers);
-                ImGui.Separator();
+                draw(this);
                 return;
             }
-            ImGui.SameLine();
-            var remaining = width - toggleWidth - clearWidth - 2 * gap;
-            var dateWidth = compact ? remaining : (remaining - gap * (wide ? 2 : 1)) / (wide ? 3 : 2);
-            ImGui.SetNextItemWidth(Math.Max(1, dateWidth));
-            if (ImGui.Combo("##GlobalTimeRange", ref selectedTimeRange, TimeRanges, TimeRanges.Length) && selectedTimeRange == 4)
-            {
-                showPlayerFilters = false;
-            }
-            if (!compact)
-            {
-                ImGui.SameLine();
-                DrawOwnJobFilter(dateWidth);
-            }
-            if (wide)
-            {
-                ImGui.SameLine();
-                DrawQueueFilter(dateWidth);
-            }
-            ImGui.SameLine();
-            if (ImGui.Button("Clear all")) ClearFilters();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear filters across all tabs. Your activity stays selected.");
 
-            DrawMoreFilters(playerFilters, encounterFilter, canCountPlayers, compact, wide);
-            DrawActiveFilters(playerFilters, encounterFilter, canCountPlayers);
-            ImGui.Separator();
+            var start = ImGui.GetCursorPos();
+            var space = ImGui.GetContentRegionAvail();
+            var font = ImGui.GetFontSize();
+            var width = Math.Min(space.X, Math.Clamp(space.X * .36f, font * 20, font * 25));
+            var left = space.X - width - ImGui.GetStyle().ItemSpacing.X;
+            var overlay = left < font * 24;
+            var scope = ImGui.GetID(string.Empty);
+            try
+            {
+                if (ImGui.BeginChild("FilteredResults", new Vector2(overlay ? 0 : left, 0), false))
+                {
+                    ImGuiP.PushOverrideID(scope);
+                    try { draw(this); }
+                    finally { ImGui.PopID(); }
+                }
+            }
+            finally { ImGui.EndChild(); }
+
+            ImGui.SetCursorPos(new Vector2(start.X + space.X - width, start.Y));
+            var background = ImGui.ColorConvertU32ToFloat4(ImGui.GetColorU32(ImGuiCol.WindowBg));
+            background.W = 1;
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, background);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
+            try
+            {
+                if (!ImGui.BeginChild("FiltersDrawer", new Vector2(width, 0), true, ImGuiWindowFlags.NoScrollbar)) return;
+                DrawSectionHeading("Filters");
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Clear all"))
+                {
+                    ClearFilters();
+                    activeFilterCount = 0;
+                }
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear filters across all tabs. Your activity stays selected.");
+                ImGui.SameLine();
+                var closeWidth = ImGui.CalcTextSize("Close").X + ImGui.GetStyle().FramePadding.X * 2;
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, ImGui.GetContentRegionAvail().X - closeWidth));
+                if (ImGui.SmallButton("Close")) filtersExpanded = false;
+                ImGui.Separator();
+                try
+                {
+                    if (!ImGui.BeginChild("FilterOptions", Vector2.Zero, false)) return;
+                    if (ImGui.CollapsingHeader($"Active filters ({activeFilterCount})###ActiveSelections"))
+                    {
+                        if (activeFilterCount == 0) ImGui.TextDisabled("No filters applied.");
+                        else DrawActiveFilters(players, encounters, counting);
+                    }
+                    if (ImGui.CollapsingHeader("Duties", ImGuiTreeNodeFlags.DefaultOpen))
+                        DrawDutyFilters();
+                    if (players && ImGui.CollapsingHeader("Players", ImGuiTreeNodeFlags.DefaultOpen))
+                        DrawPlayerFilters();
+                    if ((encounters || counting) && ImGui.CollapsingHeader("Encounters", ImGuiTreeNodeFlags.DefaultOpen))
+                        DrawEncounterOptions(encounters, counting);
+                }
+                finally { ImGui.EndChild(); }
+            }
+            finally
+            {
+                ImGui.EndChild();
+                ImGui.PopStyleVar();
+                ImGui.PopStyleColor();
+            }
         }
 
         private void DrawActiveFilters(bool playerFilters, bool encounterFilter, bool canCountPlayers)
         {
-            var first = filtersExpanded;
+            var first = true;
             var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
             var compact = ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 28;
             bool Remove(string text)
@@ -249,7 +312,7 @@ namespace Noumenon
             try
             {
                 DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedOwnJobs, JobCatalog.Roles,
-                    OwnJobOptions(), emptyPreview: "Your Job");
+                    OwnJobOptions());
             }
             finally { ImGui.PopID(); }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("The job you played, not the other players' jobs.");
@@ -262,60 +325,12 @@ namespace Noumenon
             {
                 queueFilter = value;
                 partyFilter = null;
-                if (value == "Premade")
-                {
-                    showPlayerFilters = false;
-                }
             });
-        }
-
-        private void DrawMoreFilters(bool playerFilters, bool encounterFilter, bool canCountPlayers, bool compact, bool wide)
-        {
-            var split = playerFilters && !wide;
-            if (split)
-            {
-                if (ImGui.RadioButton("Duties", !showPlayerFilters)) showPlayerFilters = false;
-                ImGui.SameLine();
-                if (ImGui.RadioButton("Players", showPlayerFilters)) showPlayerFilters = true;
-            }
-            var playersOnly = split && showPlayerFilters;
-            var height = Math.Clamp(ImGui.GetContentRegionAvail().Y * .46f, ImGui.GetFrameHeight() * 4, ImGui.GetFrameHeight() * 12);
-            if (!playerFilters && wide && queueFilter != "Premade" && selectedTimeRange != 4)
-                height = Math.Min(height, ImGui.GetFrameHeightWithSpacing() * 6 + 20);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
-            try
-            {
-                if (!ImGui.BeginChild(playersOnly ? "PlayerFilterPanel" : "FilterPanel", new Vector2(0, height), true)) return;
-                var columns = playerFilters && wide ? 2 : 1;
-                if (!ImGui.BeginTable("FilterGroups", columns, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.BordersInnerV)) return;
-                try
-                {
-                    if (!playersOnly)
-                    {
-                        ImGui.TableNextColumn();
-                        if (!split) DrawFilterHeading("Duties");
-                        DrawDutyFilters(compact, wide);
-                        if (wide && playerFilters) DrawEncounterOptions(encounterFilter, canCountPlayers);
-                    }
-                    if (!playerFilters || (split && !playersOnly)) return;
-                    ImGui.TableNextColumn();
-                    if (!split) DrawFilterHeading("Players");
-                    DrawPlayerFilters();
-                    if (split) DrawEncounterOptions(encounterFilter, canCountPlayers);
-                }
-                finally { ImGui.EndTable(); }
-            }
-            finally
-            {
-                ImGui.EndChild();
-                ImGui.PopStyleVar();
-            }
         }
 
         private void DrawEncounterOptions(bool encounterFilter, bool canCountPlayers)
         {
             if (!encounterFilter && !canCountPlayers) return;
-            DrawFilterHeading("Encounters");
             if (encounterFilter)
             {
                 ImGui.TextUnformatted("Minimum encounters");
@@ -336,17 +351,10 @@ namespace Noumenon
             }
         }
 
-        private static void DrawFilterHeading(string label)
+        private void DrawDutyFilters()
         {
-            DrawSectionHeading(label);
-            ImGui.Separator();
-        }
-
-        private void DrawDutyFilters(bool compact, bool wide)
-        {
-            if (compact) DrawOwnJobFilter(-1);
-            if (!wide) DrawQueueFilter(-1);
-            if (queueFilter == "Premade") DrawPremadeFilter();
+            ImGui.SetNextItemWidth(-1);
+            ImGui.Combo("##GlobalTimeRange", ref selectedTimeRange, TimeRanges, TimeRanges.Length);
             if (selectedTimeRange == 4)
             {
                 DrawFilterDate("Start date", ref customStartDate);
@@ -354,6 +362,11 @@ namespace Noumenon
                 if (customStartDate > customEndDate)
                     ImGui.TextWrapped("The start date can't be after the end date.");
             }
+            ImGui.TextUnformatted("Your job");
+            DrawOwnJobFilter(-1);
+            ImGui.TextUnformatted("Queue type");
+            DrawQueueFilter(-1);
+            if (queueFilter == "Premade") DrawPremadeFilter();
             ImGui.SetNextItemWidth(-1);
             ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100);
             ImGui.Spacing();
