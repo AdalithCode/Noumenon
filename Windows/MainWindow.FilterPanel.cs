@@ -102,14 +102,19 @@ namespace Noumenon
             if (ImGui.Button(filtersExpanded ? "Filters -###MoreFilters" : "Filters +###MoreFilters", new Vector2(toggleWidth, 0)))
                 filtersExpanded = !filtersExpanded;
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Show or hide more filters. Selections carry across tabs where they apply.");
+                ImGui.SetTooltip("Show or hide filters. Selections carry across tabs where they apply.");
+            if (!filtersExpanded)
+            {
+                DrawActiveFilters(playerFilters, encounterFilter, canCountPlayers);
+                ImGui.Separator();
+                return;
+            }
             ImGui.SameLine();
             var remaining = width - toggleWidth - clearWidth - 2 * gap;
             var dateWidth = compact ? remaining : (remaining - gap * (wide ? 2 : 1)) / (wide ? 3 : 2);
             ImGui.SetNextItemWidth(Math.Max(1, dateWidth));
             if (ImGui.Combo("##GlobalTimeRange", ref selectedTimeRange, TimeRanges, TimeRanges.Length) && selectedTimeRange == 4)
             {
-                filtersExpanded = true;
                 showPlayerFilters = false;
             }
             if (!compact)
@@ -126,15 +131,14 @@ namespace Noumenon
             if (ImGui.Button("Clear all")) ClearFilters();
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear filters across all tabs. Your activity stays selected.");
 
-            if (filtersExpanded)
-                DrawMoreFilters(playerFilters, encounterFilter, canCountPlayers, compact, wide);
+            DrawMoreFilters(playerFilters, encounterFilter, canCountPlayers, compact, wide);
             DrawActiveFilters(playerFilters, encounterFilter, canCountPlayers);
             ImGui.Separator();
         }
 
         private void DrawActiveFilters(bool playerFilters, bool encounterFilter, bool canCountPlayers)
         {
-            var first = true;
+            var first = filtersExpanded;
             var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
             var compact = ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 28;
             bool Remove(string text)
@@ -260,7 +264,6 @@ namespace Noumenon
                 partyFilter = null;
                 if (value == "Premade")
                 {
-                    filtersExpanded = true;
                     showPlayerFilters = false;
                 }
             });

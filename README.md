@@ -68,8 +68,7 @@ Use **Columns** above a table to show or hide columns and drag names to reorder 
 Statistics tables share a layout. Changes carry over to Settings and other activities.
 Party Player Info has its own Columns button in Detailed view.
 
-Pick a date range, your job or a queue type above the results. Open **Filters +**
-for more options. In smaller windows, switch between **Duties** and **Players**
+Open **Filters +** to choose a date range, your job, queue type and more. In smaller windows, switch between **Duties** and **Players**
 there. Click an active filter to remove it. **Clear all** clears filters across
 tabs and keeps the current activity.
 
