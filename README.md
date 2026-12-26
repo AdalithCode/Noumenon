@@ -64,10 +64,10 @@ becomes available after it ends.
 Overview, Statistics, and Duty Analysis show one category at a time.
 Pick one on the left or use the dropdown at the top in smaller windows.
 
-Use **Columns** above a table to show or hide columns and drag names to reorder them.
+Use **Customize** above a table to show or hide columns and drag names to reorder them.
 Statistics tables share a layout across activities. If a table isn't visible yet,
 use **Overview → Customize → Table Columns**.
-Party Player Info has its own Columns button in Detailed view.
+Party Player Info has its own Customize button in Detailed view.
 
 Open **Filters** next to **Settings**. The number shows how many filter
 groups apply to this tab. Close the drawer to keep your selections, click an
@@ -118,7 +118,7 @@ anything, and PvE still works.
 
 Frontline, Crystalline Conflict, and Rival Wings are supported. Player details
 show teammates and opponents, scores, and results, including 1st/2nd/3rd in
-Frontline. Choose **Columns** above the scoreboard for the PvP stats you want, including damage, kills,
+Frontline. Choose **Customize** above the scoreboard for the PvP stats you want, including damage, kills,
 assists, deaths, damage taken, healing, and per-minute values.
 
 Results can take a few minutes to appear. If a record is marked with a red **[!]**,

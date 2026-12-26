@@ -225,7 +225,7 @@ namespace Noumenon
         {
             config.HiddenMilestones ??= new();
             RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue);
-            if (BeginCustomizationPopup("Customize", "OverviewEditor", alignRight: false))
+            if (BeginCustomizationPopup("OverviewEditor", besideHeading: false))
             {
                 try
                 {

@@ -163,7 +163,7 @@ namespace Noumenon
             var people = GetPeopleRows(data);
             ResolvePeopleSelection(data);
             DrawSectionHeading("Players You've Met");
-            DrawColumnsButton("People", alignRight: false);
+            DrawColumnsButton("People");
             ImGui.Spacing();
             if (people.Count == 0)
             {

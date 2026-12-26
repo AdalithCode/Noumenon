@@ -107,18 +107,15 @@ public partial class MainWindow
             if (count < previousParty.Count && ImGui.IsItemHovered())
                 ImGui.SetTooltip("New players are hidden in Party Player Info settings.");
             var detailed = PartyInfoIsDetailed;
-            if (detailed)
-                DrawColumnsButton("Familiar Players", alignRight: false, includePvp: ShowPartyPvpColumns);
             var toggleWidth = ImGui.CalcTextSize("Detailed view").X + ImGui.GetFrameHeight() +
                 ImGui.GetStyle().ItemInnerSpacing.X;
             ImGui.SameLine();
             if (ImGui.GetContentRegionAvail().X < toggleWidth) ImGui.NewLine();
-            ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),
-                ImGui.GetWindowSize().X - ImGui.GetStyle().WindowPadding.X - toggleWidth));
             if (ImGui.Checkbox("Detailed view", ref detailed))
             {
                 previousPartyDetailedView = detailed;
             }
+            if (detailed) DrawColumnsButton("Familiar Players", includePvp: ShowPartyPvpColumns);
             ImGui.Spacing();
             if (visiblePlayers.Count == 0)
             {

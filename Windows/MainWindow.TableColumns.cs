@@ -592,9 +592,17 @@ namespace Noumenon
             }
         }
 
-        private static bool BeginCustomizationPopup(string label, string popup, bool alignRight)
+        private static bool BeginCustomizationPopup(string popup, bool besideHeading = true)
         {
             var style = ImGui.GetStyle();
+            const string label = "Customize";
+            var width = ImGui.CalcTextSize(label).X + style.FramePadding.X * 2;
+            if (besideHeading)
+            {
+                ImGui.SameLine();
+                if (ImGui.GetContentRegionAvail().X < width) ImGui.NewLine();
+            }
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, ImGui.GetContentRegionAvail().X - width));
             if (ImGui.SmallButton(label)) ImGui.OpenPopup(popup);
             if (!ImGui.IsPopupOpen(popup)) return false;
             var viewport = ImGui.GetMainViewport();
@@ -604,7 +612,7 @@ namespace Noumenon
             var button = ImGui.GetItemRectMin();
             var anchor = ImGui.GetItemRectMax();
             var above = button.Y - origin.Y > origin.Y + size.Y - anchor.Y;
-            anchor.X = Math.Clamp(alignRight ? anchor.X - widthLimit : button.X, origin.X, origin.X + size.X - widthLimit);
+            anchor.X = Math.Clamp(anchor.X - widthLimit, origin.X, origin.X + size.X - widthLimit);
             anchor.Y = above ? button.Y - style.ItemSpacing.Y : anchor.Y + style.ItemSpacing.Y;
             var room = above ? anchor.Y - origin.Y : origin.Y + size.Y - anchor.Y;
             ImGui.SetNextWindowPos(anchor, ImGuiCond.Appearing, new Vector2(0, above ? 1 : 0));
@@ -613,19 +621,12 @@ namespace Noumenon
             return ImGui.BeginPopup(popup);
         }
 
-        private void DrawColumnsButton(string section, bool alignRight = true, bool includePvp = true)
+        private void DrawColumnsButton(string section, bool includePvp = true)
         {
-            var style = ImGui.GetStyle();
-            var width = ImGui.CalcTextSize("Columns").X + style.FramePadding.X * 2;
-            var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
-            var next = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + style.ItemSpacing.X;
-            if (next + width <= right)
-                ImGui.SameLine(alignRight ? right - width : 0);
-
             ImGui.PushID(section);
             try
             {
-                if (!BeginCustomizationPopup("Columns", "ColumnEditor", alignRight)) return;
+                if (!BeginCustomizationPopup("ColumnEditor")) return;
                 try
                 {
                     DrawSectionHeading(section == "Familiar Players" ? "Party Player Info" : CategoryDisplayLabel(section));

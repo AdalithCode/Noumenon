@@ -211,6 +211,9 @@ namespace Noumenon
                 _ => throw new ArgumentOutOfRangeException(nameof(statistic))
             };
             DrawSectionHeading(uniquePlayers ? title + " · Unique players" : title);
+            if (statistic != PlayerStatistic.RaceAndGender && !showComparison &&
+                (!statisticsOverTime || statistic == PlayerStatistic.Gender))
+                DrawColumnsButton("Statistics");
             ImGui.Spacing();
             if (statistic != PlayerStatistic.RaceAndGender)
             {
@@ -232,7 +235,6 @@ namespace Noumenon
                     DrawMonthlyPlayers(data, statistic);
                     return;
                 }
-                DrawColumnsButton("Statistics");
             }
             var rows = GetPlayerStatistics(data, statistic);
             if (rows.Count == 0)

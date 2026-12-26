@@ -51,7 +51,7 @@ public partial class MainWindow
             ImGui.Spacing();
             ImGui.TextWrapped("Use the filters to narrow what's shown in a tab. Your recording choices are set separately in Settings.");
             ImGui.Spacing();
-            ImGui.TextWrapped("Use Columns above a table to change its layout. In Overview, choose Customize to pick your milestones. Open Settings to change recording, the timer and theme, create backups, or export your history.");
+            ImGui.TextWrapped("Use Customize above a table to change its layout. In Overview, choose Customize to pick your milestones. Open Settings to change recording, the timer and theme, create backups, or export your history.");
             ImGui.Spacing();
             ImGui.Separator();
             DrawSectionHeading("PvP matches");
