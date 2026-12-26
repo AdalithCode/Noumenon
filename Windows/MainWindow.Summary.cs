@@ -89,10 +89,37 @@ namespace Noumenon
             ("Win rate", "Win rate (PvP)")
         ];
 
+        private static readonly (string Label, string Milestone)[] HighEndCards =
+        [
+            ("Clears", "Total completed duties"),
+            ("Different duties", "Different duties completed"),
+            ("Wipes in clears", "Total wipes"),
+            ("Time in duties", "Total time spent in duties")
+        ];
+
+        private static readonly (string Label, string Milestone)[] StandardCards =
+        [
+            ("Completed", "Total completed duties"),
+            ("Different duties", "Different duties completed"),
+            ("Players met", "Total unique players"),
+            ("Time in duties", "Total time spent in duties")
+        ];
+
+        private static readonly (string Label, string Milestone)[] DungeonCards =
+        [
+            ("Completed", "Total completed duties"),
+            ("Time in duties", "Total time spent in duties"),
+            ("Queued solo", "Queued solo"),
+            ("Queued together", "Queued with others")
+        ];
+
         private (string Label, string Milestone)[] SummaryCardMetrics => activity switch
         {
             Activity.Roulettes => RouletteCards,
             Activity.Pvp => MatchCards,
+            Activity.HighEnd => HighEndCards,
+            Activity.Standard => StandardCards,
+            Activity.Deep or Activity.Variant => DungeonCards,
             _ => GeneralCards
         };
 
@@ -164,7 +191,7 @@ namespace Noumenon
             if (section.Title == "PvP player stats")
                 ImGui.TextDisabled("All dates. Duty filters still apply.");
             if (section.Title == "Today")
-                ImGui.TextWrapped("Runs started today in your local time.");
+                ImGui.TextWrapped($"Runs started {DateTime.Today:MMM d} · Local time");
             if (section.Title == "Personal Bests")
                 ImGui.TextWrapped("Full PvE clears. Only your own deaths count.");
             ImGui.Spacing();
@@ -172,8 +199,8 @@ namespace Noumenon
                     ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable)) return;
             try
             {
-                var recordWidth = section.Title == "Overall stats" ? 0.7f : 0.42f;
-                ImGui.TableSetupColumn("Record", ImGuiTableColumnFlags.WidthStretch, recordWidth);
+                var recordWidth = section.Title switch { "Overall stats" => 0.7f, "Today" => 0.56f, _ => 0.42f };
+                ImGui.TableSetupColumn(section.Title == "Today" ? "Today" : "Record", ImGuiTableColumnFlags.WidthStretch, recordWidth);
                 ImGui.TableSetupColumn("Result", ImGuiTableColumnFlags.WidthStretch, 1f - recordWidth);
                 ImGui.TableHeadersRow();
                 foreach (var row in section.Rows)

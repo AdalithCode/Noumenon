@@ -99,7 +99,13 @@ public partial class MainWindow
             if (!ImGui.Begin("Party Player Info###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollbar))
                 return;
 
-            ImGui.TextUnformatted($"{previousParty.Count} players");
+            var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();
+            var count = visiblePlayers.Count;
+            ImGui.TextUnformatted(count == previousParty.Count
+                ? count == 1 ? "1 player" : $"{count} players"
+                : $"{count} of {previousParty.Count} shown");
+            if (count < previousParty.Count && ImGui.IsItemHovered())
+                ImGui.SetTooltip("New players are hidden in Party Player Info settings.");
             var detailed = PartyInfoIsDetailed;
             if (detailed)
                 DrawColumnsButton("Familiar Players", alignRight: false, includePvp: ShowPartyPvpColumns);
@@ -114,10 +120,9 @@ public partial class MainWindow
                 previousPartyDetailedView = detailed;
             }
             ImGui.Spacing();
-            var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();
             if (visiblePlayers.Count == 0)
             {
-                ImGui.TextUnformatted("No familiar players in this list.");
+                ImGui.TextWrapped("You haven’t met anyone in this group before.");
                 return;
             }
 

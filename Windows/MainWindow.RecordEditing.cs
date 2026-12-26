@@ -139,15 +139,21 @@ public partial class MainWindow
     private void DrawPvpRecordEditFields(DutyRecord draft)
     {
         var recorder = RecorderPvpPlayer(draft);
+        var firstScore = true;
         foreach (var score in EditablePvpScores.Where(EditShowsScore))
         {
             if (recorder == null)
             {
-                ImGui.TextWrapped("Your recording player isn't in this duty's player list, so personal PvP scores can't be edited yet.");
+                ImGui.TextWrapped("You aren't listed in this match, so your scores can't be edited.");
                 break;
             }
+            if (firstScore)
+            {
+                DrawSectionHeading("Your PvP Scores");
+                ImGui.TextWrapped("Enter match totals. Per-minute stats use the time in duty.");
+                firstScore = false;
+            }
             DrawPvpScoreInput(score, recorder, editScoreTexts, personal: true);
-            ImGui.TextDisabled("Enter the match total. The per-minute value uses the time in duty.");
         }
         if (EditShows("pvpPlacement"))
         {

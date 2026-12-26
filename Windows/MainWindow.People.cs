@@ -353,10 +353,10 @@ namespace Noumenon
             {
                 if (ImGui.Begin("Player Duty History###DutyTrackerPlayerHistory", ref isOpen))
                 {
-                    ImGui.TextUnformatted(DisplayPlayerIdentity(historyPlayerName ?? string.Empty, historyPlayerWorld ?? string.Empty));
-                    ImGui.TextDisabled(historyUsesAllRecords
+                    ImGui.TextWrapped(DisplayPlayerIdentity(historyPlayerName ?? string.Empty, historyPlayerWorld ?? string.Empty));
+                    ImGui.TextWrapped(historyUsesAllRecords
                         ? "All duties recorded with this player."
-                        : "Duties recorded with this player. Filters still apply.");
+                        : "Shared duties matching your filters.");
                     ImGui.Separator();
                     ImGui.Spacing();
 
@@ -387,12 +387,12 @@ namespace Noumenon
 
                     if (selected == null || selected.Encounters.Count == 0)
                     {
-                        ImGui.TextDisabled(historyUsesAllRecords ? "No recorded duties with this player."
+                        ImGui.TextWrapped(historyUsesAllRecords ? "No recorded duties with this player."
                             : "No duties with this player match these filters.");
                     }
                     else
                     {
-                        ImGui.Text($"Encounters: {selected.TimesSeen}    Known death counts: {selected.KnownDeathEncounters}    Total deaths: {selected.TotalDeaths?.ToString() ?? "-"}    Average: {selected.AverageDeaths?.ToString("F2") ?? "-"}");
+                        ImGui.TextWrapped($"{selected.TimesSeen:N0} encounters  ·  Deaths recorded in {selected.KnownDeathEncounters:N0}  ·  Total deaths: {selected.TotalDeaths?.ToString() ?? "-"}  ·  Average: {selected.AverageDeaths?.ToString("F2") ?? "-"}");
                         ImGui.Spacing();
                         DrawPlayerNotePreview(selected);
 
@@ -419,12 +419,13 @@ namespace Noumenon
                         {
                             try
                             {
-                                ImGui.TableSetupColumn("Duty");
-                                ImGui.TableSetupColumn("Type");
-                                ImGui.TableSetupColumn("Job");
+                                ImGui.TableSetupScrollFreeze(0, 1);
+                                ImGui.TableSetupColumn("Duty", ImGuiTableColumnFlags.WidthStretch, 3);
+                                ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 2);
+                                ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 3.5f);
                                 ImGui.TableSetupColumn("Started",
-                                    ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending);
-                                ImGui.TableSetupColumn("Deaths");
+                                    ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending | ImGuiTableColumnFlags.WidthStretch, 2);
+                                ImGui.TableSetupColumn("Deaths", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 5);
                                 ImGui.TableHeadersRow();
 
                                 var sortSpecs = ImGui.TableGetSortSpecs();
@@ -452,6 +453,8 @@ namespace Noumenon
                                                 selectedRecord = entry.Record;
                                                 showDetailWindow = true;
                                             }
+                                            if (ImGui.IsItemHovered())
+                                                ImGui.SetTooltip($"{entry.Record.DutyName}\n{DutyClassification.DisplayType(entry.Record)} · {entry.Record.Timestamp:yyyy-MM-dd HH:mm}");
                                             ImGui.TableSetColumnIndex(1);
                                             ImGui.TextUnformatted(DutyClassification.DisplayType(entry.Record));
                                             ImGui.TableSetColumnIndex(2);
