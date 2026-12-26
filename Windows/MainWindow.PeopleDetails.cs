@@ -12,11 +12,12 @@ public partial class MainWindow
 
     private bool showPeopleProfile;
 
-    private void OpenPeopleProfile(PeopleTableRow player)
+    private void SelectPeopleRow(PeopleTableRow player, bool open)
     {
         selectedPeopleRow = player;
         selectedPeopleName = player.Name;
         selectedPeopleWorld = player.World;
+        if (!open) return;
         showPeopleProfile = true;
         filtersExpanded = false;
     }
@@ -89,7 +90,36 @@ public partial class MainWindow
         showPlayerHistory = true;
     }
 
-    private void DrawPeopleProfile(PeopleTableRow selected)
+    private PeopleTableRow? detachedProfile;
+    private PlayerViewData? detachedData;
+
+    private void DrawDetachedProfile()
+    {
+        if (detachedProfile == null) return;
+        var data = GetPlayerViewData();
+        if (data != detachedData)
+        {
+            var identity = PlayerIdentityLinks.Resolve(config, detachedProfile.Name, detachedProfile.World);
+            detachedProfile = GetPeopleRows(data).FirstOrDefault(player => (player.Name, player.World) == identity);
+            detachedData = detachedProfile == null ? null : data;
+            if (detachedProfile == null) return;
+        }
+        var open = true;
+        ImGui.SetNextWindowSize(new Vector2(480, 480), ImGuiCond.FirstUseEver);
+        try
+        {
+            if (ImGui.Begin("Player Profile###NoumenonPlayerProfile", ref open))
+                DrawPeopleProfile(detachedProfile, detached: true);
+        }
+        finally { ImGui.End(); }
+        if (!open)
+        {
+            detachedProfile = null;
+            detachedData = null;
+        }
+    }
+
+    private void DrawPeopleProfile(PeopleTableRow selected, bool detached = false)
     {
         static void NextAction(string label)
         {
@@ -98,9 +128,19 @@ public partial class MainWindow
                 ImGui.NewLine();
         }
 
-        if (ImGui.SmallButton("Back to People")) showPeopleProfile = false;
-        NextAction("Open history");
-        if (ImGui.SmallButton("Open history")) OpenPeopleHistoryWindow(selected);
+        if (!detached)
+        {
+            if (ImGui.SmallButton("Close")) showPeopleProfile = false;
+            NextAction("Pop out");
+            if (ImGui.SmallButton("Pop out"))
+            {
+                detachedProfile = selected;
+                detachedData = GetPlayerViewData();
+                showPeopleProfile = false;
+            }
+            NextAction("History");
+        }
+        if (ImGui.SmallButton("History")) OpenPeopleHistoryWindow(selected);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Open shared duties in a separate window.");
         if (!config.AnonymousMode && string.IsNullOrWhiteSpace(GetPlayerNote(selected.Name, selected.World)))
         {
@@ -116,16 +156,21 @@ public partial class MainWindow
             try { ImGui.TextWrapped(DisplayPlayerIdentity(selected.Name, selected.World)); }
             finally { ImGui.PopStyleColor(); }
             ImGui.TextWrapped($"{selected.Race}  ·  {selected.Gender}  ·  Last job: {selected.Encounters[0].Player.Job}");
-            ImGui.TextWrapped($"First seen {selected.FirstSeen:yyyy-MM-dd}  ·  Last seen {selected.LastSeen:yyyy-MM-dd}");
             ImGui.Spacing();
-            DrawDashboardCards("PeopleProfileStats",
-            [
-                new("Encounters", selected.TimesSeen.ToString("N0")),
-                new("Different duties", selected.DifferentDuties.ToString("N0")),
-                new("Queued together", selected.QueuedTogether?.ToString("N0") ?? "-"),
-                new("Known deaths", selected.TotalDeaths?.ToString("N0") ?? "-")
-            ]);
-            ImGui.TextUnformatted($"Deaths per encounter: {selected.AverageDeaths?.ToString("F2") ?? "-"}");
+            if (ImGui.BeginTable("ProfileFacts", 2, ImGuiTableFlags.SizingStretchProp))
+            {
+                try
+                {
+                    DrawPeopleDetailValue("First seen", selected.FirstSeen.ToString("yyyy-MM-dd"));
+                    DrawPeopleDetailValue("Last seen", selected.LastSeen.ToString("yyyy-MM-dd"));
+                    DrawPeopleDetailValue("Encounters", selected.TimesSeen.ToString("N0"));
+                    DrawPeopleDetailValue("Different duties", selected.DifferentDuties.ToString("N0"));
+                    DrawPeopleDetailValue("Queued together", selected.QueuedTogether?.ToString("N0") ?? "-");
+                    DrawPeopleDetailValue("Known deaths", selected.TotalDeaths?.ToString("N0") ?? "-");
+                    DrawPeopleDetailValue("Deaths / encounter", selected.AverageDeaths?.ToString("F2") ?? "-");
+                }
+                finally { ImGui.EndTable(); }
+            }
             if (!config.AnonymousMode) DrawPlayerNotePreview(selected);
 
             if ((selected.Pvp.Damage.HasValue || selected.Pvp.Kills.HasValue ||

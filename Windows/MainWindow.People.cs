@@ -161,13 +161,7 @@ namespace Noumenon
         {
             var data = GetPlayerViewData();
             var people = GetPeopleRows(data);
-            var selected = ResolvePeopleSelection(data);
-            if (selected != null && showPeopleProfile && !filtersExpanded)
-            {
-                DrawPeopleProfile(selected);
-                return;
-            }
-
+            ResolvePeopleSelection(data);
             DrawSectionHeading("Players You've Met");
             DrawColumnsButton("People", alignRight: false);
             ImGui.Spacing();
@@ -179,7 +173,7 @@ namespace Noumenon
             var repeatShare = (double)data.RepeatPlayers / people.Count;
             ImGui.TextWrapped($"{people.Count:N0} unique players  ·  {people.Count - data.RepeatPlayers:N0} seen once  ·  {data.RepeatPlayers:N0} seen again ({repeatShare:0.#%})");
             ImGui.PushTextWrapPos();
-            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Click a player for their profile."); }
+            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Double-click for details."); }
             finally { ImGui.PopTextWrapPos(); }
             ImGui.Spacing();
             DrawPeopleList(data, ImGui.GetContentRegionAvail().Y, ImGui.GetID(string.Empty));
@@ -248,15 +242,15 @@ namespace Noumenon
                                     ImGui.TableNextRow();
                                     SetConfiguredColumnIndex(0);
                                     DrawPlayerNoteIcon(GetPlayerNote(player.Name, player.World));
-                                    if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}", ReferenceEquals(player, selected), ImGuiSelectableFlags.SpanAllColumns))
+                                    if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}", ReferenceEquals(player, selected), ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowDoubleClick))
                                     {
-                                        OpenPeopleProfile(player);
+                                        SelectPeopleRow(player, ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left));
                                     }
                                     if (ImGui.BeginPopupContextItem($"PeopleContext{player.Name}@{player.World}"))
                                     {
                                         try
                                         {
-                                            if (ImGui.MenuItem("View profile")) OpenPeopleProfile(player);
+                                            if (ImGui.MenuItem("View profile")) SelectPeopleRow(player, true);
                                             if (ImGui.MenuItem("Open history window"))
                                                 OpenPeopleHistoryWindow(player);
                                             ImGui.BeginDisabled(config.AnonymousMode);

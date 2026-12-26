@@ -94,7 +94,7 @@ namespace Noumenon
                 return false;
             try
             {
-                DrawFilteredView(draw, playerFilters, encounterFilter, counting);
+                DrawFilteredView(draw, playerFilters, encounterFilter, counting, title == "People");
                 return true;
             }
             finally { ImGui.EndTabItem(); }
@@ -126,10 +126,11 @@ namespace Noumenon
                 Active(counting && uniquePlayers) + Active(counting && excludeFrequentPlayers);
         }
 
-        private void DrawFilteredView(Action<MainWindow> draw, bool players, bool encounters, bool counting)
+        private void DrawFilteredView(Action<MainWindow> draw, bool players, bool encounters, bool counting, bool peopleTab)
         {
             activeFilterCount = CountActiveFilters(players, encounters, counting);
-            if (!filtersExpanded)
+            var profile = peopleTab && showPeopleProfile && !filtersExpanded;
+            if (!filtersExpanded && !peopleTab)
             {
                 draw(this);
                 return;
@@ -140,7 +141,7 @@ namespace Noumenon
             var font = ImGui.GetFontSize();
             var width = Math.Min(space.X, Math.Clamp(space.X * .36f, font * 20, font * 25));
             var left = space.X - width - ImGui.GetStyle().ItemSpacing.X;
-            var overlay = left < font * 24;
+            var overlay = left < font * 24 || (!profile && !filtersExpanded);
             var scope = ImGui.GetID(string.Empty);
             try
             {
@@ -153,6 +154,7 @@ namespace Noumenon
             }
             finally { ImGui.EndChild(); }
 
+            if (!profile && !filtersExpanded) return;
             ImGui.SetCursorPos(new Vector2(start.X + space.X - width, start.Y));
             var background = ImGui.ColorConvertU32ToFloat4(ImGui.GetColorU32(ImGuiCol.WindowBg));
             background.W = 1;
@@ -160,6 +162,13 @@ namespace Noumenon
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
             try
             {
+                if (profile)
+                {
+                    if (ImGui.BeginChild("PlayerDrawer", new Vector2(width, 0), true, ImGuiWindowFlags.NoScrollbar)
+                        && selectedPeopleRow != null)
+                        DrawPeopleProfile(selectedPeopleRow);
+                    return;
+                }
                 if (!ImGui.BeginChild("FiltersDrawer", new Vector2(width, 0), true, ImGuiWindowFlags.NoScrollbar)) return;
                 DrawSectionHeading("Filters");
                 ImGui.SameLine();

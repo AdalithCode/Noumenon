@@ -114,6 +114,7 @@ namespace Noumenon
             ClosePlayerNote();
             showPreviousParty = false;
             showPlayerHistory = false;
+            detachedProfile = null;
             selectedRecord = null;
             noteRecord = null;
             SaveAppearanceChanges();
@@ -207,11 +208,12 @@ namespace Noumenon
                 noteRecord = null;
                 showNoteWindow = false;
             }
-            if (!showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null)
+            if (detachedProfile == null && !showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null)
                 return;
             var colorCount = WindowAppearance.Push(config);
             try
             {
+                DrawDetachedProfile();
                 if (showPlayerHistory)
                 {
                     var selected = historyUsesAllRecords ? GetFullPlayerHistory() : GetPeopleRows(GetPlayerViewData()).FirstOrDefault(player =>
