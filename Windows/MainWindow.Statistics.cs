@@ -37,9 +37,9 @@ namespace Noumenon
                 var overview = data.Overview;
                 DrawDashboardCards("Statistics",
                 [
-                    new("Unique players", overview.UniquePlayers.ToString()),
-                    new("Encounters", overview.TotalEncounters.ToString()),
-                    new("Matching duties", overview.DutiesWithPlayers.ToString()),
+                    new("Unique players", overview.UniquePlayers.ToString("N0")),
+                    new("Encounters", overview.TotalEncounters.ToString("N0")),
+                    new("Duties with players", overview.DutiesWithPlayers.ToString("N0")),
                     new("Current drought", FormatDutyCount(overview.CurrentDrought), $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
                 ]);
                 ImGui.Spacing();
@@ -64,18 +64,26 @@ namespace Noumenon
 
         private void DrawPlayerDroughtStatistics(PlayerViewData data)
         {
-            DrawSectionHeading("Encounter target");
+            var overview = data.Overview;
+            DrawSectionHeading("People You Met");
             ImGui.Spacing();
-            if (!BeginStyledTable("PlayerDroughtDetails", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
-            try
+            if (overview.UniquePlayers == 0)
             {
-                ImGui.TableSetupColumn("Statistic");
-                ImGui.TableSetupColumn("Value");
-                DrawStatisticRow("Encounter target", EncounterTargetLabel);
-                DrawStatisticRow("Longest drought", FormatDutyCount(data.Overview.LongestDrought));
+                ImGui.TextWrapped("No players match your filters.");
+                return;
             }
-            finally { EndStyledTable(); }
+            ImGui.TextWrapped($"{overview.UniquePlayers - overview.RepeatPlayers:N0} seen once  ·  {overview.RepeatPlayers:N0} seen in multiple duties");
+            DrawShareBar(overview.RepeatPlayers, overview.UniquePlayers, "Repeat players");
+            ImGui.Spacing();
+            ImGui.Separator();
+            ImGui.Spacing();
+            DrawSectionHeading("Encounter Target");
+            ImGui.TextWrapped($"Duties with {EncounterTargetLabel}");
+            DrawShareBar(overview.TargetDuties, data.Records.Count, $"{overview.TargetDuties:N0} of {data.Records.Count:N0}");
+            ImGui.Spacing();
+            ImGui.TextWrapped($"Longest drought: {FormatDutyCount(overview.LongestDrought)}");
         }
+
 
         private static int? EffectiveDeaths(
             DutyRecord record,

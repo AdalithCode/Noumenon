@@ -65,13 +65,36 @@ namespace Noumenon
 
         private string? summaryCategory;
         private sealed record SummaryCategoryView(string Title, List<(string Label, MilestoneResult Value)> Rows);
-        private static readonly (string Label, string Milestone)[] SummaryCardMetrics =
+        private static readonly (string Label, string Milestone)[] GeneralCards =
         [
-            ("Duties completed", "Total completed duties"),
+            ("Completed", "Total completed duties"),
             ("Time in duties", "Total time spent in duties"),
             ("Deaths observed", "Total deaths observed"),
             ("Wipes", "Total wipes")
         ];
+
+        private static readonly (string Label, string Milestone)[] RouletteCards =
+        [
+            ("Roulettes", "Total completed duties"),
+            ("Time in duties", "Total time spent in duties"),
+            ("Different duties", "Different duties completed"),
+            ("Joined in progress", "Total duties joined in progress")
+        ];
+
+        private static readonly (string Label, string Milestone)[] MatchCards =
+        [
+            ("Matches", "Total completed duties"),
+            ("Time in matches", "Total time spent in duties"),
+            ("Players met", "Total unique players"),
+            ("Win rate", "Win rate (PvP)")
+        ];
+
+        private (string Label, string Milestone)[] SummaryCardMetrics => activity switch
+        {
+            Activity.Roulettes => RouletteCards,
+            Activity.Pvp => MatchCards,
+            _ => GeneralCards
+        };
 
         private void DrawSummaryTab()
         {
@@ -80,10 +103,11 @@ namespace Noumenon
             try
             {
                 if (!ImGui.BeginChild("SummaryContent", Vector2.Zero, false)) return;
-                var hasCards = DrawSummaryCards();
+                var metrics = SummaryCardMetrics;
+                var hasCards = DrawSummaryCards(metrics);
                 var categories = milestoneSections.Select(section => new SummaryCategoryView(section.Title,
                     section.Rows.Where(row => IsActivityMilestone(row.Label) && !config.HiddenMilestones.Contains(MilestoneKey(section.Title, row.Label)) &&
-                        (section.Title != "Overall stats" || !SummaryCardMetrics.Any(card => card.Milestone == row.Label)))
+                        (section.Title != "Overall stats" || !metrics.Any(card => card.Milestone == row.Label)))
                         .ToList())).Where(section => section.Rows.Count > 0).ToList();
                 if (categories.Count == 0)
                 {
@@ -101,16 +125,18 @@ namespace Noumenon
             finally { ImGui.EndChild(); }
         }
 
-        private bool DrawSummaryCards()
+        private bool DrawSummaryCards((string Label, string Milestone)[] metrics)
         {
-            var overall = milestoneSections.FirstOrDefault(section => section.Title == "Overall stats").Rows;
-            if (overall == null) return false;
-            var cards = SummaryCardMetrics.Where(card => IsActivityMilestone(card.Milestone)).Select(card => (card.Label, card.Milestone,
-                Value: overall.FirstOrDefault(row => row.Label == card.Milestone).Value))
-                .Where(card => card.Value != null && !config.HiddenMilestones.Contains(MilestoneKey("Overall stats", card.Milestone)))
-                .ToList();
-            if (cards.Count == 0) return false;
-            return DrawDashboardCards("Summary", cards.Select(card => new DashboardCard(card.Label, card.Value.Text)).ToList());
+            var cards = new List<DashboardCard>(metrics.Length);
+            foreach (var (label, milestone) in metrics)
+            {
+                var section = milestone == "Win rate (PvP)" ? "Your PvP results" : "Overall stats";
+                if (config.HiddenMilestones.Contains(MilestoneKey(section, milestone))) continue;
+                var rows = milestoneSections.FirstOrDefault(group => group.Title == section).Rows;
+                var value = rows?.FirstOrDefault(row => row.Label == milestone).Value;
+                if (value != null) cards.Add(new(label, value.Text));
+            }
+            return DrawDashboardCards("Summary", cards);
         }
 
         private bool IsActivityMilestone(string label)
@@ -135,13 +161,12 @@ namespace Noumenon
 
         private void DrawSummaryCategory(SummaryCategoryView section)
         {
-            DrawSectionHeading(MilestoneTitle(section.Title));
             if (section.Title == "PvP player stats")
                 ImGui.TextDisabled("All dates. Duty filters still apply.");
             if (section.Title == "Today")
-                ImGui.TextWrapped("Saved runs started today, using your local time. Duty and date filters apply.");
+                ImGui.TextWrapped("Runs started today in your local time.");
             if (section.Title == "Personal Bests")
-                ImGui.TextWrapped("PvE clears you started from the beginning, using your duty and date filters. Only your deaths count.");
+                ImGui.TextWrapped("Full PvE clears. Only your own deaths count.");
             ImGui.Spacing();
             if (!BeginStyledTable("SummaryRecords##" + section.Title, 2,
                     ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Resizable)) return;
@@ -776,13 +801,5 @@ namespace Noumenon
             return $"{duration.Minutes}m {duration.Seconds}s";
         }
 
-        private static void DrawStatisticRow(string statistic, string value)
-        {
-            ImGui.TableNextRow();
-            ImGui.TableSetColumnIndex(0);
-            ImGui.TextUnformatted(statistic);
-            ImGui.TableSetColumnIndex(1);
-            ImGui.TextUnformatted(value);
-        }
     }
 }

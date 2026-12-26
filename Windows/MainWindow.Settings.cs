@@ -94,7 +94,7 @@ namespace Noumenon
                         foreach (var group in settingsGroups)
                         {
                             ImGui.TextDisabled(group.Group);
-                            selected = DrawCategoryChoices(group.Pages, selected, compact: false);
+                            selected = DrawCategoryChoices(group.Pages, selected);
                             ImGui.Spacing();
                         }
                     }

@@ -35,7 +35,7 @@ namespace Noumenon
 
         private sealed record PlayerOverview(
             int UniquePlayers, int TotalEncounters, int DutiesWithPlayers,
-            int CurrentDrought, int LongestDrought);
+            int CurrentDrought, int LongestDrought, int TargetDuties = 0, int RepeatPlayers = 0);
 
         private enum PlayerStatistic
         {
@@ -155,11 +155,24 @@ namespace Noumenon
             var encounters = excludeFrequentPlayers
                 ? allEncounters.Where(e => !ExcludedFromStats(e.Record, e.Player, excluded)).ToList()
                 : allEncounters;
-            var matchingCounts = encounters.GroupBy(encounter => encounter.Record)
-                .ToDictionary(group => group.Key, group => group.Count());
             var orderedRecords = records.OrderBy(record => record.Timestamp).ToList();
-            var targetDuties = encounters.Where(encounter => MatchesEncounterTarget(encounter.Player))
-                .Select(encounter => encounter.Record).ToHashSet();
+            var matchingDuties = new HashSet<DutyRecord>();
+            var targetDuties = new HashSet<DutyRecord>();
+            var firstDuty = new Dictionary<(string, string), DutyRecord?>();
+            var repeatCount = 0;
+            foreach (var encounter in encounters)
+            {
+                matchingDuties.Add(encounter.Record);
+                if (MatchesEncounterTarget(encounter.Player)) targetDuties.Add(encounter.Record);
+                var key = PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
+                if (!firstDuty.TryGetValue(key, out var first))
+                    firstDuty[key] = encounter.Record;
+                else if (first != null && first != encounter.Record)
+                {
+                    repeatCount++;
+                    firstDuty[key] = null;
+                }
+            }
             var currentDrought = 0;
             var longestDrought = 0;
             foreach (var record in orderedRecords)
@@ -175,8 +188,7 @@ namespace Noumenon
                 ExcludedPlayers = excluded.Count,
                 StatisticsEncounters = excludeFrequentPlayers ? encounters.OrderBy(e => e.Record.Timestamp).ToList() : null,
                 Overview = new PlayerOverview(
-                    encounters.Select(encounter => PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World)).Distinct().Count(),
-                    encounters.Count, matchingCounts.Count, currentDrought, longestDrought)
+                    firstDuty.Count, encounters.Count, matchingDuties.Count, currentDrought, longestDrought, targetDuties.Count, repeatCount)
             };
             selectedPeopleRow = null;
             playerViewFilterKey = filterKey;

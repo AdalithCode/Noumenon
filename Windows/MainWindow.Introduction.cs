@@ -47,7 +47,7 @@ public partial class MainWindow
             ImGui.Spacing();
             ImGui.TextWrapped("Overview: Look through your milestones and streaks, along with your personal PvP totals and best matches.");
             ImGui.Spacing();
-            ImGui.TextWrapped("Overview, Statistics, and Duty Analysis use categories. Pick one on the left to switch views. In a smaller window, those buttons move to the top.");
+            ImGui.TextWrapped("Overview, Statistics, and Duty Analysis use categories. Pick one on the left to switch views. In a smaller window, use the dropdown at the top.");
             ImGui.Spacing();
             ImGui.TextWrapped("Use the filters to narrow what's shown in a tab. Your recording choices are set separately in Settings.");
             ImGui.Spacing();

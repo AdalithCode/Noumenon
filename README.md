@@ -62,7 +62,7 @@ players and details recorded so far. These update during the duty; editing
 becomes available after it ends.
 
 Overview, Statistics, and Duty Analysis show one category at a time.
-Pick one on the left; in smaller windows, the category buttons move to the top.
+Pick one on the left or use the dropdown at the top in smaller windows.
 
 Use **Columns** above a table to show or hide columns and drag names to reorder them.
 Statistics tables share a layout. Changes carry over to Settings and other activities.

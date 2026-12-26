@@ -20,7 +20,7 @@ namespace Noumenon
             int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
             int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, int JoinedInProgress,
-            DutyCount? MostCommon, List<DutyHeatmapCell> Heatmap,
+            DutyCount[] MostCommon, List<DutyHeatmapCell> Heatmap,
             List<DutyAnalysisRow> Rows)
         {
             public (int Column, bool Ascending)? Sort { get; set; }
@@ -61,7 +61,7 @@ namespace Noumenon
             var fullRuns = records.Where(record => !record.JoinedInProgress).ToList();
             var mostCommon = records.GroupBy(record => record.DutyName)
                 .Select(group => new DutyCount(group.Key, group.Count()))
-                .OrderByDescending(group => group.Count).ThenBy(group => group.Key).FirstOrDefault();
+                .OrderByDescending(group => group.Count).ThenBy(group => group.Key).Take(5).ToArray();
             var heatmap = records.GroupBy(record => (record.Timestamp.DayOfWeek, Period: GetTimePeriod(record.Timestamp)))
                 .Select(group => new DutyHeatmapCell(group.Key.DayOfWeek, group.Key.Period,
                     group.Count(), group.Average(record => record.TimeInDuty.TotalMinutes),
@@ -183,7 +183,7 @@ namespace Noumenon
                     }
                     switch (title)
                     {
-                        case "Overview": DrawMostCommonDuty(data.MostCommon!); break;
+                        case "Overview": DrawCommonDuties(data); break;
                         case "Calendar": DrawActivityCalendar(data.Calendar); break;
                         case "Activity":
                             DrawDutiesHeatmap(data.Heatmap);
@@ -390,37 +390,19 @@ namespace Noumenon
                 i => i == chart.Counts.Length - 1 ? $"{i}+" : i.ToString());
         }
 
-        private void DrawMostCommonDuty(DutyCount mostCommon)
+        private void DrawCommonDuties(DutyAnalysisData data)
         {
-            DrawSectionHeading("Most Common Duty");
-
+            DrawSectionHeading(PvpOnly ? "Most Played Maps" : "Most Completed Duties");
+            ImGui.TextWrapped($"Share of {data.CompletedDuties:N0} completed runs. Select a duty for details.");
             ImGui.Spacing();
-
-            if (BeginStyledTable(
-                "mostCommonDuty",
-                2,
-                ImGuiTableFlags.Borders |
-                ImGuiTableFlags.RowBg |
-                ImGuiTableFlags.SizingStretchProp))
+            foreach (var duty in data.MostCommon)
             {
-                try
-                {
-                    ImGui.TableSetupColumn("Duty");
-                    ImGui.TableSetupColumn("Times Completed");
-
-                    ImGui.TableNextRow();
-
-                    ImGui.TableSetColumnIndex(0);
-                    ImGui.TextUnformatted(mostCommon.Key);
-
-                    ImGui.TableSetColumnIndex(1);
-                    ImGui.TextUnformatted(
-                        mostCommon.Count.ToString());
-                }
-                finally
-                {
-                    EndStyledTable();
-                }
+                DrawDashboardText(duty.Key);
+                if (ImGui.IsItemClicked()) selectedDutyPage = duty.Key;
+                DrawShareBar(duty.Count, data.CompletedDuties, duty.Count.ToString("N0"));
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Open {duty.Key}");
+                if (ImGui.IsItemClicked()) selectedDutyPage = duty.Key;
+                ImGui.Spacing();
             }
         }
 

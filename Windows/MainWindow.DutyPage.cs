@@ -49,7 +49,7 @@ public partial class MainWindow
 
     private void DrawDutyPage(DutyAnalysisData data, string name)
     {
-        if (ImGui.Button("Back to By Duty"))
+        if (ImGui.Button(dutyAnalysisCategory == "Overview" ? "Back to Overview" : "Back to By Duty"))
         {
             selectedDutyPage = null;
             return;
