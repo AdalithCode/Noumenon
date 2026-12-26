@@ -71,11 +71,11 @@ public partial class MainWindow
 
     private static void DrawGroupedFilter(
         string id, string allLabel, string groupLabel, HashSet<string> selected,
-        (string Name, string[] Options)[] groups, IEnumerable<string> recordedOptions)
+        (string Name, string[] Options)[] groups, IEnumerable<string> recordedOptions, string? emptyPreview = null)
     {
         var preview = selected.Count switch
         {
-            0 => allLabel,
+            0 => emptyPreview ?? allLabel,
             1 => selected.Single(),
             _ => groups.FirstOrDefault(group => selected.SetEquals(group.Options)).Name
                 ?? $"{selected.Count} {id.ToLowerInvariant()}"

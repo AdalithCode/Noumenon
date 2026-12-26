@@ -8,6 +8,7 @@ namespace Noumenon
     public partial class MainWindow
     {
         private bool filtersExpanded;
+        private bool showPlayerFilters;
         private const string AllQueues = "All queues";
         private const string AllTeammates = "All players";
         private const string OnlyPremades = "Only queued teammates";
@@ -57,6 +58,7 @@ namespace Noumenon
 
         private void ClearFilters()
         {
+            showPlayerFilters = false;
             dateInputs.Clear();
             globalPlayerSearchText = string.Empty;
             playersWithNotesOnly = false;
@@ -84,175 +86,264 @@ namespace Noumenon
             dutyHistoryFullRunsOnly = false;
         }
 
+        private static readonly string[] TimeRanges = ["All Time", "Last 7 Days", "Last 30 Days", "Last 90 Days", "Custom Range"];
+
         private void DrawFilterPanel(string tab, bool playerFilters = true, bool encounterFilter = false)
         {
-            static int Active(HashSet<string> selection) => selection.Count > 0 ? 1 : 0;
-            var activeCount = (queueFilter != AllQueues ? 1 : 0) + (PvpOnly ? 0 : Active(selectedDutyTypes)) + Active(selectedOwnJobs) +
-                (selectedPvpModes.Count > 0 ? 1 : 0) +
-                (string.IsNullOrWhiteSpace(globalDutySearchText) ? 0 : 1) +
-                (selectedTimeRange == 0 ? 0 : 1) + (favoritesOnly ? 1 : 0) +
-                (dutiesWithNotesOnly && !config.AnonymousMode ? 1 : 0);
-            if (playerFilters)
-            {
-                activeCount += (teammateFilter != AllTeammates ? 1 : 0) + Active(selectedPlayerRaces) + Active(selectedPlayerGenders) +
-                    Active(selectedPlayerStatuses) + Active(selectedPlayerJobs) + Active(selectedPlayerWorlds) +
-                    (string.IsNullOrWhiteSpace(globalPlayerSearchText) ? 0 : 1) +
-                    (playersWithNotesOnly && !config.AnonymousMode ? 1 : 0) +
-                    (encounterFilter && minimumEncounters > 1 ? 1 : 0);
-            }
-
             var canCountPlayers = tab is "Statistics" or "Duty Analysis";
-            if (canCountPlayers && uniquePlayers) activeCount++;
-            if (canCountPlayers && excludeFrequentPlayers) activeCount++;
-            var countText = activeCount == 0 ? "No filters" : $"{activeCount} active";
-            ImGui.SetNextItemOpen(filtersExpanded, ImGuiCond.Always);
-            filtersExpanded = ImGui.CollapsingHeader($"Filters — {tab} ({countText})###GlobalFilters");
-            if (!filtersExpanded)
-                return;
+            var style = ImGui.GetStyle();
+            var gap = style.ItemSpacing.X;
+            var width = ImGui.GetContentRegionAvail().X;
+            var font = ImGui.GetFontSize();
+            var wide = width >= font * 38;
+            var compact = width < font * 28;
+            var clearWidth = ImGui.CalcTextSize("Clear all").X + 2 * style.FramePadding.X;
+            var toggleWidth = Math.Max(ImGui.CalcTextSize("Filters +").X, ImGui.CalcTextSize("Filters -").X) + 2 * style.FramePadding.X;
+            if (ImGui.Button(filtersExpanded ? "Filters -###MoreFilters" : "Filters +###MoreFilters", new Vector2(toggleWidth, 0)))
+                filtersExpanded = !filtersExpanded;
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Show or hide more filters. Selections carry across tabs where they apply.");
+            ImGui.SameLine();
+            var remaining = width - toggleWidth - clearWidth - 2 * gap;
+            var dateWidth = compact ? remaining : (remaining - gap * (wide ? 2 : 1)) / (wide ? 3 : 2);
+            ImGui.SetNextItemWidth(Math.Max(1, dateWidth));
+            if (ImGui.Combo("##GlobalTimeRange", ref selectedTimeRange, TimeRanges, TimeRanges.Length) && selectedTimeRange == 4)
+            {
+                filtersExpanded = true;
+                showPlayerFilters = false;
+            }
+            if (!compact)
+            {
+                ImGui.SameLine();
+                DrawOwnJobFilter(dateWidth);
+            }
+            if (wide)
+            {
+                ImGui.SameLine();
+                DrawQueueFilter(dateWidth);
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Clear all")) ClearFilters();
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear filters across all tabs. Your activity stays selected.");
 
-            var height = Math.Min(ImGui.GetFontSize() * 16f,
-                Math.Max(ImGui.GetFrameHeight() * 4f, ImGui.GetContentRegionAvail().Y * 0.5f));
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 10));
-            try
-            {
-                try
-                {
-                    if (ImGui.BeginChild("FilterPanel", new Vector2(0, height), true))
-                    {
-                        if (ImGui.Button("Clear filters"))
-                            ClearFilters();
-                        ImGui.PushTextWrapPos();
-                        try
-                        {
-                            ImGui.TextDisabled(playerFilters
-                                ? "Filters apply across data tabs. Select multiple options in a dropdown to include any of them."
-                                : "Overview uses duty, queue, job and date filters.");
-                        }
-                        finally
-                        {
-                            ImGui.PopTextWrapPos();
-                        }
-                        ImGui.Spacing();
-
-                        var columns = playerFilters && ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 38f ? 2 : 1;
-                        if (ImGui.BeginTable("FilterGroups", columns, ImGuiTableFlags.SizingStretchSame))
-                        {
-                            try
-                            {
-                                ImGui.TableNextColumn();
-                                DrawDutyFilters();
-                                if (playerFilters)
-                                {
-                                    ImGui.TableNextColumn();
-                                    if (canCountPlayers)
-                                    {
-                                        ImGui.Checkbox("Unique players", ref uniquePlayers);
-                                        if (ImGui.IsItemHovered())
-                                            ImGui.SetTooltip("Count each player once per group or month. Average each player's stats first.\nDuty totals and personal stats stay the same.");
-                                    }
-                                    DrawPlayerFilters(encounterFilter);
-                                    if (canCountPlayers)
-                                    {
-                                        ImGui.Spacing();
-                                        ImGui.Checkbox("Exclude frequent players", ref excludeFrequentPlayers);
-                                        if (excludeFrequentPlayers)
-                                        {
-                                            ImGui.SetNextItemWidth(-1);
-                                            DrawEncounterSlider("##ExcludeAt", ref excludeAt, ref pendingExcludeAt, 2, 500, "%d+ encounters");
-                                            ImGui.TextWrapped("Counts all saved duties, even outside your date filters. Your own character is exempt.");
-                                        }
-                                    }
-                                }
-                            }
-                            finally
-                            {
-                                ImGui.EndTable();
-                            }
-                        }
-                    }
-                }
-                finally
-                {
-                    ImGui.EndChild();
-                }
-            }
-            finally
-            {
-                ImGui.PopStyleVar();
-            }
-            ImGui.Spacing();
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, WindowAppearance.FilterBackground);
-            try
-            {
-                ImGui.PushStyleColor(ImGuiCol.Border, WindowAppearance.Accent);
-                ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 4));
-                try
-                {
-                    try
-                    {
-                        if (ImGui.BeginChild("FilterBoundary", new Vector2(0, ImGui.GetTextLineHeight() + 10), true,
-                            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse))
-                            ImGui.TextUnformatted($"End of filters — {tab} below");
-                    }
-                    finally
-                    {
-                        ImGui.EndChild();
-                    }
-                }
-                finally
-                {
-                    ImGui.PopStyleVar();
-                }
-            }
-            finally
-            {
-                ImGui.PopStyleColor(2);
-            }
-            ImGui.Spacing();
+            if (filtersExpanded)
+                DrawMoreFilters(playerFilters, encounterFilter, canCountPlayers, compact, wide);
+            DrawActiveFilters(playerFilters, encounterFilter, canCountPlayers);
+            ImGui.Separator();
         }
 
-        private void DrawDutyFilters()
+        private void DrawActiveFilters(bool playerFilters, bool encounterFilter, bool canCountPlayers)
         {
-            DrawSectionHeading("Duties & dates");
-            ImGui.Separator();
-            ImGui.TextUnformatted("Duty name");
-            ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100);
-            ImGui.Spacing();
-
-            if (activity == Activity.Roulettes || activityDetail == null &&
-                activity is Activity.All or Activity.Standard or Activity.HighEnd or Activity.Pvp)
-                DrawDutyTypeFilter();
-            ImGui.TextUnformatted("Queue type");
-            ImGui.SetNextItemWidth(-1);
-            EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value =>
+            var first = true;
+            var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+            var compact = ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 28;
+            bool Remove(string text)
             {
-                queueFilter = value;
+                var label = text + "  x";
+                var style = ImGui.GetStyle();
+                var width = ImGui.CalcTextSize(label).X + 2 * style.FramePadding.X;
+                if (!first && ImGui.GetItemRectMax().X + style.ItemSpacing.X + width <= right)
+                    ImGui.SameLine();
+                first = false;
+                var clicked = ImGui.SmallButton(label);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Remove {text}");
+                return clicked;
+            }
+
+            void Choices(string label, HashSet<string> values, bool privateValues = false)
+            {
+                if (values.Count == 0) return;
+                if (values.Count > (compact ? 1 : 3) || privateValues)
+                {
+                    if (Remove($"{label} ({values.Count})")) values.Clear();
+                    return;
+                }
+                string? remove = null;
+                foreach (var value in values)
+                    if (Remove($"{label}: {value}")) remove = value;
+                if (remove != null) values.Remove(remove);
+            }
+
+            if (selectedTimeRange != 0 && Remove(selectedTimeRange == 4
+                ? $"{customStartDate:MMM d, yyyy} - {customEndDate:MMM d, yyyy}" : TimeRanges[selectedTimeRange]))
+            {
+                selectedTimeRange = 0;
+                dateInputs.Clear();
+            }
+            Choices("Your job", selectedOwnJobs);
+            if (queueFilter != AllQueues && Remove("Queue: " + queueFilter))
+            {
+                queueFilter = AllQueues;
                 partyFilter = null;
-            });
-            if (queueFilter == "Premade") DrawPremadeFilter();
-            ImGui.TextUnformatted("Your Job");
-            ImGui.SetNextItemWidth(-1);
+            }
+            if (partyFilter != null && Remove("Selected premade")) partyFilter = null;
+            if (selectedDutyTypes.Count > (compact ? 1 : 3))
+            {
+                if (Remove($"Duty types ({selectedDutyTypes.Count})"))
+                {
+                    selectedDutyTypes.Clear();
+                    selectedPvpModes.Clear();
+                }
+            }
+            else
+            {
+                string? removed = null;
+                foreach (var type in selectedDutyTypes)
+                {
+                    if (type == "PvP" && selectedPvpModes.Count != 0) continue;
+                    if (Remove(type)) removed = type;
+                }
+                if (removed != null) selectedDutyTypes.Remove(removed);
+            }
+            foreach (var (mode, label) in PvpModeOptions)
+                if (selectedPvpModes.Contains(mode) && Remove(label)) TogglePvpMode(mode);
+            if (!string.IsNullOrWhiteSpace(globalDutySearchText) && Remove(SearchLabel("Duty", globalDutySearchText)))
+                globalDutySearchText = "";
+            if (favoritesOnly && Remove("Favorites")) favoritesOnly = false;
+            if (!config.AnonymousMode && dutiesWithNotesOnly && Remove("Duty notes")) dutiesWithNotesOnly = false;
+            if (!playerFilters) return;
+            if (teammateFilter != AllTeammates && Remove(teammateFilter)) teammateFilter = AllTeammates;
+            if (!string.IsNullOrWhiteSpace(globalPlayerSearchText) && Remove(SearchLabel("Player", globalPlayerSearchText)))
+                globalPlayerSearchText = "";
+            if (!config.AnonymousMode && playersWithNotesOnly && Remove("Player notes")) playersWithNotesOnly = false;
+            Choices("Race", selectedPlayerRaces);
+            Choices("Gender", selectedPlayerGenders);
+            Choices("Job", selectedPlayerJobs);
+            Choices("Status", selectedPlayerStatuses);
+            Choices("World", selectedPlayerWorlds, config.AnonymousMode && config.AnonymousHideWorlds);
+            if (encounterFilter && minimumEncounters > 1 && Remove($"{minimumEncounters}+ encounters"))
+            {
+                minimumEncounters = 1;
+                pendingMinimumEncounters = null;
+            }
+            if (!canCountPlayers) return;
+            if (uniquePlayers && Remove("Unique players")) uniquePlayers = false;
+            if (excludeFrequentPlayers && Remove($"Exclude {excludeAt}+ encounters"))
+            {
+                excludeFrequentPlayers = false;
+                pendingExcludeAt = null;
+            }
+        }
+
+        private string SearchLabel(string field, string text)
+        {
+            if (config.AnonymousMode) return field + " search";
+            var value = text.Trim().Replace("##", "# ");
+            return field + ": " + (value.Length > 20 ? value[..20] + "..." : value);
+        }
+
+        private IEnumerable<string> OwnJobOptions()
+        {
+            foreach (var record in config.History.Records)
+                if (MatchesActivity(record)) yield return RecordedJob(record);
+        }
+
+        private void DrawOwnJobFilter(float width)
+        {
+            ImGui.SetNextItemWidth(width);
             ImGui.PushID("YourJob");
             try
             {
                 DrawGroupedFilter("Jobs", "All Jobs", "Roles", selectedOwnJobs, JobCatalog.Roles,
-                    config.History.Records.Where(MatchesActivity).Select(RecordedJob));
+                    OwnJobOptions(), emptyPreview: "Your Job");
             }
             finally { ImGui.PopID(); }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("The job you played, not the other players' jobs.");
+        }
 
-            ImGui.Checkbox("Favorites only", ref favoritesOnly);
-            ImGui.BeginDisabled(config.AnonymousMode);
-            try { ImGui.Checkbox("Has duty note", ref dutiesWithNotesOnly); }
-            finally { ImGui.EndDisabled(); }
-            if (config.AnonymousMode && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip("Duty notes are hidden in anonymous mode.");
-            ImGui.Spacing();
+        private void DrawQueueFilter(float width)
+        {
+            ImGui.SetNextItemWidth(width);
+            EditChoice("##QueueType", queueFilter, [AllQueues, "Solo", "Premade", "Unknown"], value =>
+            {
+                queueFilter = value;
+                partyFilter = null;
+                if (value == "Premade")
+                {
+                    filtersExpanded = true;
+                    showPlayerFilters = false;
+                }
+            });
+        }
 
-            ImGui.TextUnformatted("Date range");
-            ImGui.SetNextItemWidth(-1);
-            string[] timeRanges = ["All Time", "Last 7 Days", "Last 30 Days", "Last 90 Days", "Custom Range"];
-            ImGui.Combo("##GlobalTimeRange", ref selectedTimeRange, timeRanges, timeRanges.Length);
+        private void DrawMoreFilters(bool playerFilters, bool encounterFilter, bool canCountPlayers, bool compact, bool wide)
+        {
+            var split = playerFilters && !wide;
+            if (split)
+            {
+                if (ImGui.RadioButton("Duties", !showPlayerFilters)) showPlayerFilters = false;
+                ImGui.SameLine();
+                if (ImGui.RadioButton("Players", showPlayerFilters)) showPlayerFilters = true;
+            }
+            var playersOnly = split && showPlayerFilters;
+            var height = Math.Clamp(ImGui.GetContentRegionAvail().Y * .46f, ImGui.GetFrameHeight() * 4, ImGui.GetFrameHeight() * 12);
+            if (!playerFilters && wide && queueFilter != "Premade" && selectedTimeRange != 4)
+                height = Math.Min(height, ImGui.GetFrameHeightWithSpacing() * 6 + 20);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
+            try
+            {
+                if (!ImGui.BeginChild(playersOnly ? "PlayerFilterPanel" : "FilterPanel", new Vector2(0, height), true)) return;
+                var columns = playerFilters && wide ? 2 : 1;
+                if (!ImGui.BeginTable("FilterGroups", columns, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.BordersInnerV)) return;
+                try
+                {
+                    if (!playersOnly)
+                    {
+                        ImGui.TableNextColumn();
+                        if (!split) DrawFilterHeading("Duties");
+                        DrawDutyFilters(compact, wide);
+                        if (wide && playerFilters) DrawEncounterOptions(encounterFilter, canCountPlayers);
+                    }
+                    if (!playerFilters || (split && !playersOnly)) return;
+                    ImGui.TableNextColumn();
+                    if (!split) DrawFilterHeading("Players");
+                    DrawPlayerFilters();
+                    if (split) DrawEncounterOptions(encounterFilter, canCountPlayers);
+                }
+                finally { ImGui.EndTable(); }
+            }
+            finally
+            {
+                ImGui.EndChild();
+                ImGui.PopStyleVar();
+            }
+        }
+
+        private void DrawEncounterOptions(bool encounterFilter, bool canCountPlayers)
+        {
+            if (!encounterFilter && !canCountPlayers) return;
+            DrawFilterHeading("Encounters");
+            if (encounterFilter)
+            {
+                ImGui.TextUnformatted("Minimum encounters");
+                ImGui.SetNextItemWidth(-1);
+                DrawEncounterSlider("##MinimumEncounters", ref minimumEncounters, ref pendingMinimumEncounters, 1, 100, "%d");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Minimum matching completed duties per player, including runs without death counts.");
+            }
+            if (!canCountPlayers) return;
+            ImGui.Checkbox("Unique players", ref uniquePlayers);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Count each player once per group or month. Average each player's stats first.\nDuty totals and personal stats stay the same.");
+            ImGui.Checkbox("Exclude frequent players", ref excludeFrequentPlayers);
+            if (excludeFrequentPlayers)
+            {
+                ImGui.SetNextItemWidth(-1);
+                DrawEncounterSlider("##ExcludeAt", ref excludeAt, ref pendingExcludeAt, 2, 500, "%d+ encounters");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Counts all saved duties, even outside your date filters. Your own character is exempt.");
+            }
+        }
+
+        private static void DrawFilterHeading(string label)
+        {
+            DrawSectionHeading(label);
+            ImGui.Separator();
+        }
+
+        private void DrawDutyFilters(bool compact, bool wide)
+        {
+            if (compact) DrawOwnJobFilter(-1);
+            if (!wide) DrawQueueFilter(-1);
+            if (queueFilter == "Premade") DrawPremadeFilter();
             if (selectedTimeRange == 4)
             {
                 DrawFilterDate("Start date", ref customStartDate);
@@ -260,6 +351,22 @@ namespace Noumenon
                 if (customStartDate > customEndDate)
                     ImGui.TextWrapped("The start date can't be after the end date.");
             }
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100);
+            ImGui.Spacing();
+
+            if (activity == Activity.Roulettes || activityDetail == null &&
+                activity is Activity.All or Activity.Standard or Activity.HighEnd or Activity.Pvp)
+                DrawDutyTypeFilter();
+            ImGui.Checkbox("Favorites only", ref favoritesOnly);
+            if (ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize("Favorites only  Has duty note").X + ImGui.GetFrameHeight() * 3)
+                ImGui.SameLine();
+            ImGui.BeginDisabled(config.AnonymousMode);
+            try { ImGui.Checkbox("Has duty note", ref dutiesWithNotesOnly); }
+            finally { ImGui.EndDisabled(); }
+            if (config.AnonymousMode && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+                ImGui.SetTooltip("Duty notes are hidden in anonymous mode.");
+            ImGui.Spacing();
         }
 
         private static readonly (PvpMode Mode, string Label)[] PvpModeOptions =
@@ -384,13 +491,10 @@ namespace Noumenon
             ImGui.Spacing();
         }
 
-        private void DrawPlayerFilters(bool encounterFilter)
+        private void DrawPlayerFilters()
         {
-            DrawSectionHeading("Players");
-            ImGui.Separator();
-            ImGui.TextUnformatted(config.AnonymousMode ? "Player label" : "Player name, home world, or note");
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##GlobalPlayerSearch", config.AnonymousMode ? "Search player labels..." : "Search players or notes...", ref globalPlayerSearchText, 100);
+            ImGui.InputTextWithHint("##GlobalPlayerSearch", config.AnonymousMode ? "Search player labels..." : "Search players, worlds or notes...", ref globalPlayerSearchText, 100);
             ImGui.BeginDisabled(config.AnonymousMode);
             try { ImGui.Checkbox("Has player note", ref playersWithNotesOnly); }
             finally { ImGui.EndDisabled(); }
@@ -404,22 +508,6 @@ namespace Noumenon
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Only confirmed teammates count. Excluding them keeps players from unknown queues.");
             DrawPlayerAttributeFilters();
-
-            if (encounterFilter)
-            {
-                ImGui.TextUnformatted("Minimum encounters");
-                ImGui.SetNextItemWidth(-1);
-                DrawEncounterSlider("##MinimumEncounters", ref minimumEncounters, ref pendingMinimumEncounters, 1, 100, "%d");
-                ImGui.PushTextWrapPos();
-                try
-                {
-                    ImGui.TextDisabled("Set how many matching completed duties a player needs to appear in. Missing death counts still count toward encounters.");
-                }
-                finally
-                {
-                    ImGui.PopTextWrapPos();
-                }
-            }
         }
 
         private static void DrawSimpleFilter(

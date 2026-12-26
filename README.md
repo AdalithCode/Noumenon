@@ -68,7 +68,12 @@ Use **Columns** above a table to show or hide columns and drag names to reorder 
 Statistics tables share a layout. Changes carry over to Settings and other activities.
 Party Player Info has its own Columns button in Detailed view.
 
-Use the filters to narrow what's shown. Recent performance compares completed
+Pick a date range, your job or a queue type above the results. Open **Filters +**
+for more options. In smaller windows, switch between **Duties** and **Players**
+there. Click an active filter to remove it. **Clear all** clears filters across
+tabs and keeps the current activity.
+
+Recent performance compares completed
 runs entered from the start, using those same filters. Overall includes the recent
 runs too, and unknown death counts are excluded from the death average.
 
