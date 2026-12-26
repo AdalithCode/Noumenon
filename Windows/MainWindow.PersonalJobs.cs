@@ -5,7 +5,7 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private sealed record PersonalJobRow(string Job, int Runs, TimeSpan Time, int? Deaths, int KnownDeathRuns)
+    private sealed record PersonalJobRow(string Job, int Runs, TimeSpan Time, int? Deaths, int KnownDeathRuns, PvpStatistics Pvp)
     {
         public double? AverageDeaths => KnownDeathRuns == 0 ? null : (double?)Deaths / KnownDeathRuns;
     }
@@ -29,12 +29,14 @@ public partial class MainWindow
             {
                 var player = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName));
                 var job = RecordedJob(record);
-                return (Record: record, Job: job, Deaths: player == null ? (int?)null : EffectiveDeaths(record, player));
+                return (Record: record, Job: job, Player: player, Deaths: player == null ? (int?)null : EffectiveDeaths(record, player));
             });
         data.PersonalJobs = runs.GroupBy(run => run.Job)
             .Select(group => new PersonalJobRow(group.Key, group.Count(),
                 TimeSpan.FromTicks(group.Sum(run => run.Record.TimeInDuty.Ticks)),
-                TotalKnownDeaths(group.Select(run => run.Deaths)), group.Count(run => run.Deaths.HasValue)))
+                TotalKnownDeaths(group.Select(run => run.Deaths)), group.Count(run => run.Deaths.HasValue),
+                PveOnly ? new PvpStatistics() : BuildPvpStatistics(group.Where(run => run.Record.DutyType == "PvP" && run.Player != null)
+                    .Select(run => new PlayerEncounter { Record = run.Record, Player = run.Player! }))))
             .OrderByDescending(row => row.Runs).ThenBy(row => row.Job).ToList();
         return data.PersonalJobs;
     }
@@ -46,7 +48,9 @@ public partial class MainWindow
         var rows = SortTableRows(GetPersonalJobRows(data), row => column switch
         {
             0 => row.Job, 1 => row.Runs, 2 => row.Time, 3 => row.Deaths,
-            4 => row.AverageDeaths, 5 => row.KnownDeathRuns, _ => row.Job
+            4 => row.AverageDeaths, 5 => row.KnownDeathRuns,
+            >= 6 and <= 23 => PvpTableStatisticValue(row.Pvp, column - 6),
+            _ => row.Job
         }, ascending, row => row.Job);
         data.PersonalJobsSort = (column, ascending, rows);
         return rows;
@@ -64,7 +68,7 @@ public partial class MainWindow
         }
         var totalRuns = rows.Sum(row => row.Runs);
         var totalTime = TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks));
-        ImGui.TextWrapped($"{totalRuns} completed runs, {FormatMilestoneDuration(totalTime)} total. Deaths / run uses known runs.");
+        ImGui.TextWrapped($"{FormatDutyCount(totalRuns)} completed  ·  {FormatMilestoneDuration(totalTime)} total");
         ImGui.Spacing();
         if (!BeginConfiguredTable("Your Jobs", "personalJobStats", verticalScroll: true, fitRows: rows.Count)) return;
         try
@@ -86,6 +90,7 @@ public partial class MainWindow
                 DrawTableCell(3, row.Deaths?.ToString() ?? "-");
                 DrawTableCell(4, row.AverageDeaths?.ToString("F2") ?? "-");
                 DrawTableCell(5, row.KnownDeathRuns.ToString());
+                DrawPvpStatisticCells(6, row.Pvp);
             }
         }
         finally { EndStyledTable(); }

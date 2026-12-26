@@ -76,7 +76,8 @@ namespace Noumenon
             ["Your Jobs"] =
             [
                 new("job", "Job", Required: true), new("runs", "Runs"), new("time", "Time"),
-                new("deaths", "Deaths"), new("average", "Deaths / run"), new("known", "Known runs")
+                new("deaths", "Deaths"), new("average", "Deaths / run"), new("known", "Known runs"),
+                ..PvpStatisticColumns(averages: true)
             ],
             ["Statistics: Race"] = StatisticColumns("Race"),
             ["Statistics: Race and gender"] = StatisticColumns("Race"),
@@ -680,7 +681,7 @@ namespace Noumenon
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled(statistics ? "Changes apply to all Statistics tables. Drag names to reorder." :
+                ImGui.TextDisabled(statistics ? "Shared by Race, Gender, Job, Status, Home World and Datacenter. Drag to reorder." :
                     "Check to show. Drag names to reorder.");
             }
             finally { ImGui.PopTextWrapPos(); }
@@ -702,7 +703,7 @@ namespace Noumenon
                     {
                         ImGui.Spacing();
                         ImGui.Separator();
-                        ImGui.TextUnformatted(table == "PvP records" ? "Combat scores" : "PvP");
+                        ImGui.TextUnformatted(table == "PvP records" ? "Combat scores" : table is "Your Jobs" or "Duty Analysis" ? "Your PvP stats" : "PvP");
                     }
                     var count = SettingsChoiceColumns(choices.Select(index => ColumnChoiceLabel(table, columns[index], statistics) + " *"));
                     if (!ImGui.BeginTable(combat ? "CombatColumnChoices" : "GeneralColumnChoices", count, ImGuiTableFlags.SizingStretchSame)) continue;
