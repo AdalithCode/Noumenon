@@ -143,6 +143,8 @@ namespace Noumenon
                 if (dutyAnalysisCategory != "Queue Groups") DrawExcludedCount(data.ExcludedPlayers);
                 if (data.TotalRuns == 0)
                 {
+                    DrawSectionHeading("Stats by Duty");
+                    DrawColumnsButton("Duty Analysis");
                     DrawEmptyResults("No duties in this view.");
                     return;
                 }

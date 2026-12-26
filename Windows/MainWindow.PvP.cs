@@ -76,6 +76,9 @@ public partial class MainWindow
                 14 => PvpDamagePerMinute(record, player),
                 15 => PvpRatePerMinute(record, player.PvPDamageTaken),
                 16 => PvpRatePerMinute(record, player.PvPHealingDone),
+                17 => PvpRatePerMinute(record, player.PvPKills),
+                18 => PvpRatePerMinute(record, player.PvPScoreboardDeaths),
+                19 => PvpRatePerMinute(record, player.PvPAssists),
                 _ => DisplayPlayerName(player)
             }, ascending, player => DisplayPlayerName(player));
             specs.SpecsDirty = false;
@@ -100,6 +103,9 @@ public partial class MainWindow
                 DrawTableCell(14, PvpDamagePerMinute(record, player)?.ToString("N0") ?? "-");
                 DrawTableCell(15, PvpRatePerMinute(record, player.PvPDamageTaken)?.ToString("N0") ?? "-");
                 DrawTableCell(16, PvpRatePerMinute(record, player.PvPHealingDone)?.ToString("N0") ?? "-");
+                DrawTableCell(17, PvpRatePerMinute(record, player.PvPKills)?.ToString("N2") ?? "-");
+                DrawTableCell(18, PvpRatePerMinute(record, player.PvPScoreboardDeaths)?.ToString("N2") ?? "-");
+                DrawTableCell(19, PvpRatePerMinute(record, player.PvPAssists)?.ToString("N2") ?? "-");
             }
         }
         finally

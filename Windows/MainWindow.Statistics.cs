@@ -33,6 +33,9 @@ namespace Noumenon
                 DrawExcludedCount(data.ExcludedPlayers);
                 if (data.Records.Count == 0)
                 {
+                    var jobs = statisticsCategory == "Your Jobs";
+                    DrawSectionHeading(jobs ? "Your Jobs" : "Statistics");
+                    DrawColumnsButton(jobs ? "Your Jobs" : "Statistics");
                     DrawEmptyResults("No completed duties in this view.");
                     return;
                 }
@@ -194,7 +197,9 @@ namespace Noumenon
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.Spacing();
-            DrawPlayerStatisticTable(data, PlayerStatistic.RaceAndGender);
+            ImGui.PushID("RaceAndGender");
+            try { DrawPlayerStatisticTable(data, PlayerStatistic.RaceAndGender); }
+            finally { ImGui.PopID(); }
         }
 
         private void DrawPlayerStatisticTable(PlayerViewData data, PlayerStatistic statistic)
@@ -211,7 +216,7 @@ namespace Noumenon
                 _ => throw new ArgumentOutOfRangeException(nameof(statistic))
             };
             DrawSectionHeading(uniquePlayers ? title + " · Unique players" : title);
-            if (statistic != PlayerStatistic.RaceAndGender && !showComparison &&
+            if (!showComparison &&
                 (!statisticsOverTime || statistic == PlayerStatistic.Gender))
                 DrawColumnsButton("Statistics");
             ImGui.Spacing();

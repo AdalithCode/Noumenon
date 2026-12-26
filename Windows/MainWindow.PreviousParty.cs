@@ -233,11 +233,14 @@ public partial class MainWindow
         }
         finally { ImGui.EndChild(); }
     }
+    private bool PartySortVisible(int column) =>
+        (column < 8 || ShowPartyPvpColumns) && IsTableColumnVisible("Familiar Players", column);
+
     private List<PreviousPartyPlayer> GetOrderedPreviousPartyPlayers(List<PreviousPartyPlayer> players, string id)
     {
         if (!previousPartySort.TryGetValue(id, out var sort))
             return players;
-        if (sort.Column >= 8 && !config.ShowPartyPvpOptionsInPve && tracker?.ActiveContentTypeId != 6)
+        if (!PartySortVisible(sort.Column))
         {
             previousPartySort.Remove(id);
             return players;
@@ -279,7 +282,7 @@ public partial class MainWindow
             SetupConfiguredColumns("Familiar Players", scrollable: true, includePvp: includePvp);
             if (configuredTableId != null && previousPartySortTables.Add(configuredTableId))
             {
-                if (previousPartySort.TryGetValue(tableId, out var savedSort))
+                if (previousPartySort.TryGetValue(tableId, out var savedSort) && PartySortVisible(savedSort.Column))
                     ImGuiP.TableSetColumnSortDirection(configuredColumnPositions![savedSort.Column],
                         savedSort.Ascending ? ImGuiSortDirection.Ascending : ImGuiSortDirection.Descending, false);
                 else

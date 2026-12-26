@@ -25,7 +25,9 @@ namespace Noumenon
                 new("kills", "Kills"), new("deaths", "Deaths"), new("assists", "Assists"),
                 new("race", "Race"), new("gender", "Gender"), new("status", "Status", false),
                 new("result", "Result"), new("taken", "Damage taken"), new("healing", "Healing done"),
-                PvpDamagePerMinuteColumn("Damage / min"), ..PvpSupportRateColumns("Damage taken / min", "Healing / min")
+                PvpDamagePerMinuteColumn("Damage dealt / min"), ..PvpSupportRateColumns("Damage taken / min", "Healing / min"),
+                new("killsRate", "Kills / min", false), new("deathsRate", "Deaths / min", false),
+                new("assistsRate", "Assists / min", false)
             ],
             ["Records"] =
             [
@@ -107,7 +109,7 @@ namespace Noumenon
             _ => id
         };
 
-        private static bool IsRetiredPvpColumn(string id) => id is
+        private static bool IsRetiredPvpColumn(string table, string id) => table != "PvP records" && id is
             "pvpWins" or "pvpLosses" or "pvpFirst" or "pvpFirstRate" or
             "pvpSecond" or "pvpSecondRate" or "pvpThird" or "pvpThirdRate" or
             "pvpDamagePerMinute" or "pvpDamageTakenPerMinute" or "pvpHealingPerMinute";
@@ -217,9 +219,9 @@ namespace Noumenon
                 .ToDictionary(entry => entry.Id, entry => entry.index, StringComparer.Ordinal);
             var saved = config.TableColumnOrder != null && config.TableColumnOrder.TryGetValue(table, out var order)
                 ? order : null;
-            return OrderPvpCombatColumns(table, (saved ?? Enumerable.Empty<string>())
+            return (saved ?? Enumerable.Empty<string>())
                 .Where(id => id != null && byId.ContainsKey(id))
-                .Select(id => byId[id]).Concat(GetDefaultColumnOrder(table)).Distinct());
+                .Select(id => byId[id]).Concat(GetDefaultColumnOrder(table)).Distinct().ToArray();
         }
 
         private static int[] OrderPvpCombatColumns(string table, IEnumerable<int> indices)
@@ -240,9 +242,10 @@ namespace Noumenon
         {
             var columns = TableColumnOptions[table];
             if (table == "PvP records")
-                return OrderPvpCombatColumns(table, new[] { "name", "world", "job", "side", "damage", "pvpDamagePerMinute", "kills", "deaths", "assists",
-                    "taken", "pvpDamageTakenPerMinute", "healing", "pvpHealingPerMinute", "result", "race", "gender", "status" }
-                    .Select(id => Array.FindIndex(columns, column => column.Id == id)));
+                return new[] { "name", "world", "job", "side", "kills", "deaths", "assists", "damage", "taken", "healing",
+                    "result", "race", "gender", "status", "killsRate", "deathsRate", "assistsRate",
+                    "pvpDamagePerMinute", "pvpDamageTakenPerMinute", "pvpHealingPerMinute" }
+                    .Select(id => Array.FindIndex(columns, column => column.Id == id)).ToArray();
             var order = Enumerable.Range(0, columns.Length).ToList();
             if (table == "Duty Analysis")
             {
@@ -364,7 +367,7 @@ namespace Noumenon
         private bool IsColumnEnabled(string table, int index)
         {
             var column = TableColumnOptions[table][index];
-            if (IsRetiredPvpColumn(column.Id))
+            if (IsRetiredPvpColumn(table, column.Id))
                 return false;
             if (column.Required)
                 return true;
@@ -690,14 +693,17 @@ namespace Noumenon
             try
             {
                 var order = GetConfiguredColumnOrder(table)
-                    .Where(index => !IsRetiredPvpColumn(columns[index].Id) && columns[index].Id != "detail")
+                    .Where(index => !IsRetiredPvpColumn(table, columns[index].Id) && columns[index].Id != "detail")
                     .Where(index => !contextual || ColumnFitsActivity(table, index))
                     .Where(index => includePvp || PvpColumnRank(table, columns[index].Id) < 0)
-                    .OrderBy(index => PvpColumnRank(table, columns[index].Id) < 0 ? 0 : 1)
-                    .ThenBy(index => PvpColumnRank(table, columns[index].Id)).ToArray();
+                    .ToArray();
+                // Keep the picker in table order, including when a score was dragged between general columns.
+                var split = Array.FindIndex(order, index => PvpColumnRank(table, columns[index].Id) >= 0);
+                if (split < 0 || order.Skip(split).Any(index => PvpColumnRank(table, columns[index].Id) < 0))
+                    split = order.Length;
                 foreach (var combat in new[] { false, true })
                 {
-                    var choices = order.Where(index => (PvpColumnRank(table, columns[index].Id) >= 0) == combat).ToArray();
+                    var choices = combat ? order[split..] : order[..split];
                     if (choices.Length == 0) continue;
                     if (combat)
                     {
