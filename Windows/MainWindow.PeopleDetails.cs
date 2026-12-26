@@ -32,8 +32,11 @@ public partial class MainWindow
         return selectedPeopleRow;
     }
 
+    private bool PeopleDetailsHidden => filtersExpanded || config.PeopleDetailsCollapsed;
+
     private void SetPeopleDetailsCollapsed(bool collapsed)
     {
+        if (!collapsed) filtersExpanded = false;
         if (config.PeopleDetailsCollapsed == collapsed) return;
         config.PeopleDetailsCollapsed = collapsed;
         config.Save();
@@ -42,7 +45,7 @@ public partial class MainWindow
     private void DrawPeopleLayout(PlayerViewData data, uint tableScope)
     {
         var height = Math.Max(1, ImGui.GetContentRegionAvail().Y);
-        if (config.PeopleDetailsCollapsed)
+        if (PeopleDetailsHidden)
         {
             DrawPeopleList(data, height, tableScope);
             return;

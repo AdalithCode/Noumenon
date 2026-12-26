@@ -165,14 +165,14 @@ namespace Noumenon
             DrawColumnsButton("People", alignRight: false);
             if (people.Count > 0)
             {
-                var toggle = config.PeopleDetailsCollapsed ? "Show details" : "Hide details";
+                var toggle = PeopleDetailsHidden ? "Show details" : "Hide details";
                 ImGui.SameLine();
                 var buttonWidth = ImGui.CalcTextSize(toggle).X + ImGui.GetStyle().FramePadding.X * 2;
                 if (ImGui.GetContentRegionAvail().X < buttonWidth)
                     ImGui.NewLine();
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, ImGui.GetContentRegionAvail().X - buttonWidth));
-                if (ImGui.SmallButton(toggle)) SetPeopleDetailsCollapsed(!config.PeopleDetailsCollapsed);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("You can also double-click a player's name to hide or show details.");
+                if (ImGui.SmallButton(toggle)) SetPeopleDetailsCollapsed(!PeopleDetailsHidden);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(filtersExpanded ? "Close filters and show the selected player." : "You can also double-click a player's name to hide or show details.");
             }
             ImGui.Spacing();
             if (people.Count == 0)
@@ -258,7 +258,7 @@ namespace Noumenon
                                         var samePlayer = selectedPeopleName == player.Name && selectedPeopleWorld == player.World;
                                         SelectPeopleRow(player);
                                         if (samePlayer && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
-                                            SetPeopleDetailsCollapsed(!config.PeopleDetailsCollapsed);
+                                            SetPeopleDetailsCollapsed(!PeopleDetailsHidden);
                                         else if (!samePlayer)
                                             SetPeopleDetailsCollapsed(false);
                                     }
