@@ -594,30 +594,188 @@ namespace Noumenon
         private void DrawDutyFacts(DutyRecord run, bool inProgress, TimeSpan duration)
         {
             var state = inProgress ? "In progress" : run.Completed ? "Completed" : "Incomplete";
-            DrawSectionHeading(state + "  ·  " + FormatDuration(duration));
-            if (ImGui.CalcTextSize(run.DutyName).X > ImGui.GetContentRegionAvail().X - ImGui.GetFontSize() * 10)
-                DrawDashboardText(run.DutyName);
+            ImGui.PushTextWrapPos();
+            try { DrawSectionHeading(run.DutyName); }
+            finally { ImGui.PopTextWrapPos(); }
             DrawDashboardText($"{DutyClassification.DisplayType(run)}  ·  {run.PlayerJob}  ·  {run.Timestamp:yyyy-MM-dd HH:mm:ss}");
             ImGui.Spacing();
-
-            var pairs = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 36 ? 2 : 1;
-            if (!ImGui.BeginTable("DutyFacts", pairs, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.RowBg)) return;
+            var columns = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 34 ? 4 : 2;
+            if (!ImGui.BeginTable("DutyFacts", columns, ImGuiTableFlags.SizingStretchSame)) return;
             try
             {
-                void Fact(string text)
+                static void Fact(string label, string value)
                 {
                     ImGui.TableNextColumn();
-                    DrawDashboardText(text);
+                    ImGui.PushTextWrapPos();
+                    try { ImGui.TextDisabled(label); }
+                    finally { ImGui.PopTextWrapPos(); }
+                    DrawDashboardText(value);
                 }
-                Fact($"Queue: {QueueDescription(run)}");
-                Fact($"Joined in progress: {(run.JoinedInProgress ? "Yes" : "No")}");
-                Fact(run.DutyType == "PvP"
-                    ? $"Team result: {PvpResultLabel(run, run.PvPPlacement)}"
-                    : $"Wipes: {run.WipeCount}");
-                Fact($"{EncounterTargetLabel} count: {GetDutyPlayerCounts(run).TargetPlayers}");
+                Fact("Status", state);
+                Fact("Duration", FormatDuration(duration));
+                if (run.DutyType == "PvP") Fact("Result", PvpResultLabel(run, run.PvPPlacement));
+                else Fact("Wipes", run.WipeCount.ToString());
+                Fact(EncounterTargetLabel, GetDutyPlayerCounts(run).TargetPlayers.ToString());
             }
             finally { ImGui.EndTable(); }
+            ImGui.Spacing();
         }
+
+        private void DrawRunInfo(DutyRecord r, bool inProgress, TimeSpan duration)
+        {
+            DrawSectionHeading("Queue");
+            ImGui.TextWrapped(QueueDescription(r));
+            DrawQueueDetails(r);
+            if (DutySettingsLabel(r) is { } settings) ImGui.TextWrapped(settings);
+            if (r.PremadeCount is > 0)
+            {
+                var matched = r.Party.Where(p => p.QueuedTogether).Select(p => DisplayPlayerName(p)).ToArray();
+                if (matched.Length > 0) ImGui.TextWrapped($"Queued with: {string.Join(", ", matched)}");
+                if (matched.Length < r.PremadeCount)
+                    ImGui.TextDisabled($"Identified {matched.Length} of {r.PremadeCount} queued teammates.");
+            }
+
+            ImGui.Spacing();
+            DrawSectionHeading("Entry");
+            ImGui.TextWrapped(r.JoinedInProgress ? "Joined in progress" : "From the start");
+            if (r.TimeBeforeJoining() is { } before)
+            {
+                ImGui.TextUnformatted($"Before you joined: {FormatDuration(before)}");
+                if (r.Completed || inProgress)
+                    ImGui.TextUnformatted($"Total duty time: {FormatDuration(before + duration)}");
+            }
+        }
+
+        private void DrawDutyRoster(DutyRecord r, TimeSpan duration)
+        {
+            if (r.PvPRosterComplete == true)
+            {
+                ImGui.PushTextWrapPos();
+                try
+                {
+                    ImGui.TextDisabled(r.TrackPvpEnemies
+                        ? "PvP Tracker roster imported. Some character details may be unknown."
+                        : "PvP Tracker teammate roster imported. Opposing members weren't tracked for this duty.");
+                }
+                finally
+                {
+                    ImGui.PopTextWrapPos();
+                }
+            }
+            ImGui.Spacing();
+
+            if (r.DutyType == "PvP")
+            {
+                DrawPvpRecords(r);
+            }
+            else if (r.Party.Count > 0)
+            {
+                var localPlayerName =
+                    objectTable.LocalPlayer?.Name.TextValue;
+
+                var partyWidth = ImGui.GetFontSize() * 44;
+                var scroll = ImGui.GetContentRegionAvail().X < partyWidth;
+                if (BeginStyledTable(
+                        "partyDetail",
+                        7,
+                        ImGuiTableFlags.Borders |
+                        ImGuiTableFlags.RowBg |
+                        ImGuiTableFlags.Resizable |
+                        ImGuiTableFlags.SizingStretchProp |
+                        ImGuiTableFlags.Sortable | (scroll ? ImGuiTableFlags.ScrollX : ImGuiTableFlags.None),
+                        scroll ? new Vector2(0, FittedTableHeight("partyDetail", r.Party.Count, true)) : default,
+                        scroll ? partyWidth : 0))
+                {
+                    try
+                    {
+                        if (scroll) ImGui.TableSetupScrollFreeze(1, 0);
+                        ImGui.TableSetupColumn("Name");
+                        ImGui.TableSetupColumn("World");
+                        ImGui.TableSetupColumn("Job");
+                        ImGui.TableSetupColumn("Race");
+                        ImGui.TableSetupColumn("Gender");
+                        ImGui.TableSetupColumn("Status");
+                        ImGui.TableSetupColumn("Deaths");
+
+                        ImGui.TableHeadersRow();
+
+                        var sortSpecs = ImGui.TableGetSortSpecs();
+                        var sortedParty = SortPartyMembers(r,
+                            sortSpecs.SpecsCount > 0 ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : -1,
+                            sortSpecs.SpecsCount == 0 || sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending);
+                        if (config.AnonymousMode && sortSpecs.SpecsCount > 0 &&
+                            ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) == 0)
+                            sortedParty = SortTableRows(sortedParty, member => DisplayPlayerName(member),
+                                sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending, member => DisplayPlayerName(member));
+                        if (sortSpecs.SpecsCount > 0)
+                            sortSpecs.SpecsDirty = false;
+
+                        foreach (var member in sortedParty)
+                        {
+                            ImGui.TableNextRow();
+
+                            ImGui.TableSetColumnIndex(0);
+
+                            if (IsRecordingPlayer(r, member, localPlayerName))
+                            {
+                                ImGui.TextUnformatted(
+                                    $"{DisplayPlayerName(member)} (You)");
+                            }
+                            else
+                            {
+                                ImGui.TextUnformatted(DisplayPlayerName(member) + (member.QueuedTogether ? " (Premade)" : ""));
+                            }
+                            if (member.RosterMilliseconds is long ms && ImGui.IsItemHovered())
+                            {
+                                var time = TimeSpan.FromMilliseconds(Math.Min(ms, duration.TotalMilliseconds));
+                                var share = duration > TimeSpan.Zero
+                                    ? $" ({Math.Min(1, ms / duration.TotalMilliseconds):P0} of your run)" : "";
+                                ImGui.SetTooltip($"Time on roster: {FormatDuration(time)}{share}");
+                            }
+
+                            ImGui.TableSetColumnIndex(1);
+                            ImGui.TextUnformatted(DisplayPlayerWorld(member.World));
+
+                            ImGui.TableSetColumnIndex(2);
+                            ImGui.TextUnformatted(member.Job);
+
+                            ImGui.TableSetColumnIndex(3);
+                            ImGui.TextUnformatted(member.Race);
+
+                            ImGui.TableSetColumnIndex(4);
+                            ImGui.TextUnformatted(member.Gender);
+
+                            ImGui.TableSetColumnIndex(5);
+                            ImGui.TextUnformatted(GetPlayerStatus(member));
+
+                            ImGui.TableSetColumnIndex(6);
+
+                            if (IsRecordingPlayer(r, member, localPlayerName) &&
+                                !config.IncludeSelfInStatistics)
+                            {
+                                ImGui.TextUnformatted("-");
+                            }
+                            else
+                            {
+                                ImGui.TextUnformatted(
+                                    EffectiveDeaths(r, member)?.ToString() ?? "-");
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        EndStyledTable();
+                    }
+                }
+            }
+            else
+            {
+                ImGui.TextDisabled(
+                    "No party details were recorded for this run.");
+            }
+        }
+
+        private DutyRecord? lastDetailsDuty;
 
         private void DrawDetailWindow()
         {
@@ -630,7 +788,7 @@ namespace Noumenon
             if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
 
             ImGui.SetNextWindowSize(
-                new Vector2(600, 450),
+                new Vector2(720, 460),
                 ImGuiCond.FirstUseEver);
 
             var isOpen = showDetailWindow;
@@ -638,180 +796,50 @@ namespace Noumenon
             try
             {
                 if (ImGui.Begin(
-                        $"Duty Details - {r.DutyName}###DutyDetails",
+                        "Duty Details###DutyDetails",
                         ref isOpen))
                 {
                     DrawDutyFacts(r, inProgress, duration);
                     if (!inProgress) DrawRecordDataWarnings(r);
-                    DrawQueueDetails(r);
-                    if (DutySettingsLabel(r) is { } settings) ImGui.TextWrapped(settings);
-                    if (r.PremadeCount is > 0)
+                    if (!ImGui.BeginTabBar("DutySections")) return;
+                    try
                     {
-                        var matched = r.Party.Where(p => p.QueuedTogether).Select(p => DisplayPlayerName(p)).ToArray();
-                        if (matched.Length > 0) ImGui.TextWrapped($"Queued with: {string.Join(", ", matched)}");
-                        if (matched.Length < r.PremadeCount)
-                            ImGui.TextDisabled($"Identified {matched.Length} of {r.PremadeCount} queued teammates.");
-                    }
-
-                    if (r.TimeBeforeJoining() is { } before)
-                    {
-                        ImGui.TextUnformatted($"Before you joined: {FormatDuration(before)}");
-                        if (r.Completed || inProgress)
-                            ImGui.TextUnformatted($"Total duty time: {FormatDuration(before + duration)}");
-                    }
-                    ImGui.Spacing();
-                    ImGui.Separator();
-                    ImGui.Spacing();
-                    DrawSectionHeading(r.DutyType == "PvP" ? $"PvP Records ({r.Party.Count})" : $"Party ({r.Party.Count})");
-                    if (r.PvPRosterComplete == true)
-                    {
-                        ImGui.PushTextWrapPos();
-                        try
+                        var pvp = r.DutyType == "PvP";
+                        var roster = pvp ? "Scoreboard" : "Party";
+                        var reset = lastDetailsDuty != r || ImGui.IsWindowAppearing();
+                        lastDetailsDuty = r;
+                        if (ImGui.BeginTabItem($"{roster} ({r.Party.Count})###DutyRoster", reset ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None))
                         {
-                            ImGui.TextDisabled(r.TrackPvpEnemies
-                                ? "PvP Tracker roster imported. Some character details may be unknown."
-                                : "PvP Tracker teammate roster imported. Opposing members weren't tracked for this duty.");
+                            try { DrawDutyRoster(r, duration); }
+                            finally { ImGui.EndTabItem(); }
                         }
-                        finally
+                        if (!pvp && ImGui.BeginTabItem("Deaths"))
                         {
-                            ImGui.PopTextWrapPos();
+                            try { DrawDeathTimeline(r); }
+                            finally { ImGui.EndTabItem(); }
                         }
-                    }
-                    ImGui.Spacing();
-
-                    if (r.DutyType == "PvP")
-                    {
-                        DrawPvpRecords(r);
-                    }
-                    else if (r.Party.Count > 0)
-                    {
-                        var localPlayerName =
-                            objectTable.LocalPlayer?.Name.TextValue;
-
-                        var partyWidth = ImGui.GetFontSize() * 44;
-                        var scroll = ImGui.GetContentRegionAvail().X < partyWidth;
-                        if (BeginStyledTable(
-                                "partyDetail",
-                                7,
-                                ImGuiTableFlags.Borders |
-                                ImGuiTableFlags.RowBg |
-                                ImGuiTableFlags.Resizable |
-                                ImGuiTableFlags.SizingStretchProp |
-                                ImGuiTableFlags.Sortable | (scroll ? ImGuiTableFlags.ScrollX : ImGuiTableFlags.None),
-                                scroll ? new Vector2(0, FittedTableHeight("partyDetail", r.Party.Count, true)) : default,
-                                scroll ? partyWidth : 0))
+                        if (ImGui.BeginTabItem("Run Info"))
+                        {
+                            try { DrawRunInfo(r, inProgress, duration); }
+                            finally { ImGui.EndTabItem(); }
+                        }
+                        if (!config.AnonymousMode && ImGui.BeginTabItem(string.IsNullOrWhiteSpace(r.Note) ? "Notes###DutyMemo" : "Notes *###DutyMemo"))
                         {
                             try
                             {
-                                if (scroll) ImGui.TableSetupScrollFreeze(1, 0);
-                                ImGui.TableSetupColumn("Name");
-                                ImGui.TableSetupColumn("World");
-                                ImGui.TableSetupColumn("Job");
-                                ImGui.TableSetupColumn("Race");
-                                ImGui.TableSetupColumn("Gender");
-                                ImGui.TableSetupColumn("Status");
-                                ImGui.TableSetupColumn("Deaths");
-
-                                ImGui.TableHeadersRow();
-
-                                var sortSpecs = ImGui.TableGetSortSpecs();
-                                var sortedParty = SortPartyMembers(r,
-                                    sortSpecs.SpecsCount > 0 ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : -1,
-                                    sortSpecs.SpecsCount == 0 || sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending);
-                                if (config.AnonymousMode && sortSpecs.SpecsCount > 0 &&
-                                    ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) == 0)
-                                    sortedParty = SortTableRows(sortedParty, member => DisplayPlayerName(member),
-                                        sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending, member => DisplayPlayerName(member));
-                                if (sortSpecs.SpecsCount > 0)
-                                    sortSpecs.SpecsDirty = false;
-
-                                foreach (var member in sortedParty)
+                                if (inProgress) ImGui.TextWrapped("You can add notes after the duty ends.");
+                                else if (ImGui.SmallButton(string.IsNullOrWhiteSpace(r.Note) ? "Add note" : "Edit note"))
                                 {
-                                    ImGui.TableNextRow();
-
-                                    ImGui.TableSetColumnIndex(0);
-
-                                    if (IsRecordingPlayer(r, member, localPlayerName))
-                                    {
-                                        ImGui.TextUnformatted(
-                                            $"{DisplayPlayerName(member)} (You)");
-                                    }
-                                    else
-                                    {
-                                        ImGui.TextUnformatted(DisplayPlayerName(member) + (member.QueuedTogether ? " (Premade)" : ""));
-                                    }
-                                    if (member.RosterMilliseconds is long ms && ImGui.IsItemHovered())
-                                    {
-                                        var time = TimeSpan.FromMilliseconds(Math.Min(ms, duration.TotalMilliseconds));
-                                        var share = duration > TimeSpan.Zero
-                                            ? $" ({Math.Min(1, ms / duration.TotalMilliseconds):P0} of your run)" : "";
-                                        ImGui.SetTooltip($"Time on roster: {FormatDuration(time)}{share}");
-                                    }
-
-                                    ImGui.TableSetColumnIndex(1);
-                                    ImGui.TextUnformatted(DisplayPlayerWorld(member.World));
-
-                                    ImGui.TableSetColumnIndex(2);
-                                    ImGui.TextUnformatted(member.Job);
-
-                                    ImGui.TableSetColumnIndex(3);
-                                    ImGui.TextUnformatted(member.Race);
-
-                                    ImGui.TableSetColumnIndex(4);
-                                    ImGui.TextUnformatted(member.Gender);
-
-                                    ImGui.TableSetColumnIndex(5);
-                                    ImGui.TextUnformatted(GetPlayerStatus(member));
-
-                                    ImGui.TableSetColumnIndex(6);
-
-                                    if (IsRecordingPlayer(r, member, localPlayerName) &&
-                                        !config.IncludeSelfInStatistics)
-                                    {
-                                        ImGui.TextUnformatted("-");
-                                    }
-                                    else
-                                    {
-                                        ImGui.TextUnformatted(
-                                            EffectiveDeaths(r, member)?.ToString() ?? "-");
-                                    }
+                                    noteRecord = r;
+                                    noteDraft = r.Note ?? string.Empty;
+                                    showNoteWindow = true;
                                 }
+                                if (!string.IsNullOrWhiteSpace(r.Note)) ImGui.TextWrapped(r.Note);
                             }
-                            finally
-                            {
-                                EndStyledTable();
-                            }
+                            finally { ImGui.EndTabItem(); }
                         }
                     }
-                    else
-                    {
-                        ImGui.TextDisabled(
-                            "No party details were recorded for this run.");
-                    }
-
-                    ImGui.Spacing();
-                    ImGui.Separator();
-                    ImGui.Spacing();
-
-                    DrawDeathTimeline(r);
-
-                    if (inProgress) ImGui.TextDisabled("Notes can be edited after the duty ends.");
-                    else if (config.AnonymousMode) ImGui.TextDisabled("Notes hidden in Anonymous mode.");
-                    else
-                    {
-                        if (ImGuiComponents.IconButton("EditDutyNote", FontAwesomeIcon.Edit))
-                        {
-                            noteRecord = r;
-                            noteDraft = r.Note ?? string.Empty;
-                            showNoteWindow = true;
-                        }
-
-                        if (ImGui.IsItemHovered())
-                            ImGui.SetTooltip("Edit note");
-
-                        ImGui.SameLine();
-                        ImGui.TextWrapped($"Notes: {r.Note}");
-                    }
+                    finally { ImGui.EndTabBar(); }
                 }
             }
             finally

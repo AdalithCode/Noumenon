@@ -36,7 +36,7 @@ public partial class MainWindow
         var teammates = record.Party.Count(player => player.PvPIsEnemy == false);
         var enemies = record.Party.Count(player => player.PvPIsEnemy == true);
         var unknown = record.Party.Count - teammates - enemies;
-        ImGui.Text($"Teammates: {teammates}    Enemies: {enemies}    Side unknown: {unknown}");
+        ImGui.TextWrapped($"Allies {teammates}  ·  Enemies {enemies}" + (unknown > 0 ? $"  ·  Unknown {unknown}" : ""));
         DrawColumnsButton("PvP records");
         ImGui.PushTextWrapPos();
         try
@@ -53,7 +53,7 @@ public partial class MainWindow
             return;
         }
         var rowHeight = ImGui.GetTextLineHeight() + TableCellVerticalPadding * 2;
-        var availableHeight = Math.Max(rowHeight * 3, ImGui.GetContentRegionAvail().Y - ImGui.GetTextLineHeightWithSpacing() * 5);
+        var availableHeight = Math.Max(rowHeight * 3, ImGui.GetContentRegionAvail().Y - ImGui.GetTextLineHeightWithSpacing());
         if (!BeginConfiguredTable("PvP records", "pvpPlayerDetailV2", height: availableHeight,
                 verticalScroll: true, fitRows: Math.Min(record.Party.Count, 12)))
             return;

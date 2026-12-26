@@ -18,10 +18,17 @@ public partial class MainWindow
 
     private void DrawDeathTimeline(DutyRecord record)
     {
-        if (record.DutyType == "PvP" || !ImGui.CollapsingHeader("Deaths##DutyTimeline"))
+        if (record.DutyType == "PvP")
             return;
 
-        ImGui.TextWrapped("Pulls follow continuous observed combat. Pull time starts at combat entry; All deaths uses duty time.");
+        if (record.Pulls.Count == 0 && record.DeathTimestamps.Count == 0)
+        {
+            ImGui.TextWrapped(record.DeathTimestampsRecorded
+                ? "No deaths or pulls recorded."
+                : "No timestamps for this run. Check Party for recorded death totals.");
+            return;
+        }
+        ImGui.TextWrapped("Pull times start at combat. All Deaths uses time since entry.");
         if (!record.DeathTimestampsRecorded)
             ImGui.TextWrapped("Timestamps weren't recorded from the start of this duty. Older death totals are still kept.");
 
