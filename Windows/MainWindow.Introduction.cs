@@ -47,7 +47,7 @@ public partial class MainWindow
             ImGui.Spacing();
             ImGui.TextWrapped("Overview: Look through your milestones and streaks, along with your personal PvP totals and best matches.");
             ImGui.Spacing();
-            ImGui.TextWrapped("Statistics, Duty Analysis, Overview, and Settings use categories. Pick one on the left to switch views. In a smaller window, those buttons move to the top.");
+            ImGui.TextWrapped("Overview, Statistics, and Duty Analysis use categories. Pick one on the left to switch views. In a smaller window, those buttons move to the top.");
             ImGui.Spacing();
             ImGui.TextWrapped("Use the filters to narrow what's shown in a tab. Your recording choices are set separately in Settings.");
             ImGui.Spacing();
@@ -63,7 +63,7 @@ public partial class MainWindow
             DrawSectionHeading("Player name changes");
             ImGui.Spacing();
             DrawPlayerTrackStatus();
-            ImGui.TextWrapped("Import name changes under Settings → Player Tracking.");
+            ImGui.TextWrapped("Import name changes under Settings → Integrations.");
             ImGui.Spacing();
             ImGui.TextWrapped("Use /noumenon or /nom to open this window. /lastduty opens your latest recorded duty.");
             ImGui.Spacing();

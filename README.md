@@ -61,20 +61,22 @@ the timer, your job, player count, wipes, and known deaths. Click it to see the
 players and details recorded so far. These update during the duty; editing
 becomes available after it ends.
 
-Statistics, Duty Analysis, Overview, and Settings show one category at a time.
+Overview, Statistics, and Duty Analysis show one category at a time.
 Pick one on the left; in smaller windows, the category buttons move to the top.
 
 Use the filters to narrow what's shown. Recent performance compares completed
 runs entered from the start, using those same filters. Overall includes the recent
 runs too, and unknown death counts are excluded from the death average.
 
-Open **Settings** at the top right. This is where you choose what gets recorded, including Trust/Duty Support
+Open **Settings** at the top right. Search for a setting or pick a category. Use the dropdown in smaller windows.
+**Activities** lets you favorite or hide Home cards. **Integrations** has both plugin links and PlayerTrack imports.
+Under **Duty Recording**, choose what gets recorded, including Trust/Duty Support
 runs, alliance members, and PvP opponents. Explorer Mode isn't recorded. You can
 also choose your columns, reorder them, pick your milestones, set
 up the duty timer, and change the theme or colors.
 
 The introduction appears once. Read it again under **Settings → Help**, where
-you'll also find the repository and issue-report links.
+you'll also find the repository, issue-report links and Reset all settings.
 
 ## Party Player Info
 
@@ -96,7 +98,7 @@ home worlds beside players too. Group statistics still use the original records.
 
 Notes and record editing are hidden while Anonymous mode is on. Your local history
 and backups keep the real names. New CSV exports are anonymized automatically in
-this mode; **Anonymize CSV exports** under History & exports also works on its own.
+this mode; **Anonymize CSV exports** under History & Exports also works on its own.
 
 ## PvP
 
@@ -119,7 +121,7 @@ you don't know blank.
 Optional [PlayerTrack](https://github.com/Infiziert90/PlayerTrack) support uses its
 name and home world history to connect players to their new names. Enable
 PlayerTrack, then use **Import PlayerTrack name changes** under
-**Settings → Player Tracking**. Import again to pick up changes it learns later.
+**Settings → Integrations**. Import again to pick up changes it learns later.
 Saved imports keep working if PlayerTrack is disabled.
 
 ## Screenshots
@@ -140,14 +142,14 @@ Saved imports keep working if PlayerTrack is disabled.
 ## History and updates
 
 History is stored locally. Backups, restore, CSV export, and **Clear all records**
-are under **Settings → History & exports**. Clearing records keeps your current
+are under **Settings → History & Exports**. Clearing records keeps your current
 duty, settings, CSV exports, and older backup/recovery copies.
 
 <details>
 <summary>Going back to Beta.15 after installing Beta.16</summary>
 
 If you updated directly from Beta.15, Noumenon saved a copy of your history
-before the update. Save another backup in **Settings → History & exports**
+before the update. Save another backup in **Settings → History & Exports**
 before switching back so you can keep your newer runs too.
 
 After reinstalling Beta.15, choose Restore on the history error screen and
@@ -161,7 +163,7 @@ when you return to Beta.16.
 <summary>Going back to Beta.14 after installing Beta.15</summary>
 
 Beta.14 can't read the newer history database. Before switching back, make a
-backup in **Settings → History & exports** and keep it somewhere safe.
+backup in **Settings → History & Exports** and keep it somewhere safe.
 After installing Beta.14, use the restore option on the history load error
 screen and choose the automatic `history-before-v20-*.sqlite` backup.
 It only includes runs saved before the update. Keep the newer backup for

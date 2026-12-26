@@ -276,36 +276,41 @@ public partial class MainWindow
         if (!ImGui.BeginPopup("EditHome")) return;
         try
         {
-            ImGui.TextDisabled("Favorites come first.");
-            ImGui.TextDisabled("Hidden cards stay in the menu.");
-            if (!ImGui.BeginTable("Preferences", 3, ImGuiTableFlags.SizingFixedFit)) return;
-            try
-            {
-                ImGui.TableSetupColumn("Activity");
-                ImGui.TableSetupColumn("Favorite");
-                ImGui.TableSetupColumn("Hide");
-                ImGui.TableHeadersRow();
-                foreach (var group in HomeActivities)
-                {
-                    if (group == Activity.All) continue;
-                    var key = group.ToString();
-                    var favorite = config.FavoriteActivities.Contains(key);
-                    var hidden = config.HiddenActivities.Contains(key);
-                    ImGui.TableNextColumn();
-                    ImGui.AlignTextToFramePadding();
-                    ImGui.TextUnformatted(ActivityNames[(int)group]);
-                    ImGui.TableNextColumn();
-                    if (ImGui.Checkbox("##Favorite" + key, ref favorite))
-                        SetHomePreference(group, favorite, false);
-                    ImGui.TableNextColumn();
-                    if (ImGui.Checkbox("##Hidden" + key, ref hidden))
-                        SetHomePreference(group, false, hidden);
-                }
-            }
-            finally { ImGui.EndTable(); }
+            DrawHomeCardOptions();
             if (ImGui.Button("Done")) ImGui.CloseCurrentPopup();
         }
         finally { ImGui.EndPopup(); }
+    }
+
+    private void DrawHomeCardOptions()
+    {
+        ImGui.TextDisabled("Favorites come first.");
+        ImGui.TextDisabled("Hidden cards stay in the menu.");
+        if (!ImGui.BeginTable("Preferences", 3, ImGuiTableFlags.SizingFixedFit)) return;
+        try
+        {
+            ImGui.TableSetupColumn("Activity");
+            ImGui.TableSetupColumn("Favorite");
+            ImGui.TableSetupColumn("Hide");
+            ImGui.TableHeadersRow();
+            foreach (var group in HomeActivities)
+            {
+                if (group == Activity.All) continue;
+                var key = group.ToString();
+                var favorite = config.FavoriteActivities.Contains(key);
+                var hidden = config.HiddenActivities.Contains(key);
+                ImGui.TableNextColumn();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted(ActivityNames[(int)group]);
+                ImGui.TableNextColumn();
+                if (ImGui.Checkbox("##Favorite" + key, ref favorite))
+                    SetHomePreference(group, favorite, false);
+                ImGui.TableNextColumn();
+                if (ImGui.Checkbox("##Hidden" + key, ref hidden))
+                    SetHomePreference(group, false, hidden);
+            }
+        }
+        finally { ImGui.EndTable(); }
     }
 
     private void DrawActivityHome()

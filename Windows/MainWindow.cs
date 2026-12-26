@@ -354,13 +354,7 @@ namespace Noumenon
 
             if (openDutyHistory) showActivityHome = false;
             if (showSettings)
-            {
-                if (ImGui.Button("Back")) showSettings = false;
-                ImGui.SameLine();
-                ImGui.AlignTextToFramePadding();
-                DrawSectionHeading("Settings");
                 DrawSettingsTab();
-            }
             else
             {
                 DrawActivityBar();
