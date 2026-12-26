@@ -493,7 +493,10 @@ namespace Noumenon
 
         private int settingsTableIndex;
         private static readonly string[] TableSettingsOrder =
-            ["PvP records", "Records", "People", "Statistics", "Your Jobs", "Duty Analysis"];
+            ["PvP records", "Records", "People", "Statistics", "Your Jobs", "Duty Analysis", "Familiar Players"];
+
+        private static readonly string[] TableDisplayNames = TableSettingsOrder
+            .Select(name => name == "Familiar Players" ? "Party Player Info" : name).ToArray();
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {
@@ -639,7 +642,7 @@ namespace Noumenon
             if (fixedSection == null)
             {
                 ImGui.SetNextItemWidth(inlineReset ? available - resetWidth - ImGui.GetStyle().ItemSpacing.X : available);
-                if (ImGui.Combo("##ColumnSettingsTable", ref settingsTableIndex, TableSettingsOrder, TableSettingsOrder.Length))
+                if (ImGui.Combo("##ColumnSettingsTable", ref settingsTableIndex, TableDisplayNames, TableDisplayNames.Length))
                 {
                     draggedColumnTable = null;
                     draggedColumnId = null;

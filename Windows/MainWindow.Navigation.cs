@@ -111,7 +111,6 @@ public partial class MainWindow
         "Player tracking" => "Player Tracking",
         "Party player info" => "Party Player Info",
         "Duty timer" => "Duty Timer",
-        "Table columns" => "Table Columns",
         "History & exports" => "History & Exports",
         "PvP results" => "PvP Results",
         "Duty records" => "Duty Records",

@@ -5,7 +5,6 @@ namespace Noumenon
 {
     public partial class MainWindow
     {
-        private bool? milestoneExpansion;
         private bool openResetSettingsConfirmation;
         private bool appearanceSettingsDirty;
         private readonly Stack<Vector4> settingsSectionBounds = new();
@@ -27,8 +26,6 @@ namespace Noumenon
             ("Tracking", "Party player info", "party player information include new familiar players chat notification auto open roster detailed default view new players pvp columns duty types"),
             ("Tracking", "Duty timer", "show timer display visibility show duty types dungeons trials raids pvp"),
             ("Display", "Activities", "home cards favorite favourite hide hidden pin roulettes high end pvp standard pve deep variant criterion"),
-            ("Display", "Table columns", "tables columns order rearrange reset records people statistics jobs duty analysis pvp damage taken dealt kills assists winrate deaths healing done"),
-            ("Display", "Milestones", "overview summary today records streaks personal bests show hide"),
             ("Display", "Appearance", "theme colors colours colorblind friendly custom background opacity transparency performance statistics sample size colorblind accessible orange pink dark white"),
             ("Manage", "Privacy", "anonymous mode anonymize hide home worlds names screenshots"),
             ("Manage", "Integrations", "plugins pvp tracker pvpstats playertrack player track import name changes home world links repository"),
@@ -170,8 +167,6 @@ namespace Noumenon
                 case "Integrations": DrawIntegrations(); break;
                 case "Privacy": DrawPrivacySettings(); break;
                 case "Appearance": DrawAppearanceSettings(); break;
-                case "Table columns": DrawTableColumnSettings(); break;
-                case "Milestones": DrawMilestoneCustomization(); break;
                 case "History & exports": DrawHistorySettings(); break;
                 case "Help": DrawHelpSettings(); break;
             }
@@ -327,9 +322,6 @@ namespace Noumenon
             ImGui.Spacing();
             DrawDutyTypeOptions(SettingsContentTypes, config.PartyInfoContentTypeIds,
                 "PartyInfoDutyTypes", "PartyInfo");
-            ImGui.Spacing();
-            DrawSettingsGroupHeading("Detailed View Columns");
-            DrawTableColumnSettings("Familiar Players");
         }
 
         private void DrawDutyTimerSettings()
@@ -505,7 +497,6 @@ namespace Noumenon
             dutyAnalysisCategory = null;
             settingsCategory = null;
             ClearSettingsSearch();
-            milestoneExpansion = false;
         }
 
         private void DrawHistorySettings()
@@ -894,79 +885,5 @@ namespace Noumenon
             }
             ImGui.Spacing();
         }
-
-        private void DrawMilestoneCustomization()
-        {
-            if (ImGui.SmallButton("Collapse groups")) milestoneExpansion = false;
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Expand groups")) milestoneExpansion = true;
-            ImGui.Spacing();
-            config.HiddenMilestones ??= new();
-            RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue, forSettings: true);
-
-            var changed = false;
-            if (ImGui.Button("Show all milestones") && config.HiddenMilestones.Count > 0)
-            {
-                config.HiddenMilestones.Clear();
-                changed = true;
-            }
-            ImGui.Separator();
-
-            if (milestoneSections.Count == 0)
-                ImGui.TextWrapped("Complete a duty to see its milestone options.");
-            foreach (var section in milestoneSections)
-            {
-                ImGui.PushID(section.Title);
-                try
-                {
-                    if (milestoneExpansion.HasValue)
-                        ImGui.SetNextItemOpen(milestoneExpansion.Value, ImGuiCond.Always);
-                    if (ImGui.TreeNodeEx(MilestoneTitle(section.Title), ImGuiTreeNodeFlags.SpanAvailWidth))
-                    {
-                        BeginSettingsOutline();
-                        try
-                        {
-                            foreach (var row in section.Rows)
-                            {
-                                var key = MilestoneKey(section.Title, row.Label);
-                                var visible = !config.HiddenMilestones.Contains(key);
-                                var toggled = false;
-                                var pvpDisabled = BeginPvpControl(section.Title is "PvP player stats" or "Your PvP results" || row.Label.Contains("(PvP)", StringComparison.Ordinal));
-                                try
-                                {
-                                    toggled = ImGui.Checkbox($"{EncounterMilestoneLabel(row.Label)}##{row.Label}", ref visible);
-                                }
-                                finally
-                                {
-                                    EndPvpControl(pvpDisabled);
-                                }
-                                if (!toggled)
-                                    continue;
-                                if (visible)
-                                    config.HiddenMilestones.Remove(key);
-                                else
-                                    config.HiddenMilestones.Add(key);
-                                changed = true;
-                            }
-                        }
-                        finally
-                        {
-                            EndSettingsOutline();
-                            ImGui.TreePop();
-                            ImGui.Spacing();
-                        }
-                    }
-                }
-                finally
-                {
-                    ImGui.PopID();
-                }
-            }
-            milestoneExpansion = null;
-
-            if (changed)
-                config.Save();
-        }
-
     }
 }

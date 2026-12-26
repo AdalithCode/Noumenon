@@ -54,7 +54,7 @@ and your settings still cover your whole history.
 - **Overview:** milestones, streaks, and your lifetime PvP totals and personal bests.
   **Today** shows saved runs started today in your local time: duty counts, time,
   your deaths, players met, and PvP results. New players have no earlier encounter
-  in your saved history. Choose which rows to show under **Settings → Milestones → Today**.
+  in your saved history. Choose which rows to show under **Overview → Customize → Milestones → Today**.
 
 While you're recording a duty, **Records** shows an **In progress** strip with
 the timer, your job, player count, wipes, and known deaths. Click it to see the
@@ -65,7 +65,8 @@ Overview, Statistics, and Duty Analysis show one category at a time.
 Pick one on the left or use the dropdown at the top in smaller windows.
 
 Use **Columns** above a table to show or hide columns and drag names to reorder them.
-Statistics tables share a layout. Changes carry over to Settings and other activities.
+Statistics tables share a layout across activities. If a table isn't visible yet,
+use **Overview → Customize → Table Columns**.
 Party Player Info has its own Columns button in Detailed view.
 
 Open **Filters** next to **Settings**. The number shows how many filter
@@ -81,8 +82,7 @@ Open **Settings** at the top right. Search for a setting or pick a category. Use
 **Activities** lets you favorite or hide Home cards. **Integrations** has both plugin links and PlayerTrack imports.
 Under **Duty Recording**, choose what gets recorded, including Trust/Duty Support
 runs, alliance members, and PvP opponents. Explorer Mode isn't recorded. You can
-also choose your columns, reorder them, pick your milestones, set
-up the duty timer, and change the theme or colors.
+also set up the duty timer and change the theme or colors.
 
 The introduction appears once. Read it again under **Settings → Help**, where
 you'll also find the repository, issue-report links and Reset all settings.
@@ -117,7 +117,7 @@ anything, and PvE still works.
 
 Frontline, Crystalline Conflict, and Rival Wings are supported. Player details
 show teammates and opponents, scores, and results, including 1st/2nd/3rd in
-Frontline. Choose the PvP columns you want in Settings, including damage, kills,
+Frontline. Choose **Columns** above the scoreboard for the PvP stats you want, including damage, kills,
 assists, deaths, damage taken, healing, and per-minute values.
 
 Results can take a few minutes to appear. If a record is marked with a red **[!]**,

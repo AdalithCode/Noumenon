@@ -123,9 +123,112 @@ namespace Noumenon
             _ => GeneralCards
         };
 
+        private bool customizingOverview;
+        private bool? milestoneExpansion;
+
+        private void DrawOverviewOptions()
+        {
+            ImGui.TextWrapped("Changes apply across activities.");
+            if (!ImGui.BeginTabBar("OverviewOptions")) return;
+            try
+            {
+                if (ImGui.BeginTabItem("Milestones"))
+                {
+                    try { DrawMilestoneCustomization(); }
+                    finally { ImGui.EndTabItem(); }
+                }
+                if (ImGui.BeginTabItem("Table Columns"))
+                {
+                    try { DrawTableColumnSettings(); }
+                    finally { ImGui.EndTabItem(); }
+                }
+            }
+            finally { ImGui.EndTabBar(); }
+        }
+
+        private void DrawMilestoneCustomization()
+        {
+            if (ImGui.SmallButton("Collapse groups")) milestoneExpansion = false;
+            if (ImGui.GetContentRegionAvail().X > ImGui.GetItemRectSize().X + ImGui.CalcTextSize("Expand groups").X + ImGui.GetFrameHeight()) ImGui.SameLine();
+            if (ImGui.SmallButton("Expand groups")) milestoneExpansion = true;
+            ImGui.Spacing();
+            config.HiddenMilestones ??= new();
+            RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue, forSettings: true);
+
+            var changed = false;
+            if (ImGui.Button("Show all milestones") && config.HiddenMilestones.Count > 0)
+            {
+                config.HiddenMilestones.Clear();
+                changed = true;
+            }
+            ImGui.Separator();
+
+            if (milestoneSections.Count == 0)
+                ImGui.TextWrapped("Complete a duty to see its milestone options.");
+            foreach (var section in milestoneSections)
+            {
+                ImGui.PushID(section.Title);
+                try
+                {
+                    if (milestoneExpansion.HasValue)
+                        ImGui.SetNextItemOpen(milestoneExpansion.Value, ImGuiCond.Always);
+                    if (ImGui.TreeNodeEx(MilestoneTitle(section.Title), ImGuiTreeNodeFlags.SpanAvailWidth))
+                    {
+                        BeginSettingsOutline();
+                        try
+                        {
+                            foreach (var row in section.Rows)
+                            {
+                                var key = MilestoneKey(section.Title, row.Label);
+                                var visible = !config.HiddenMilestones.Contains(key);
+                                var toggled = false;
+                                var pvpDisabled = BeginPvpControl(section.Title is "PvP player stats" or "Your PvP results" || row.Label.Contains("(PvP)", StringComparison.Ordinal));
+                                try
+                                {
+                                    toggled = ImGui.Checkbox($"{EncounterMilestoneLabel(row.Label)}##{row.Label}", ref visible);
+                                }
+                                finally
+                                {
+                                    EndPvpControl(pvpDisabled);
+                                }
+                                if (!toggled)
+                                    continue;
+                                if (visible)
+                                    config.HiddenMilestones.Remove(key);
+                                else
+                                    config.HiddenMilestones.Add(key);
+                                changed = true;
+                            }
+                        }
+                        finally
+                        {
+                            EndSettingsOutline();
+                            ImGui.TreePop();
+                            ImGui.Spacing();
+                        }
+                    }
+                }
+                finally
+                {
+                    ImGui.PopID();
+                }
+            }
+            milestoneExpansion = null;
+
+            if (changed)
+                config.Save();
+        }
+
         private void DrawSummaryTab()
         {
             config.HiddenMilestones ??= new();
+            if (ImGui.SmallButton(customizingOverview ? "Done" : "Customize"))
+                customizingOverview = !customizingOverview;
+            if (customizingOverview)
+            {
+                DrawOverviewOptions();
+                return;
+            }
             RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue);
             try
             {
@@ -140,7 +243,7 @@ namespace Noumenon
                 {
                     if (!hasCards)
                         ImGui.TextWrapped(milestoneSections.Count == 0 ? "No completed duties with these filters." :
-                            "No milestones selected. Choose which ones to show in Settings.");
+                            "Choose Customize to show milestones.");
                     return;
                 }
                 if (!categories.Any(section => section.Title == summaryCategory))
