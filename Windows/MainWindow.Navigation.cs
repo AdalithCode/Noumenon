@@ -107,7 +107,6 @@ public partial class MainWindow
         "Home world" => "Home World",
         "Duty types" => "Duty Types",
         "By duty" => "By Duty",
-        "Duty recording" => "Duty Recording",
         "Player tracking" => "Player Tracking",
         "Party player info" => "Party Player Info",
         "Duty timer" => "Duty Timer",

@@ -502,7 +502,7 @@ namespace Noumenon.DutyTracking
                 rosterTimer.Include(self);
             foreach (var member in partyList)
                 ObserveRosterMember(member);
-            if (config.TrackAllianceMembers && partyList.IsAlliance)
+            if (partyList.IsAlliance)
                 for (var i = 0; i < AllianceSlotCount; i++)
                     if (GetAllianceMember(i) is { } member)
                         ObserveRosterMember(member);
@@ -549,7 +549,7 @@ namespace Noumenon.DutyTracking
                 ProcessPartyMember(member);
             }
 
-            if (config.TrackAllianceMembers && partyList.IsAlliance)
+            if (partyList.IsAlliance)
             {
                 for (int i = 0; i < AllianceSlotCount; i++)
                 {
@@ -762,7 +762,7 @@ namespace Noumenon.DutyTracking
                 UpdatePlayerDeath(name, world, member.GameObject.IsDead);
             }
 
-            if (config.TrackAllianceMembers && partyList.IsAlliance)
+            if (partyList.IsAlliance)
             {
                 for (int i = 0; i < AllianceSlotCount; i++)
                 {

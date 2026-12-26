@@ -127,7 +127,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
         var partyContentIds = members.Select(member => member.ContentId).ToHashSet();
         var alliancePlayers = new Dictionary<(string Name, string World), bool>();
         var jobs = new Dictionary<(string Name, string World), (uint Id, string Name)>();
-        if (config.TrackAllianceMembers && partyList.IsAlliance)
+        if (partyList.IsAlliance)
         {
             for (var slot = 0; slot < DutyTrackerService.AllianceSlotCount; slot++)
             {

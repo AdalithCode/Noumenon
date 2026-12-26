@@ -80,8 +80,8 @@ runs entered from the start, using those same filters. Overall includes the rece
 runs too, and unknown death counts are excluded from the death average.
 
 Open **Settings** at the top right. Search for a setting or pick a category. Use the dropdown in smaller windows.
-**Activities** lets you favorite or hide Home cards. **Integrations** has both plugin links and PlayerTrack imports.
-Recording covers all supported duty types, including Trust and Duty Support.
+Use **Edit Home** to favorite or hide activity cards. **Integrations** has both plugin links, PlayerTrack imports and the option to record PvP opponents.
+Recording includes alliance members and all supported duty types, including Trust and Duty Support.
 Explorer Mode is skipped. Filters only change what you see. You can still choose
 which duties show the timer and Party Player Info.
 

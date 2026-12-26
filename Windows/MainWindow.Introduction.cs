@@ -29,7 +29,7 @@ public partial class MainWindow
             ImGui.TextWrapped("Recording is on by default. Double-click the indicator in Records or use Settings to turn it off.");
             if (!config.RecordDuties)
                 ImGui.TextWrapped("You currently have recording turned off.");
-            ImGui.TextWrapped("All supported duties are included, even Trust and Duty Support runs. Explorer Mode is skipped. You can also track alliance members and opposing PvP players.");
+            ImGui.TextWrapped("All supported duties are included, even Trust and Duty Support runs. Explorer Mode is skipped. Alliance members are included automatically.");
             ImGui.Spacing();
             ImGui.Separator();
             DrawSectionHeading("Home");

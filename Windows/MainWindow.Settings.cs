@@ -22,14 +22,12 @@ namespace Noumenon
         private string settingsSearch = "";
         private static readonly (string Group, string Title, string Keywords)[] SettingsPages =
         [
-            ("Tracking", "Duty recording", "record duties track opposing members trust duty support npc types pvp tracker opponents enemies alliance raids dungeons trials guildhests"),
-            ("Tracking", "Player tracking", "track alliance members include yourself self statistics race people most observed recently seen encounter target gender drought"),
+            ("Tracking", "Player tracking", "record duties recording trust duty support include yourself self statistics race people most observed recently seen encounter target gender drought"),
             ("Tracking", "Party player info", "party player information include new familiar players chat notification auto open roster detailed default view new players pvp columns duty types"),
             ("Tracking", "Duty timer", "show timer display visibility show duty types dungeons trials raids pvp"),
-            ("Display", "Activities", "home cards favorite favourite hide hidden pin roulettes high end pvp standard pve deep variant criterion"),
             ("Display", "Appearance", "theme colors colours colorblind friendly custom background opacity transparency performance statistics sample size colorblind accessible orange pink dark white"),
             ("Manage", "Privacy", "anonymous mode anonymize hide home worlds names screenshots"),
-            ("Manage", "Integrations", "plugins pvp tracker pvpstats playertrack player track import name changes home world links repository"),
+            ("Manage", "Integrations", "opponents enemies opposing members plugins pvp tracker pvpstats playertrack player track import name changes home world links repository"),
             ("Manage", "History & exports", "data database create restore backup folder export csv anonymize clear delete all records"),
             ("Manage", "Help", "introduction tutorial repository github issues bugs reset all settings defaults restore defaults")
         ];
@@ -148,11 +146,9 @@ namespace Noumenon
         {
             switch (title)
             {
-                case "Duty recording": DrawDutyRecordingSettings(); break;
                 case "Player tracking": DrawPlayerTrackingSettings(); break;
                 case "Party player info": DrawPartyPlayerInfoSettings(); break;
                 case "Duty timer": DrawDutyTimerSettings(); break;
-                case "Activities": DrawHomeCardOptions(); break;
                 case "Integrations": DrawIntegrations(); break;
                 case "Privacy": DrawPrivacySettings(); break;
                 case "Appearance": DrawAppearanceSettings(); break;
@@ -174,34 +170,12 @@ namespace Noumenon
             try
             {
                 ImGui.TextDisabled(
-                    "Records all supported duties, including Trust and Duty Support. Explorer Mode is skipped. Double-click the recording indicator in Records to switch it on or off.");
+                    "Includes alliance members, Trust and Duty Support. Explorer Mode is skipped.");
             }
             finally
             {
                 ImGui.PopTextWrapPos();
             }
-
-            ImGui.Spacing();
-            DrawSettingsGroupHeading("PvP");
-            DrawIntegrationStatus("PvpStatsStatus", "PvP Tracker", tracker.PvpTrackingAvailable);
-            ImGui.TextWrapped(tracker.PvpTrackingAvailable
-                ? "PvP Tracker supplies match results and player scores."
-                : "To record PvP, enable PvP Tracker. See Integrations for the install link.");
-            var enemyTrackingDisabled = BeginPvpControl();
-            try
-            {
-                var trackEnemies = config.TrackPvpEnemies;
-                if (DrawSettingsCheckbox("Track opposing members in PvP matches", ref trackEnemies))
-                {
-                    config.TrackPvpEnemies = trackEnemies;
-                    config.Save();
-                }
-            }
-            finally
-            {
-                EndPvpControl(enemyTrackingDisabled);
-            }
-            ImGui.TextDisabled("New matches only.");
 
         }
 
@@ -210,6 +184,8 @@ namespace Noumenon
 
         private void DrawPlayerTrackingSettings()
         {
+            DrawDutyRecordingSettings();
+            ImGui.Spacing();
             bool includeSelf = config.IncludeSelfInStatistics;
 
             if (DrawSettingsCheckbox(
@@ -221,16 +197,6 @@ namespace Noumenon
             }
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Your data is still recorded when this is off. It just won't be included in statistics.");
-
-            bool trackAlliance = config.TrackAllianceMembers;
-
-            if (ImGui.Checkbox(
-                "Track alliance members",
-                ref trackAlliance))
-            {
-                config.TrackAllianceMembers = trackAlliance;
-                config.Save();
-            }
 
             ImGui.Spacing();
             var raceDisplay = config.UseMostRecentPlayerRace ? 1 : 0;
@@ -314,6 +280,21 @@ namespace Noumenon
         private void DrawIntegrations()
         {
             DrawPvpStatsStatus();
+            var enemyTrackingDisabled = BeginPvpControl();
+            try
+            {
+                var trackEnemies = config.TrackPvpEnemies;
+                if (DrawSettingsCheckbox("Track opposing members in PvP matches", ref trackEnemies))
+                {
+                    config.TrackPvpEnemies = trackEnemies;
+                    config.Save();
+                }
+            }
+            finally
+            {
+                EndPvpControl(enemyTrackingDisabled);
+            }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Applies to new matches.");
             ImGui.Separator();
             ImGui.Spacing();
             var playerTrackAvailable = PlayerTrackImporter?.Available == true;
