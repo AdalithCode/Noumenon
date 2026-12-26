@@ -71,6 +71,29 @@ public partial class MainWindow
         return selected!;
     }
 
+    private static int DrawViewPicker(string id, string[] choices, int selected)
+    {
+        var style = ImGui.GetStyle();
+        var width = style.ItemSpacing.X * (choices.Length - 1);
+        foreach (var choice in choices)
+            width += ImGui.CalcTextSize(choice).X + ImGui.GetFrameHeight() + style.ItemInnerSpacing.X;
+        if (width > ImGui.GetContentRegionAvail().X)
+        {
+            ImGui.SetNextItemWidth(-1);
+            ImGui.Combo("##" + id, ref selected, choices, choices.Length);
+            return selected;
+        }
+
+        ImGui.PushID(id);
+        for (var i = 0; i < choices.Length; i++)
+        {
+            if (i > 0) ImGui.SameLine();
+            if (ImGui.RadioButton(choices[i], selected == i)) selected = i;
+        }
+        ImGui.PopID();
+        return selected;
+    }
+
     private static string CategoryDisplayLabel(string text) => text switch
     {
         "Home world" => "Home World",

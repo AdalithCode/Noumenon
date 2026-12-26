@@ -112,7 +112,9 @@ namespace Noumenon
         }
 
         private string? dutyAnalysisCategory;
-        private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Queue Groups", "Time Investment", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
+        private static readonly string[] HeatmapChoices = ["Duty Count", "Average Duration", "PvP Win Rate"];
+        private static readonly string[] PveHeatmapChoices = HeatmapChoices[..2];
+        private static readonly string[] DutyAnalysisCategories = ["Overview", "By duty", "Duty types", "Queue Groups", "Activity", "Calendar", "Time Investment", "Clear Times", "Clear Time Trends", "Wipes Before Clear"];
 
         private static readonly string[] PvpAnalysisCategories = DutyAnalysisCategories
             .Where(title => title is not ("Clear Times" or "Clear Time Trends" or "Wipes Before Clear")).ToArray();
@@ -422,20 +424,9 @@ namespace Noumenon
             ImGui.Separator();
 
             var heatmapMetric = PveOnly && selectedHeatmapMetric == 2 ? 0 : selectedHeatmapMetric;
-            var heatmapMetrics = new[]
-            {
-                "Duty Count",
-                "Average Duration",
-                "PvP Winrate"
-            };
-
-            ImGui.SetNextItemWidth(200);
-            if (ImGui.Combo(
-                "Metric##Heatmap",
-                ref heatmapMetric,
-                heatmapMetrics,
-                PveOnly ? 2 : heatmapMetrics.Length))
-                selectedHeatmapMetric = heatmapMetric;
+            ImGui.Spacing();
+            var metric = DrawViewPicker("Heatmap", PveOnly ? PveHeatmapChoices : HeatmapChoices, heatmapMetric);
+            if (metric != heatmapMetric) selectedHeatmapMetric = heatmapMetric = metric;
             ImGui.Spacing();
 
             if (heatmapMetric == 2)
@@ -707,7 +698,7 @@ namespace Noumenon
             data.PvpBaseline ??= BuildPvpStatistics(data.AllRuns.Where(r => r.Completed && r.DutyType == "PvP")
                 .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(e => e.Player != null)
                 .Select(e => new PlayerEncounter { Record = e.Run, Player = e.Player! }));
-            DrawSectionHeading("Stats by duty");
+            DrawSectionHeading("Stats by Duty");
             DrawColumnsButton("Duty Analysis");
             ImGui.PushTextWrapPos();
             try

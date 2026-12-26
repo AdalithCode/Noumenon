@@ -7,6 +7,8 @@ namespace Noumenon
 {
     public partial class MainWindow
     {
+        private static readonly string[] PlayerViews = ["Table", "Compare", "Over Time"];
+        private static readonly string[] GenderViews = ["Table", "Compare"];
         private string? statisticsCategory;
         private static readonly string[] StatisticsCategories =
             ["Overview", "Your Jobs", "Party Composition", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
@@ -210,33 +212,28 @@ namespace Noumenon
             };
             DrawSectionHeading(uniquePlayers ? title + " · Unique players" : title);
             ImGui.Spacing();
-            if (statistic is not (PlayerStatistic.Gender or PlayerStatistic.RaceAndGender))
-            {
-                if (ImGui.Checkbox("Over time", ref statisticsOverTime) && statisticsOverTime)
-                    showComparison = false;
-            }
             if (statistic != PlayerStatistic.RaceAndGender)
             {
-                if (statistic != PlayerStatistic.Gender && ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize("Over time    Compare").X + ImGui.GetFrameHeight() * 3)
-                    ImGui.SameLine();
-                if (ImGui.Checkbox("Compare", ref showComparison) && showComparison)
-                    statisticsOverTime = false;
-                if (showComparison)
+                var monthly = statistic != PlayerStatistic.Gender;
+                var current = showComparison ? 1 : monthly && statisticsOverTime ? 2 : 0;
+                var view = DrawViewPicker("PlayerView", monthly ? PlayerViews : GenderViews, current);
+                if (view != current)
+                {
+                    showComparison = view == 1;
+                    statisticsOverTime = view == 2;
+                }
+                if (view == 1)
                 {
                     DrawComparison(data, statistic, label);
                     return;
                 }
-            }
-            if (statistic is not (PlayerStatistic.Gender or PlayerStatistic.RaceAndGender))
-            {
-                if (statisticsOverTime)
+                if (view == 2)
                 {
                     DrawMonthlyPlayers(data, statistic);
                     return;
                 }
-            }
-            if (statistic != PlayerStatistic.RaceAndGender)
                 DrawColumnsButton("Statistics");
+            }
             var rows = GetPlayerStatistics(data, statistic);
             if (rows.Count == 0)
             {

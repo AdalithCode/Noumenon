@@ -214,9 +214,9 @@ public partial class MainWindow
             data.Comparisons[key] = rows = CompareGroups(data, statistic);
         ImGui.TextWrapped(ComparisonMetric switch
         {
-            Metric.Deaths => "1× = all-time deaths expected for this duty, role and time played. Excludes alliance raids.",
-            Metric.Wins => "1× = all-time win rate for the map and role. Only first place counts as a win.",
-            _ => "1× = all-time rate per minute for the map and role. Missing scores are skipped."
+            Metric.Deaths => "1× is the expected death count for the duty, role and time played. Higher means more deaths. Alliance raids are excluded.",
+            Metric.Wins => "1× is your recorded average win rate for the map and role. Only first place counts as a win.",
+            _ => "1× is your recorded average per minute for the map and role. Missing scores are skipped."
         });
         if (rows.Count == 0)
         {
