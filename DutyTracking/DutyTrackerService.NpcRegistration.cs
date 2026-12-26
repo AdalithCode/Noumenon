@@ -37,7 +37,7 @@ public partial class DutyTrackerService
         // Both menus send action 14 before zoning, followed by -2 as the menu closes.
         if (values[0].Int == -2) return;
         npcRegistration = null;
-        if (values[0].Int != 14 || !config.RecordNpcDuties) return;
+        if (values[0].Int != 14) return;
         var agent = (AgentDawnInterface*)args.Agent.Address;
         if (agent == null) return;
         var duty = dataManager.GetExcelSheet<DawnContent>().GetRowOrDefault(agent->SelectedContentId)?.Content.RowId;

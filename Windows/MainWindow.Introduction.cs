@@ -29,7 +29,7 @@ public partial class MainWindow
             ImGui.TextWrapped("Recording is on by default and stays on unless you turn it off in Settings.");
             if (!config.RecordDuties)
                 ImGui.TextWrapped("You currently have recording turned off.");
-            ImGui.TextWrapped("In Settings, choose which duty types to record, whether to record Trust and Duty Support runs, and whether to track alliance members or opposing PvP players.");
+            ImGui.TextWrapped("Choose which duty types to record in Settings. Trust and Duty Support runs are included. You can also track alliance members and opposing PvP players.");
             ImGui.Spacing();
             ImGui.Separator();
             DrawSectionHeading("Home");

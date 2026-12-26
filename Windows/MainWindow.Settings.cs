@@ -193,14 +193,8 @@ namespace Noumenon
             }
 
             ImGui.Spacing();
-            var recordNpcDuties = config.RecordNpcDuties;
-            if (DrawSettingsCheckbox("Record Trust and Duty Support runs", ref recordNpcDuties))
-            {
-                config.RecordNpcDuties = recordNpcDuties;
-                config.Save();
-            }
-            ImGui.Spacing();
             DrawSettingsGroupHeading("Duty types");
+            ImGui.TextWrapped("Includes Trust and Duty Support runs. Explorer Mode is skipped.");
             ImGui.Spacing();
             DrawDutyTypeOptions(SettingsContentTypes, timer: false);
             ImGui.Spacing();

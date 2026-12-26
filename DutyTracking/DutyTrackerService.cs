@@ -23,7 +23,6 @@ namespace Noumenon.DutyTracking
         private readonly Func<bool> pvpStatsEnabled;
         private readonly Func<uint, DutyRecordingMode> readDutyMode;
         private bool currentStartedThisSession;
-        private bool recordCurrentNpcDuty;
         private static readonly TimeSpan InitialPartyRefreshPeriod = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan InitialPartyRefreshInterval = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan PartyRefreshInterval = TimeSpan.FromSeconds(30);
@@ -132,7 +131,7 @@ namespace Noumenon.DutyTracking
                 var sameRecorder = IsRecordedByCurrentPlayer(current);
                 if (sameRecorder && cfc != null && current.MatchesDuty(dutyId, cfc.Value.Name.ExtractText()))
                 {
-                    if (IsExcludedMode(mode, recordCurrentNpcDuty))
+                    if (IsExcludedMode(mode))
                     {
                         StopExcludedDuty();
                         return;
@@ -148,7 +147,7 @@ namespace Noumenon.DutyTracking
                     FinalizeInterruptedDuty();
             }
 
-            if (cfc == null || !Armed || IsExcludedMode(mode, config.RecordNpcDuties) ||
+            if (cfc == null || !Armed || IsExcludedMode(mode) ||
                 !config.TrackedContentTypeIds.Contains(cfc.Value.ContentType.RowId))
                 return;
 
@@ -214,11 +213,10 @@ namespace Noumenon.DutyTracking
                 current = pending;
                 pendingRestoreNeeded = false;
                 currentStartedThisSession = false;
-                recordCurrentNpcDuty = config.RecordNpcDuties;
                 InterruptPullAtCheckpoint();
             }
             if (current != null && deathTrackingTerritory == clientState.TerritoryType && CanCheckDutyState() &&
-                IsExcludedMode(readDutyMode(clientState.TerritoryType), recordCurrentNpcDuty))
+                IsExcludedMode(readDutyMode(clientState.TerritoryType)))
             {
                 StopExcludedDuty();
                 return;
@@ -275,7 +273,7 @@ namespace Noumenon.DutyTracking
             var mode = readDutyMode(clientState.TerritoryType);
             if (mode == DutyRecordingMode.Unavailable)
                 return;
-            if (IsExcludedMode(mode, recordCurrentNpcDuty))
+            if (IsExcludedMode(mode))
             {
                 StopExcludedDuty();
                 return;
@@ -333,7 +331,6 @@ namespace Noumenon.DutyTracking
 
             pendingRestoreNeeded = false;
             currentStartedThisSession = false;
-            recordCurrentNpcDuty = config.RecordNpcDuties;
             joinStatusFromPop = false;
             current = config.History.PendingDuty;
             if (current == null)
@@ -343,7 +340,7 @@ namespace Noumenon.DutyTracking
             if (sameRecorder && condition[ConditionFlag.BoundByDuty] && cfc != null &&
                 current.MatchesDuty(dutyId, cfc.Value.Name.ExtractText()))
             {
-                if (IsExcludedMode(mode, recordCurrentNpcDuty))
+                if (IsExcludedMode(mode))
                 {
                     FinalizeInterruptedDuty();
                     return;
@@ -405,7 +402,6 @@ namespace Noumenon.DutyTracking
             }
             ActiveContentTypeId = duty.ContentType.RowId;
             currentStartedThisSession = true;
-            recordCurrentNpcDuty = config.RecordNpcDuties;
             var dutyName = CapitalizeFirstLetter(duty.Name.ExtractText());
             var dutyType = DutyClassification.NormalizeType(duty.ContentType.Value.Name.ExtractText());
 
@@ -449,8 +445,8 @@ namespace Noumenon.DutyTracking
             config.History.SaveChange();
         }
 
-        private static bool IsExcludedMode(DutyRecordingMode mode, bool recordNpcDuties) =>
-            mode == DutyRecordingMode.Explorer || (mode == DutyRecordingMode.NpcParty && !recordNpcDuties);
+        private static bool IsExcludedMode(DutyRecordingMode mode) =>
+            mode == DutyRecordingMode.Explorer;
 
         private void StopExcludedDuty()
         {

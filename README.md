@@ -80,8 +80,9 @@ runs too, and unknown death counts are excluded from the death average.
 
 Open **Settings** at the top right. Search for a setting or pick a category. Use the dropdown in smaller windows.
 **Activities** lets you favorite or hide Home cards. **Integrations** has both plugin links and PlayerTrack imports.
-Under **Duty Recording**, choose what gets recorded, including Trust/Duty Support
-runs, alliance members, and PvP opponents. Explorer Mode isn't recorded. You can
+Under **Duty Recording**, choose duty types and whether to track alliance members
+and PvP opponents. Trust and Duty Support follow your duty type settings.
+Explorer Mode is skipped. You can
 also set up the duty timer and change the theme or colors.
 
 The introduction appears once. Read it again under **Settings → Help**, where
