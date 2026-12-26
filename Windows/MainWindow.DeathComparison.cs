@@ -10,7 +10,9 @@ public partial class MainWindow
     private bool showComparison;
     private bool splitRaceByGender;
     private enum Metric { Deaths, Kills, PvpDeaths, Assists, Damage, Taken, Healing, Wins }
-    private Metric comparisonMetric;
+    private Metric selectedComparisonMetric;
+    private Metric ComparisonMetric => PveOnly ? Metric.Deaths :
+        PvpOnly && selectedComparisonMetric == Metric.Deaths ? Metric.PvpDeaths : selectedComparisonMetric;
     private static readonly string[] MetricLabels =
     [
         "PvE deaths", "PvP kills/min", "PvP deaths/min", "PvP assists/min",
@@ -21,14 +23,14 @@ public partial class MainWindow
         double Ratio, double Low, double High, double Exposure);
 
     private bool ComparisonRun(DutyRecord run) =>
-        run.Completed && (comparisonMetric == Metric.Wins || run.TimeInDuty > TimeSpan.Zero) &&
-        (comparisonMetric == Metric.Deaths
+        run.Completed && (ComparisonMetric == Metric.Wins || run.TimeInDuty > TimeSpan.Zero) &&
+        (ComparisonMetric == Metric.Deaths
             ? run.DutyType is not ("PvP" or "Alliance Raids" or "Chaotic Alliance Raid")
             : run.DutyType == "PvP");
 
-    private double Exposure(DutyRecord run) => comparisonMetric == Metric.Wins ? 1 : run.TimeInDuty.TotalMinutes;
+    private double Exposure(DutyRecord run) => ComparisonMetric == Metric.Wins ? 1 : run.TimeInDuty.TotalMinutes;
 
-    private double? Score(DutyRecord run, PartyMemberSnapshot player) => comparisonMetric switch
+    private double? Score(DutyRecord run, PartyMemberSnapshot player) => ComparisonMetric switch
     {
         Metric.Deaths => player.DeathCount,
         Metric.Kills => player.PvPKills,
@@ -84,8 +86,8 @@ public partial class MainWindow
 
     private List<ComparisonRow> CompareGroups(PlayerViewData data, PlayerStatistic statistic)
     {
-        if (!data.ComparisonRates.TryGetValue(comparisonMetric, out var rates))
-            data.ComparisonRates[comparisonMetric] = rates = BuildComparisonRates();
+        if (!data.ComparisonRates.TryGetValue(ComparisonMetric, out var rates))
+            data.ComparisonRates[ComparisonMetric] = rates = BuildComparisonRates();
         var rows = new List<ComparisonRow>();
         foreach (var group in GroupStatistics(data, statistic))
         {
@@ -107,7 +109,7 @@ public partial class MainWindow
                 {
                     var identity = StatisticsIdentity(encounter);
                     var previous = personal.GetValueOrDefault(identity);
-                    var weight = comparisonMetric == Metric.Deaths ? 1 : Exposure(run);
+                    var weight = ComparisonMetric == Metric.Deaths ? 1 : Exposure(run);
                     personal[identity] = (previous.Actual + score, previous.Expected + rate * Exposure(run),
                         previous.Weight + weight);
                     runs.TryAdd(run, default);
@@ -139,11 +141,11 @@ public partial class MainWindow
             var ratio = actual / expected;
             var variance = runs.Values.Sum(r => Math.Pow(r.Actual - ratio * r.Expected, 2))
                 * runs.Count / Math.Max(1, runs.Count - 1);
-            if (comparisonMetric is Metric.Damage or Metric.Taken or Metric.Healing or Metric.Wins)
+            if (ComparisonMetric is Metric.Damage or Metric.Taken or Metric.Healing or Metric.Wins)
             {
                 // Estimate the spread across matches instead of treating each damage point as an event.
                 var margin = 1.96 * Math.Sqrt(variance) / expected;
-                var upper = comparisonMetric == Metric.Wins ? seen / expected : double.PositiveInfinity;
+                var upper = ComparisonMetric == Metric.Wins ? seen / expected : double.PositiveInfinity;
                 rows.Add(new(name, seen, runs.Count, actual, expected, ratio,
                     Math.Max(0, ratio - margin), Math.Min(upper, ratio + margin), exposure));
                 continue;
@@ -171,11 +173,11 @@ public partial class MainWindow
         var ratio = actual / expected;
         var residuals = players.Sum(p => Math.Pow((p.Actual - ratio * p.Expected) / p.Weight, 2));
         var margin = count < 2 ? 0 : 1.96 * Math.Sqrt(residuals / count / (count - 1)) / expected;
-        var upper = comparisonMetric == Metric.Wins ? Math.Min(1 / expected, ratio + margin) : ratio + margin;
+        var upper = ComparisonMetric == Metric.Wins ? Math.Min(1 / expected, ratio + margin) : ratio + margin;
         return new(name, count, runs, actual, expected, ratio, Math.Max(0, ratio - margin), upper, 1);
     }
 
-    private string FormatScore(double score, double exposure, bool recorded = false) => comparisonMetric switch
+    private string FormatScore(double score, double exposure, bool recorded = false) => ComparisonMetric switch
     {
         Metric.Deaths => score.ToString(recorded && !uniquePlayers ? "N0" : "N2"),
         Metric.Wins => (score / exposure).ToString("P1"),
@@ -187,16 +189,14 @@ public partial class MainWindow
         ImGui.Spacing();
         if (PveOnly)
         {
-            comparisonMetric = Metric.Deaths;
             ImGui.TextDisabled("PvE deaths");
         }
         else
         {
-            if (PvpOnly && comparisonMetric == Metric.Deaths) comparisonMetric = Metric.PvpDeaths;
             ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.CalcTextSize("PvP damage taken/min").X + ImGui.GetFrameHeight() * 2));
-            EditChoice("##ComparisonStatistic", MetricLabels[(int)comparisonMetric],
+            EditChoice("##ComparisonStatistic", MetricLabels[(int)ComparisonMetric],
                 PvpOnly ? MetricLabels.Skip(1) : MetricLabels,
-                value => comparisonMetric = (Metric)Array.IndexOf(MetricLabels, value));
+                value => selectedComparisonMetric = (Metric)Array.IndexOf(MetricLabels, value));
         }
         if (statistic == PlayerStatistic.Race)
         {
@@ -209,10 +209,10 @@ public partial class MainWindow
                 label = "Race & gender";
             }
         }
-        var key = (statistic, comparisonMetric);
+        var key = (statistic, ComparisonMetric);
         if (!data.Comparisons.TryGetValue(key, out var rows))
             data.Comparisons[key] = rows = CompareGroups(data, statistic);
-        ImGui.TextWrapped(comparisonMetric switch
+        ImGui.TextWrapped(ComparisonMetric switch
         {
             Metric.Deaths => "1× = all-time deaths expected for this duty, role and time played. Excludes alliance raids.",
             Metric.Wins => "1× = all-time win rate for the map and role. Only first place counts as a win.",
@@ -220,7 +220,7 @@ public partial class MainWindow
         });
         if (rows.Count == 0)
         {
-            ImGui.TextWrapped(comparisonMetric == Metric.Deaths ? "No matching PvE runs with known roles and duration." : "No matching PvP results for this stat. Check your filters and recorded scores.");
+            ImGui.TextWrapped(ComparisonMetric == Metric.Deaths ? "No matching PvE runs with known roles and duration." : "No matching PvP results for this stat. Check your filters and recorded scores.");
             return;
         }
         var em = ImGui.GetTextLineHeight();
@@ -257,8 +257,8 @@ public partial class MainWindow
             if (!ImGui.IsItemVisible()) continue;
             var known = row.Expected > 0;
             var neutral = !known || row.High <= row.Low || row.Runs < 10 || (uniquePlayers && row.Seen < 10) || (row.Low <= 1 && row.High >= 1);
-            var favorable = comparisonMetric is Metric.Deaths or Metric.PvpDeaths ? row.Ratio < 1 : row.Ratio > 1;
-            var color = neutral ? guide : !config.ColorPerformance || comparisonMetric == Metric.Taken
+            var favorable = ComparisonMetric is Metric.Deaths or Metric.PvpDeaths ? row.Ratio < 1 : row.Ratio > 1;
+            var color = neutral ? guide : !config.ColorPerformance || ComparisonMetric == Metric.Taken
                 ? ImGui.GetColorU32(WindowAppearance.Accent)
                 : ImGui.ColorConvertFloat4ToU32(PerformanceColor(favorable ? 1 : -1));
             var line = at + new Vector2(0, (height - em) / 2);
@@ -286,7 +286,7 @@ public partial class MainWindow
             if (ImGui.IsItemHovered())
             {
                 var range = !known ? "No baseline to compare." : row.High <= row.Low ? "No measurable spread." : $"Estimated range: {row.Low:0.00}–{row.High:0.00}×";
-                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)comparisonMetric]}: {FormatScore(row.Actual, row.Exposure, recorded: true)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
+                ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)ComparisonMetric]}: {FormatScore(row.Actual, row.Exposure, recorded: true)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{range}");
             }
         }
         ImGui.TextWrapped(uniquePlayers

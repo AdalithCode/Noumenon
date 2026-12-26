@@ -293,7 +293,7 @@ namespace Noumenon
             if (activity == Activity.HighEnd) return HighEndTypes;
             if (activity == Activity.Pvp) return ["PvP"];
 
-            var recorded = config.History.Records.Where(MatchesActivity).Select(DutyClassification.DutyType)
+            var recorded = config.History.Records.Where(MatchesActivity).Select(ActivityDutyType)
                 .Where(type => !string.IsNullOrWhiteSpace(type)).Concat(selectedDutyTypes).ToHashSet();
             var ordered = activity == Activity.All ? OrderedDutyTypes : OrderedDutyTypes.Where(recorded.Contains);
             return ordered.Concat(recorded.Except(OrderedDutyTypes).Order(StringComparer.OrdinalIgnoreCase));

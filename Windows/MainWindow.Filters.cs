@@ -103,7 +103,7 @@ namespace Noumenon
             (selectedOwnJobs.Count == 0 || selectedOwnJobs.Contains(RecordedJob(record))) &&
             (!favoritesOnly || record.IsFavorite) &&
             (!dutiesWithNotesOnly || config.AnonymousMode || !string.IsNullOrWhiteSpace(record.Note)) &&
-            (selectedDutyTypes.Count == 0 || selectedDutyTypes.Contains(DutyClassification.DutyType(record))) &&
+            (selectedDutyTypes.Count == 0 || selectedDutyTypes.Contains(ActivityDutyType(record))) &&
             (record.DutyType != "PvP" || selectedPvpModes.Count == 0 || selectedPvpModes.Contains(DutyClassification.Mode(record))) &&
             MatchesGlobalDutySearch(record);
 

@@ -125,11 +125,14 @@ public partial class MainWindow
         ImGui.Combo("##queueView", ref queueView, QueueViews, QueueViews.Length);
         if (width >= 360) ImGui.SameLine();
         ImGui.SetNextItemWidth(-1);
-        if (!ShowQueueMetric((QueueMetric)queueMetric)) queueMetric = (int)QueueMetric.Runs;
-        EditChoice("##queueMetric", QueueMetrics[queueMetric],
+        var metric = ShowQueueMetric((QueueMetric)queueMetric) ? (QueueMetric)queueMetric : QueueMetric.Runs;
+        EditChoice("##queueMetric", QueueMetrics[(int)metric],
             QueueMetrics.Where((_, index) => ShowQueueMetric((QueueMetric)index)),
-            value => queueMetric = Array.IndexOf(QueueMetrics, value));
-        var metric = (QueueMetric)queueMetric;
+            value =>
+            {
+                queueMetric = Array.IndexOf(QueueMetrics, value);
+                metric = (QueueMetric)queueMetric;
+            });
         var solo = stats.Groups[0].Get(metric);
         if (queueView == 0)
         {

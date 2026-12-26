@@ -147,6 +147,7 @@ namespace Noumenon
                 DrawDashboardCards("DutyAnalysis",
                 [
                     new($"Completed ({data.CompletedDuties}/{data.TotalRuns})", $"{100.0 * data.CompletedDuties / data.TotalRuns:0.#}%",
+                        PveOnly ? "Completed runs out of all recorded runs." :
                         "Completed runs out of all recorded runs. PvP losses count as completed matches."),
                     new("Average time", data.AverageFullRunTime.HasValue ? FormatDuration(data.AverageFullRunTime.Value) : "N/A", "Completed runs entered from the start."),
                     CombatSummary(data),
@@ -438,7 +439,7 @@ namespace Noumenon
             DrawSectionHeading("Duties by Day and Time");
             ImGui.Separator();
 
-            if (PveOnly && selectedHeatmapMetric == 2) selectedHeatmapMetric = 0;
+            var heatmapMetric = PveOnly && selectedHeatmapMetric == 2 ? 0 : selectedHeatmapMetric;
             var heatmapMetrics = new[]
             {
                 "Duty Count",
@@ -447,14 +448,15 @@ namespace Noumenon
             };
 
             ImGui.SetNextItemWidth(200);
-            ImGui.Combo(
+            if (ImGui.Combo(
                 "Metric##Heatmap",
-                ref selectedHeatmapMetric,
+                ref heatmapMetric,
                 heatmapMetrics,
-                PveOnly ? 2 : heatmapMetrics.Length);
+                PveOnly ? 2 : heatmapMetrics.Length))
+                selectedHeatmapMetric = heatmapMetric;
             ImGui.Spacing();
 
-            if (selectedHeatmapMetric == 2)
+            if (heatmapMetric == 2)
             {
                 ImGui.TextWrapped("Amber below 50%, blue above. Only known results count. Frontline wins mean 1st place.");
                 ImGui.Spacing();
@@ -508,10 +510,10 @@ namespace Noumenon
                     }
                     ImGui.TableHeadersRow();
 
-                    var maxValue = selectedHeatmapMetric == 2 ? 100 : Math.Max(
+                    var maxValue = heatmapMetric == 2 ? 100 : Math.Max(
                         1.0,
                         dutiesByDayAndTime.Max(x =>
-                            selectedHeatmapMetric == 0
+                            heatmapMetric == 0
                                 ? x.Count
                                 : x.AverageDuration));
 
@@ -529,11 +531,11 @@ namespace Noumenon
                             var group = dutiesByDayAndTime
                                 .FirstOrDefault(x => x.Day == day && x.TimePeriod == period);
 
-                            var count = selectedHeatmapMetric == 2 ? group?.PvpMatches ?? 0 : group?.Count ?? 0;
+                            var count = heatmapMetric == 2 ? group?.PvpMatches ?? 0 : group?.Count ?? 0;
 
-                            var value = selectedHeatmapMetric == 0
+                            var value = heatmapMetric == 0
                                 ? count
-                                : selectedHeatmapMetric == 1 ? group?.AverageDuration ?? 0
+                                : heatmapMetric == 1 ? group?.AverageDuration ?? 0
                                 : count > 0 ? group!.PvpWins * 100.0 / count : 0;
 
                             ImGui.TableSetColumnIndex(i - first + 1);
@@ -542,7 +544,7 @@ namespace Noumenon
                             if (count > 0)
                             {
                                 var intensity = Math.Clamp((float)(value / maxValue), 0f, 1f);
-                                var cellColor = selectedHeatmapMetric == 2
+                                var cellColor = heatmapMetric == 2
                                     ? Vector4.Lerp(track, intensity < 0.5f ? LowOutcome : HighOutcome, Math.Abs(2 * intensity - 1))
                                     : Vector4.Lerp(track, accent, intensity);
                                 ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, ImGui.ColorConvertFloat4ToU32(cellColor));
@@ -550,16 +552,16 @@ namespace Noumenon
                             }
 
                             string cellText;
-                            if (selectedHeatmapMetric == 0)
+                            if (heatmapMetric == 0)
                                 cellText = count.ToString();
                             else if (count == 0)
                                 cellText = "—";
-                            else if (selectedHeatmapMetric == 2)
+                            else if (heatmapMetric == 2)
                                 cellText = $"{value:F1}% ({count} {(count == 1 ? "match" : "matches")})";
                             else
                                 cellText = $"{value:F1}m ({count} {(count == 1 ? "duty" : "duties")})";
-                            if (compact && selectedHeatmapMetric != 0 &&
-                                ImGui.CalcTextSize(selectedHeatmapMetric == 2 ? "100.0% (100 matches)" : "100.0m (100 duties)").X > ImGui.GetContentRegionAvail().X)
+                            if (compact && heatmapMetric != 0 &&
+                                ImGui.CalcTextSize(heatmapMetric == 2 ? "100.0% (100 matches)" : "100.0m (100 duties)").X > ImGui.GetContentRegionAvail().X)
                                 cellText = cellText.Replace(" (", "\n(");
                             ImGui.TextColored(textColor, cellText);
 
@@ -571,11 +573,11 @@ namespace Noumenon
                                 {
                                     ImGui.TextUnformatted($"{day} - {period} ({i * 4:00}:00–{(i + 1) * 4:00}:00)");
                                     ImGui.Separator();
-                                    ImGui.TextUnformatted(selectedHeatmapMetric == 2
+                                    ImGui.TextUnformatted(heatmapMetric == 2
                                         ? $"Wins: {group!.PvpWins} / {count} matches with known results"
                                         : $"Duties: {count}");
 
-                                    if (selectedHeatmapMetric == 1)
+                                    if (heatmapMetric == 1)
                                     {
                                         ImGui.TextUnformatted(
                                             $"Average Duration: {value:F1} minutes");
@@ -655,7 +657,7 @@ namespace Noumenon
             HashSet<(string, string)> excluded)
         {
             var history = showFirstClears
-                ? config.History.Records.Where(MatchesActivity).Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
+                ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
                 : null;
 
             return records.GroupBy(record => record.DutyName).OrderBy(group => group.Key).Select(group =>

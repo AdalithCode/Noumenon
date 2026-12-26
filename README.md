@@ -32,7 +32,8 @@ You can still get to hidden activities from the menu.
 
 Home counts all saved runs before filters. If a roulette gives you an Extreme trial,
 it shows up under both Roulettes and High-End Content, and counts once in All
-Activities. Older runs with no recorded queue source still show up by duty type.
+Activities. Criterion Savage shows up in both High-End Content and V&C Dungeons.
+Older runs with no recorded queue source still show up by duty type.
 
 Changing activities affects the five tabs below. Recording, the timer, exports,
 and your settings still cover your whole history.

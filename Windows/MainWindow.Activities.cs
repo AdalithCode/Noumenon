@@ -10,7 +10,7 @@ public partial class MainWindow
     private static readonly string[] ActivityNames =
         ["All Activities", "Roulettes", "High-End Content", "Standard PvE", "PvP", "Deep Dungeons", "V&C Dungeons"];
     private static readonly string[] HighEndTypes =
-        ["Extreme Trials", "Unreal Trials", "Savage Raids", "Ultimate Raids", "Chaotic Alliance Raid"];
+        ["Extreme Trials", "Unreal Trials", "Savage Raids", "Ultimate Raids", "Chaotic Alliance Raid", "Criterion Savage"];
     private static readonly string[] StandardTypes =
         ["Dungeons", "Trials", "Raids", "Alliance Raids", "Guildhests"];
     private bool PvpOnly => activity == Activity.Pvp;
@@ -24,6 +24,16 @@ public partial class MainWindow
     private readonly DateTime[] lastPlayed = new DateTime[ActivityNames.Length];
     private static readonly Activity[] HomeActivities = Enum.GetValues<Activity>();
     private readonly Dictionary<string, string> rouletteNames = new();
+
+    private static string ActivityDutyType(DutyRecord run)
+    {
+        var type = DutyClassification.DutyType(run);
+        // Older Criterion runs were saved as Savage Raids.
+        if ((type == "V&C Dungeon" || run.DutyName.StartsWith("Another ", StringComparison.OrdinalIgnoreCase)) &&
+            run.DutyName.EndsWith("(Savage)", StringComparison.OrdinalIgnoreCase))
+            return "Criterion Savage";
+        return type;
+    }
 
     private static Activity ActivityFor(string type) => type switch
     {
@@ -42,7 +52,8 @@ public partial class MainWindow
         if (activity == Activity.All) return true;
         if (activity == Activity.Roulettes)
             return IsRouletteRun(run) && (activityDetail == null || activityDetail == run.QueueRouletteId.ToString());
-        var type = DutyClassification.DutyType(run);
+        var type = ActivityDutyType(run);
+        if (activity == Activity.Variant && type == "Criterion Savage") return true;
         if (ActivityFor(type) != activity) return false;
         if (activityDetail == null) return true;
         return activity == Activity.Pvp ? DutyClassification.Mode(run).ToString() == activityDetail : type == activityDetail;
@@ -154,7 +165,9 @@ public partial class MainWindow
         }
         foreach (var run in history.Records)
         {
-            var group = ActivityFor(DutyClassification.DutyType(run));
+            var type = ActivityDutyType(run);
+            var group = ActivityFor(type);
+            if (type == "Criterion Savage") Count(Activity.Variant, run);
             Count(Activity.All, run);
             if (group != Activity.All) Count(group, run);
             if (!IsRouletteRun(run) || run.QueueRouletteId is not byte id) continue;

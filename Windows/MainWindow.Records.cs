@@ -95,7 +95,7 @@ namespace Noumenon
         private void DrawActiveDutySummary()
         {
             var duty = tracker.ActiveDuty;
-            if (duty == null || duty.Completed || !MatchesActivity(duty))
+            if (duty == null || duty.Completed)
                 return;
             var elapsed = DateTime.UtcNow - duty.Timestamp.ToUniversalTime();
             if (elapsed < TimeSpan.Zero)
@@ -105,6 +105,7 @@ namespace Noumenon
             try
             {
                 DrawSectionHeading($"In progress: {duty.DutyName}");
+                if (!MatchesActivity(duty)) ImGui.TextDisabled("Outside this activity");
                 var players = duty.Party.Count == 1 ? "1 player recorded" : $"{duty.Party.Count} players recorded";
                 ImGui.TextDisabled($"{FormatDuration(elapsed)} in duty · {players}");
                 var job = string.IsNullOrWhiteSpace(duty.PlayerJob) ? "Unknown" : duty.PlayerJob;
