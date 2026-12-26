@@ -47,7 +47,7 @@ and your settings still cover your whole history.
 - **Duty Analysis:** run times, wipes, a day/time heatmap, and recent versus overall
   performance. Type a recent-run count, use -/+, or pick 5, 10, 25, or 50.
 - **People:** players you've met, how often you've met them, and your shared duty
-  history. Select a player for details beside the list, or open their history in a
+  history. Click a player for their profile, or open their history in a
   separate window. Right-click to add a player note; notes follow known name/world
   links and appear in their details. Choose their most observed or most recently
   seen race in Settings.

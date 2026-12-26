@@ -10,70 +10,28 @@ public partial class MainWindow
     private string? selectedPeopleName;
     private string? selectedPeopleWorld;
 
-    private void SelectPeopleRow(PeopleTableRow player)
+    private bool showPeopleProfile;
+
+    private void OpenPeopleProfile(PeopleTableRow player)
     {
         selectedPeopleRow = player;
         selectedPeopleName = player.Name;
         selectedPeopleWorld = player.World;
+        showPeopleProfile = true;
+        filtersExpanded = false;
     }
 
     private PeopleTableRow? ResolvePeopleSelection(PlayerViewData data)
     {
-        var people = GetPeopleRows(data);
-        if (people.Count == 0)
-        {
-            selectedPeopleRow = null;
-            return null;
-        }
+        if (selectedPeopleRow != null || selectedPeopleName == null) return selectedPeopleRow;
+        var identity = PlayerIdentityLinks.Resolve(config, selectedPeopleName, selectedPeopleWorld ?? "");
+        selectedPeopleRow = GetPeopleRows(data).FirstOrDefault(player => (player.Name, player.World) == identity);
         if (selectedPeopleRow == null)
-            SelectPeopleRow(people.FirstOrDefault(player =>
-                (player.Name, player.World) == PlayerIdentityLinks.Resolve(config,
-                    selectedPeopleName ?? "", selectedPeopleWorld ?? "")) ?? people[0]);
+        {
+            showPeopleProfile = false;
+            selectedPeopleName = selectedPeopleWorld = null;
+        }
         return selectedPeopleRow;
-    }
-
-    private bool PeopleDetailsHidden => filtersExpanded || config.PeopleDetailsCollapsed;
-
-    private void SetPeopleDetailsCollapsed(bool collapsed)
-    {
-        if (!collapsed) filtersExpanded = false;
-        if (config.PeopleDetailsCollapsed == collapsed) return;
-        config.PeopleDetailsCollapsed = collapsed;
-        config.Save();
-    }
-
-    private void DrawPeopleLayout(PlayerViewData data, uint tableScope)
-    {
-        var height = Math.Max(1, ImGui.GetContentRegionAvail().Y);
-        if (PeopleDetailsHidden)
-        {
-            DrawPeopleList(data, height, tableScope);
-            return;
-        }
-        height = Math.Max(1, height - ImGui.GetStyle().CellPadding.Y * 2);
-        if (ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 40)
-        {
-            if (!ImGui.BeginTable("PeopleLayout", 2, ImGuiTableFlags.Resizable |
-                    ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV)) return;
-            try
-            {
-                ImGui.TableSetupColumn("Players", ImGuiTableColumnFlags.WidthStretch, 2);
-                ImGui.TableSetupColumn("Details", ImGuiTableColumnFlags.WidthStretch, 1);
-                ImGui.TableNextColumn();
-                DrawPeopleList(data, height, tableScope);
-                ImGui.TableNextColumn();
-                DrawPeopleDetailsPane(data, height);
-            }
-            finally { ImGui.EndTable(); }
-        }
-        else
-        {
-            DrawPeopleList(data, height * 0.42f, tableScope);
-            ImGui.Spacing();
-            ImGui.Separator();
-            ImGui.Spacing();
-            DrawPeopleDetailsPane(data, Math.Max(1, ImGui.GetContentRegionAvail().Y));
-        }
     }
 
     private bool historyUsesAllRecords;
@@ -131,51 +89,44 @@ public partial class MainWindow
         showPlayerHistory = true;
     }
 
-    private void DrawPeopleDetailsPane(PlayerViewData data, float height)
+    private void DrawPeopleProfile(PeopleTableRow selected)
     {
+        static void NextAction(string label)
+        {
+            ImGui.SameLine();
+            if (ImGui.GetContentRegionAvail().X < ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2)
+                ImGui.NewLine();
+        }
+
+        if (ImGui.SmallButton("Back to People")) showPeopleProfile = false;
+        NextAction("Open history");
+        if (ImGui.SmallButton("Open history")) OpenPeopleHistoryWindow(selected);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Open shared duties in a separate window.");
+        if (!config.AnonymousMode && string.IsNullOrWhiteSpace(GetPlayerNote(selected.Name, selected.World)))
+        {
+            NextAction("Add note");
+            if (ImGui.SmallButton("Add note")) OpenPlayerNote(selected.Name, selected.World);
+        }
+        ImGui.Spacing();
+        ImGui.PushID(selected.Name + "@" + selected.World);
         try
         {
-            if (!ImGui.BeginChild("PeopleDetails", new Vector2(0, height), false)) return;
-            var selected = ResolvePeopleSelection(data);
-            if (selected == null)
-            {
-                ImGui.TextWrapped("Select a player to see their details.");
-                return;
-            }
-
+            if (!ImGui.BeginChild("PeopleProfile", Vector2.Zero, false)) return;
             ImGui.PushStyleColor(ImGuiCol.Text, WindowAppearance.Accent);
-            ImGui.PushTextWrapPos();
-            try { ImGui.TextUnformatted(DisplayPlayerIdentity(selected.Name, selected.World)); }
-            finally
-            {
-                ImGui.PopTextWrapPos();
-                ImGui.PopStyleColor();
-            }
+            try { ImGui.TextWrapped(DisplayPlayerIdentity(selected.Name, selected.World)); }
+            finally { ImGui.PopStyleColor(); }
+            ImGui.TextWrapped($"{selected.Race}  ·  {selected.Gender}  ·  Last job: {selected.Encounters[0].Player.Job}");
+            ImGui.TextWrapped($"First seen {selected.FirstSeen:yyyy-MM-dd}  ·  Last seen {selected.LastSeen:yyyy-MM-dd}");
             ImGui.Spacing();
-            if (ImGui.SmallButton("Open history window")) OpenPeopleHistoryWindow(selected);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Open this player's recorded duties in a separate window.");
-            ImGui.Spacing();
-            DrawPlayerNotePreview(selected);
-
-            if (ImGui.BeginTable("PlayerSummary", 2, ImGuiTableFlags.SizingStretchProp))
-            {
-                try
-                {
-                    ImGui.TableSetupColumn("Stat", ImGuiTableColumnFlags.WidthStretch, 1);
-                    ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 1);
-                    DrawPeopleDetailValue("Encounters", selected.TimesSeen.ToString());
-                    DrawPeopleDetailValue("Queued together", selected.QueuedTogether?.ToString() ?? "Unknown");
-                    DrawPeopleDetailValue("Known deaths", selected.TotalDeaths?.ToString() ?? "-");
-                    DrawPeopleDetailValue("Deaths / encounter", selected.AverageDeaths?.ToString("F2") ?? "-");
-                    DrawPeopleDetailValue("Different duties", selected.DifferentDuties.ToString());
-                    DrawPeopleDetailValue("Race", selected.Race);
-                    DrawPeopleDetailValue("Gender", selected.Gender);
-                    DrawPeopleDetailValue("Last job", selected.Encounters[0].Player.Job);
-                    DrawPeopleDetailValue("First seen", selected.FirstSeen.ToString("yyyy-MM-dd"));
-                    DrawPeopleDetailValue("Last seen", selected.LastSeen.ToString("yyyy-MM-dd"));
-                }
-                finally { ImGui.EndTable(); }
-            }
+            DrawDashboardCards("PeopleProfileStats",
+            [
+                new("Encounters", selected.TimesSeen.ToString("N0")),
+                new("Different duties", selected.DifferentDuties.ToString("N0")),
+                new("Queued together", selected.QueuedTogether?.ToString("N0") ?? "-"),
+                new("Known deaths", selected.TotalDeaths?.ToString("N0") ?? "-")
+            ]);
+            ImGui.TextUnformatted($"Deaths per encounter: {selected.AverageDeaths?.ToString("F2") ?? "-"}");
+            if (!config.AnonymousMode) DrawPlayerNotePreview(selected);
 
             if ((selected.Pvp.Damage.HasValue || selected.Pvp.Kills.HasValue ||
                 selected.Pvp.Assists.HasValue || selected.Pvp.Deaths.HasValue ||
@@ -198,12 +149,12 @@ public partial class MainWindow
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.Spacing();
-            DrawSectionHeading("Recorded Duties");
+            DrawSectionHeading("Shared Duties");
             ImGui.Spacing();
             DrawPeopleDutyList(selected, Math.Max(ImGui.GetTextLineHeightWithSpacing() * 6,
                 ImGui.GetContentRegionAvail().Y));
         }
-        finally { ImGui.EndChild(); }
+        finally { ImGui.EndChild(); ImGui.PopID(); }
     }
 
     private static void DrawPeopleDetailValue(string label, string value)
@@ -220,14 +171,19 @@ public partial class MainWindow
 
     private void DrawPeopleDutyList(PeopleTableRow player, float height)
     {
-        if (!BeginStyledTable("PeopleRecordedDuties", 2, ImGuiTableFlags.RowBg |
+        var wide = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 34;
+        if (!BeginStyledTable("PeopleRecordedDuties", wide ? 5 : 3, ImGuiTableFlags.RowBg |
                 ImGuiTableFlags.BordersOuter | ImGuiTableFlags.BordersInnerH |
                 ImGuiTableFlags.ScrollY | ImGuiTableFlags.SizingStretchProp,
                 new Vector2(0, FittedTableHeight("PeopleRecordedDuties", player.Encounters.Count, maxHeight: height)))) return;
         try
         {
+            ImGui.TableSetupScrollFreeze(0, 1);
+            if (wide) ImGui.TableSetupColumn("Date", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 6);
             ImGui.TableSetupColumn("Duty");
+            ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 3);
             ImGui.TableSetupColumn("Deaths", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 4);
+            if (wide) ImGui.TableSetupColumn("Result", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 6);
             ImGui.TableHeadersRow();
             var clipper = ImGui.ImGuiListClipper();
             try
@@ -239,16 +195,28 @@ public partial class MainWindow
                     {
                         var entry = player.Encounters[i];
                         ImGui.TableNextRow();
+                        if (wide)
+                        {
+                            ImGui.TableNextColumn();
+                            ImGui.TextUnformatted(entry.Record.Timestamp.ToString("yyyy-MM-dd"));
+                        }
                         ImGui.TableNextColumn();
-                        if (ImGui.Selectable($"{entry.Record.DutyName}###peopleDuty{GetRecordUiId(entry.Record)}"))
+                        if (ImGui.Selectable($"{entry.Record.DutyName}###peopleDuty{GetRecordUiId(entry.Record)}", false, ImGuiSelectableFlags.SpanAllColumns))
                         {
                             selectedRecord = entry.Record;
                             showDetailWindow = true;
                         }
                         if (ImGui.IsItemHovered())
-                            ImGui.SetTooltip($"{entry.Record.DutyName}\n{DutyTracking.DutyClassification.DisplayType(entry.Record)}\n{entry.Record.Timestamp:yyyy-MM-dd HH:mm}\nJob: {entry.Player.Job}");
+                            ImGui.SetTooltip($"{entry.Record.DutyName}\n{DutyTracking.DutyClassification.DisplayType(entry.Record)}\n{entry.Record.Timestamp:yyyy-MM-dd HH:mm}\nJob: {entry.Player.Job}\n{(entry.Record.Completed ? "Completed" : "Incomplete")}");
+                        ImGui.TableNextColumn();
+                        ImGui.TextUnformatted(entry.Player.Job);
                         ImGui.TableNextColumn();
                         ImGui.TextUnformatted(EffectiveDeaths(entry.Record, entry.Player)?.ToString() ?? "-");
+                        if (wide)
+                        {
+                            ImGui.TableNextColumn();
+                            ImGui.TextUnformatted(entry.Record.Completed ? "Completed" : "Incomplete");
+                        }
                     }
                 }
             }

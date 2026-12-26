@@ -43,7 +43,7 @@ public partial class MainWindow
             ImGui.Spacing();
             ImGui.TextWrapped("Duty Analysis: Look at your run times and wipes for each duty, plus a heatmap of when you've run duties.");
             ImGui.Spacing();
-            ImGui.TextWrapped("People: Select a player to see their details and shared duties beside the list. You can also open their history in a separate window.");
+            ImGui.TextWrapped("People: Click a player to see their profile and shared duties. You can also open their history in a separate window.");
             ImGui.Spacing();
             ImGui.TextWrapped("Overview: Look through your milestones and streaks, along with your personal PvP totals and best matches.");
             ImGui.Spacing();

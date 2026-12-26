@@ -161,33 +161,28 @@ namespace Noumenon
         {
             var data = GetPlayerViewData();
             var people = GetPeopleRows(data);
+            var selected = ResolvePeopleSelection(data);
+            if (selected != null && showPeopleProfile && !filtersExpanded)
+            {
+                DrawPeopleProfile(selected);
+                return;
+            }
+
             DrawSectionHeading("Players You've Met");
             DrawColumnsButton("People", alignRight: false);
-            if (people.Count > 0)
-            {
-                var toggle = PeopleDetailsHidden ? "Show details" : "Hide details";
-                ImGui.SameLine();
-                var buttonWidth = ImGui.CalcTextSize(toggle).X + ImGui.GetStyle().FramePadding.X * 2;
-                if (ImGui.GetContentRegionAvail().X < buttonWidth)
-                    ImGui.NewLine();
-                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, ImGui.GetContentRegionAvail().X - buttonWidth));
-                if (ImGui.SmallButton(toggle)) SetPeopleDetailsCollapsed(!PeopleDetailsHidden);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(filtersExpanded ? "Close filters and show the selected player." : "You can also double-click a player's name to hide or show details.");
-            }
             ImGui.Spacing();
             if (people.Count == 0)
             {
-                ResolvePeopleSelection(data);
                 ImGui.TextWrapped("No players match these filters. Clear filters or lower minimum encounters to see more players.");
                 return;
             }
             var repeatShare = (double)data.RepeatPlayers / people.Count;
             ImGui.TextWrapped($"{people.Count:N0} unique players  ·  {people.Count - data.RepeatPlayers:N0} seen once  ·  {data.RepeatPlayers:N0} seen again ({repeatShare:0.#%})");
             ImGui.PushTextWrapPos();
-            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Click a name for details. Right-click for more options."); }
+            try { ImGui.TextDisabled($"{data.MatchingPeople} {EncounterTargetLabel}. Click a player for their profile."); }
             finally { ImGui.PopTextWrapPos(); }
             ImGui.Spacing();
-            DrawPeopleLayout(data, ImGui.GetID(string.Empty));
+            DrawPeopleList(data, ImGui.GetContentRegionAvail().Y, ImGui.GetID(string.Empty));
         }
 
         private void DrawPeopleList(PlayerViewData data, float height, uint tableScope)
@@ -253,24 +248,15 @@ namespace Noumenon
                                     ImGui.TableNextRow();
                                     SetConfiguredColumnIndex(0);
                                     DrawPlayerNoteIcon(GetPlayerNote(player.Name, player.World));
-                                    if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}", ReferenceEquals(player, selected), ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowDoubleClick))
+                                    if (ImGui.Selectable($"{DisplayPlayerName(player.Name, player.World)}###person{player.Name}@{player.World}", ReferenceEquals(player, selected), ImGuiSelectableFlags.SpanAllColumns))
                                     {
-                                        var samePlayer = selectedPeopleName == player.Name && selectedPeopleWorld == player.World;
-                                        SelectPeopleRow(player);
-                                        if (samePlayer && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
-                                            SetPeopleDetailsCollapsed(!PeopleDetailsHidden);
-                                        else if (!samePlayer)
-                                            SetPeopleDetailsCollapsed(false);
+                                        OpenPeopleProfile(player);
                                     }
                                     if (ImGui.BeginPopupContextItem($"PeopleContext{player.Name}@{player.World}"))
                                     {
                                         try
                                         {
-                                            if (ImGui.MenuItem("Show details"))
-                                            {
-                                                SelectPeopleRow(player);
-                                                SetPeopleDetailsCollapsed(false);
-                                            }
+                                            if (ImGui.MenuItem("View profile")) OpenPeopleProfile(player);
                                             if (ImGui.MenuItem("Open history window"))
                                                 OpenPeopleHistoryWindow(player);
                                             ImGui.BeginDisabled(config.AnonymousMode);
