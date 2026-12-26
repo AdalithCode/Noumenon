@@ -101,6 +101,14 @@ public partial class MainWindow
             sizes, teammates, exact, QueueStats("All known", known), records.Count - known.Count, parties.Count(p => p.Group == null));
     }
 
+    private bool ShowQueueMetric(QueueMetric metric) => metric switch
+    {
+        QueueMetric.Runs or QueueMetric.Hours => true,
+        QueueMetric.Completion or QueueMetric.Wipes or QueueMetric.Deaths or
+            QueueMetric.AverageTime or QueueMetric.BestTime => !PvpOnly,
+        _ => !PveOnly
+    };
+
     private void DrawQueueGroups(DutyAnalysisData data)
     {
         var stats = data.Queues ??= BuildQueueBreakdown(data.AllRuns);
@@ -111,13 +119,16 @@ public partial class MainWindow
             ImGui.TextWrapped("No queue data for these duties. Older runs and missed queue pops stay unknown.");
             return;
         }
-        ImGui.TextWrapped($"{known:N0} known queues · {stats.Unknown:N0} unknown · Group size includes you.");
+        ImGui.TextWrapped($"{known:N0} known {(known == 1 ? "queue" : "queues")} · {stats.Unknown:N0} unknown · Group size includes you.");
         var width = ImGui.GetContentRegionAvail().X;
         ImGui.SetNextItemWidth(width < 360 ? -1 : width * .39f);
         ImGui.Combo("##queueView", ref queueView, QueueViews, QueueViews.Length);
         if (width >= 360) ImGui.SameLine();
         ImGui.SetNextItemWidth(-1);
-        ImGui.Combo("##queueMetric", ref queueMetric, QueueMetrics, QueueMetrics.Length);
+        if (!ShowQueueMetric((QueueMetric)queueMetric)) queueMetric = (int)QueueMetric.Runs;
+        EditChoice("##queueMetric", QueueMetrics[queueMetric],
+            QueueMetrics.Where((_, index) => ShowQueueMetric((QueueMetric)index)),
+            value => queueMetric = Array.IndexOf(QueueMetrics, value));
         var metric = (QueueMetric)queueMetric;
         var solo = stats.Groups[0].Get(metric);
         if (queueView == 0)
@@ -153,19 +164,27 @@ public partial class MainWindow
     {
         if (ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 28) return;
         ImGui.Spacing();
-        if (!BeginStyledTable("QueueSummary", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame,
+        var metrics = new[] { QueueMetric.Completion, QueueMetric.Wipes, QueueMetric.WinRate }
+            .Where(ShowQueueMetric).ToArray();
+        if (!BeginStyledTable("QueueSummary##" + metrics.Length, 1 + metrics.Length, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame,
             cellPadding: new(4, 3))) return;
         try
         {
-            foreach (var heading in new[] { "Queue", "PvE clears", "Wipes/run", "PvP wins" })
-                ImGui.TableSetupColumn(heading);
+            ImGui.TableSetupColumn("Queue");
+            foreach (var metric in metrics)
+                ImGui.TableSetupColumn(metric switch
+                {
+                    QueueMetric.Completion => "PvE clear rate",
+                    QueueMetric.Wipes => "Wipes/run",
+                    _ => "PvP win rate"
+                });
             ImGui.TableHeadersRow();
             foreach (var row in rows)
             {
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(row.Label);
-                foreach (var metric in new[] { QueueMetric.Completion, QueueMetric.Wipes, QueueMetric.WinRate })
+                foreach (var metric in metrics)
                 {
                     ImGui.TableNextColumn();
                     var sample = row.Get(metric);

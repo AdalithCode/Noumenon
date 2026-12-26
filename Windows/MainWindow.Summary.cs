@@ -26,9 +26,9 @@ namespace Noumenon
 
         private readonly List<(string Title, List<(string Label, MilestoneResult Value)> Rows)> milestoneSections = new();
 
-        private void RefreshMilestonesIfNeeded(string? localName)
+        private void RefreshMilestonesIfNeeded(string? localName, bool forSettings = false)
         {
-            var dutyFilterKey = string.Join("|",
+            var dutyFilterKey = string.Join("|", forSettings,
                 string.Join(",", selectedDutyTypes.OrderBy(x => x, StringComparer.Ordinal)),
                 string.Join(",", selectedPvpModes.Order()),
                 string.Join(",", selectedOwnJobs.Order(StringComparer.Ordinal)),
@@ -51,7 +51,7 @@ namespace Noumenon
                 localName != milestonePlayerName ||
                 milestonesIncludeSelf != config.IncludeSelfInStatistics)
             {
-                RebuildMilestones(localName, now);
+                RebuildMilestones(localName, now, forSettings);
                 milestoneDateIndex = dateIndex;
                 milestoneDay = now.Date;
                 milestoneFilterKey = dutyFilterKey;
@@ -82,7 +82,7 @@ namespace Noumenon
                 if (!ImGui.BeginChild("SummaryContent", Vector2.Zero, false)) return;
                 var hasCards = DrawSummaryCards();
                 var categories = milestoneSections.Select(section => new SummaryCategoryView(section.Title,
-                    section.Rows.Where(row => !config.HiddenMilestones.Contains(MilestoneKey(section.Title, row.Label)) &&
+                    section.Rows.Where(row => IsActivityMilestone(row.Label) && !config.HiddenMilestones.Contains(MilestoneKey(section.Title, row.Label)) &&
                         (section.Title != "Overall stats" || !SummaryCardMetrics.Any(card => card.Milestone == row.Label)))
                         .ToList())).Where(section => section.Rows.Count > 0).ToList();
                 if (categories.Count == 0)
@@ -105,12 +105,20 @@ namespace Noumenon
         {
             var overall = milestoneSections.FirstOrDefault(section => section.Title == "Overall stats").Rows;
             if (overall == null) return false;
-            var cards = SummaryCardMetrics.Select(card => (card.Label, card.Milestone,
+            var cards = SummaryCardMetrics.Where(card => IsActivityMilestone(card.Milestone)).Select(card => (card.Label, card.Milestone,
                 Value: overall.FirstOrDefault(row => row.Label == card.Milestone).Value))
                 .Where(card => card.Value != null && !config.HiddenMilestones.Contains(MilestoneKey("Overall stats", card.Milestone)))
                 .ToList();
             if (cards.Count == 0) return false;
             return DrawDashboardCards("Summary", cards.Select(card => new DashboardCard(card.Label, card.Value.Text)).ToList());
+        }
+
+        private bool IsActivityMilestone(string label)
+        {
+            if (!PvpOnly) return true;
+            if (label.Contains("wipe", StringComparison.OrdinalIgnoreCase)) return false;
+            return activityDetail == null || activityDetail == nameof(PvP.PvpMode.Frontline) ||
+                !label.Contains("(Frontline)", StringComparison.Ordinal);
         }
 
         private static string SummaryCategoryLabel(string title) => title switch
@@ -275,19 +283,19 @@ namespace Noumenon
             return (lastSeen.Count, streak, gap);
         }
 
-        private void RebuildMilestones(string? localName, DateTime now)
+        private void RebuildMilestones(string? localName, DateTime now, bool forSettings)
         {
             milestoneSections.Clear();
 
-            var today = FilterDutyRecords(now, completed: null, applyPlayerFilters: false)
+            var today = (forSettings ? config.History.Records : FilterDutyRecords(now, completed: null, applyPlayerFilters: false))
                 .Where(record => record.Timestamp.Date == now.Date).ToList();
             milestoneSections.Add(("Today", BuildTodayRecap(today, localName, now)));
 
-            var records = FilterDutyRecords(now, applyPlayerFilters: false)
+            var records = (forSettings ? config.History.Records.Where(r => r.Completed) : FilterDutyRecords(now, applyPlayerFilters: false))
                 .OrderBy(r => r.Timestamp)
                 .ToList();
 
-            var lifetimePvpRecords = config.History.Records.Where(record => record.Completed && record.DutyType == "PvP" && MatchesDutyCategoryFilters(record)).ToList();
+            var lifetimePvpRecords = config.History.Records.Where(record => record.Completed && record.DutyType == "PvP" && (forSettings || MatchesDutyCategoryFilters(record))).ToList();
             var personalPvp = lifetimePvpRecords
                 .Select(record => (Record: record, Player: RecorderPvpPlayer(record)))
                 .Where(entry => entry.Player != null)

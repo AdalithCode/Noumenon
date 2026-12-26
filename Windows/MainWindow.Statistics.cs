@@ -11,6 +11,11 @@ namespace Noumenon
         private static readonly string[] StatisticsCategories =
             ["Overview", "Your Jobs", "Party Composition", "Race", "Gender", "Job", "Status", "Home world", "Datacenter"];
 
+        private static readonly string[] PvpStatisticsCategories =
+            StatisticsCategories.Where(name => name != "Party Composition").ToArray();
+
+        private static string FormatDutyCount(int count) => count == 1 ? "1 duty" : $"{count:N0} duties";
+
         private void DrawExcludedCount(int count)
         {
             if (excludeFrequentPlayers)
@@ -35,10 +40,10 @@ namespace Noumenon
                     new("Unique players", overview.UniquePlayers.ToString()),
                     new("Encounters", overview.TotalEncounters.ToString()),
                     new("Matching duties", overview.DutiesWithPlayers.ToString()),
-                    new("Current drought", $"{overview.CurrentDrought} duties", $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
+                    new("Current drought", FormatDutyCount(overview.CurrentDrought), $"Duties since the last {EncounterTargetLabel} encounter, using your filters.")
                 ]);
                 ImGui.Spacing();
-                statisticsCategory = DrawCategoryPage("Statistics", StatisticsCategories, statisticsCategory, title =>
+                statisticsCategory = DrawCategoryPage("Statistics", PvpOnly ? PvpStatisticsCategories : StatisticsCategories, statisticsCategory, title =>
                 {
                     switch (title)
                     {
@@ -67,7 +72,7 @@ namespace Noumenon
                 ImGui.TableSetupColumn("Statistic");
                 ImGui.TableSetupColumn("Value");
                 DrawStatisticRow("Encounter target", EncounterTargetLabel);
-                DrawStatisticRow("Longest drought", $"{data.Overview.LongestDrought} duties");
+                DrawStatisticRow("Longest drought", FormatDutyCount(data.Overview.LongestDrought));
             }
             finally { EndStyledTable(); }
         }

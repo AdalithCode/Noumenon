@@ -121,8 +121,9 @@ public partial class MainWindow
                     PerformanceChange(recent.Seconds, overall.Seconds, "faster", "slower", time: true));
                 Row("Deaths per run", recent.Deaths?.ToString("F2") ?? "-", overall.Deaths?.ToString("F2") ?? "-",
                     PerformanceChange(recent.Deaths, overall.Deaths, "fewer", "more"));
-                Row("Wipes per run", recent.Wipes.ToString("F2"), overall.Wipes.ToString("F2"),
-                    PerformanceChange(recent.Wipes, overall.Wipes, "fewer", "more"));
+                if (!PvpOnly)
+                    Row("Wipes per run", recent.Wipes.ToString("F2"), overall.Wipes.ToString("F2"),
+                        PerformanceChange(recent.Wipes, overall.Wipes, "fewer", "more"));
             }
             finally { EndStyledTable(); }
         }

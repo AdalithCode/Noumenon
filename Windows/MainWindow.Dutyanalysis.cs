@@ -19,7 +19,7 @@ namespace Noumenon
         private sealed record DutyHeatmapCell(DayOfWeek Day, string TimePeriod, int Count, double AverageDuration,
             int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
-            int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, double AverageWipes, int JoinedInProgress,
+            int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, int JoinedInProgress,
             DutyCount? MostCommon, List<DutyHeatmapCell> Heatmap,
             List<DutyAnalysisRow> Rows)
         {
@@ -86,7 +86,6 @@ namespace Noumenon
             dutyAnalysisData = new DutyAnalysisData(
                 allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
-                records.Count == 0 ? 0 : records.Average(record => record.WipeCount),
                 joined.Count, mostCommon, heatmap,
                 BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded))
             {
@@ -115,6 +114,19 @@ namespace Noumenon
         private string? dutyAnalysisCategory;
         private static readonly string[] DutyAnalysisCategories = ["Overview", "Duty types", "Queue Groups", "Time Investment", "Activity", "Calendar", "Clear Times", "Clear Time Trends", "Wipes Before Clear", "By duty"];
 
+        private static readonly string[] PvpAnalysisCategories = DutyAnalysisCategories
+            .Where(title => title is not ("Clear Times" or "Clear Time Trends" or "Wipes Before Clear")).ToArray();
+
+        private DashboardCard CombatSummary(DutyAnalysisData data)
+        {
+            if (!PvpOnly)
+                return new("Wipes / PvE duty", data.PveWipes?.ToString("F2") ?? "N/A", "Completed PvE duties only.");
+            var matches = data.Heatmap.Sum(cell => cell.PvpMatches);
+            var wins = data.Heatmap.Sum(cell => cell.PvpWins);
+            return new($"Win rate ({wins}/{matches})", matches > 0 ? $"{100d * wins / matches:0.#}%" : "N/A",
+                "Only matches with a known result count. First place counts as a Frontline win.");
+        }
+
         private void DrawDutyAnalysisTab()
         {
             var data = GetDutyAnalysisData();
@@ -137,11 +149,11 @@ namespace Noumenon
                     new($"Completed ({data.CompletedDuties}/{data.TotalRuns})", $"{100.0 * data.CompletedDuties / data.TotalRuns:0.#}%",
                         "Completed runs out of all recorded runs. PvP losses count as completed matches."),
                     new("Average time", data.AverageFullRunTime.HasValue ? FormatDuration(data.AverageFullRunTime.Value) : "N/A", "Completed runs entered from the start."),
-                    new("Wipes / duty", data.CompletedDuties == 0 ? "N/A" : data.AverageWipes.ToString("F2")),
+                    CombatSummary(data),
                     new("Joined in progress", data.JoinedInProgress.ToString("N0"), data.JoinSummary)
                 ]);
                 ImGui.Spacing();
-                dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", DutyAnalysisCategories, dutyAnalysisCategory, title =>
+                dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", PvpOnly ? PvpAnalysisCategories : DutyAnalysisCategories, dutyAnalysisCategory, title =>
                 {
                     if (title == "Queue Groups")
                     {
@@ -426,6 +438,7 @@ namespace Noumenon
             DrawSectionHeading("Duties by Day and Time");
             ImGui.Separator();
 
+            if (PveOnly && selectedHeatmapMetric == 2) selectedHeatmapMetric = 0;
             var heatmapMetrics = new[]
             {
                 "Duty Count",
@@ -438,7 +451,7 @@ namespace Noumenon
                 "Metric##Heatmap",
                 ref selectedHeatmapMetric,
                 heatmapMetrics,
-                heatmapMetrics.Length);
+                PveOnly ? 2 : heatmapMetrics.Length);
             ImGui.Spacing();
 
             if (selectedHeatmapMetric == 2)

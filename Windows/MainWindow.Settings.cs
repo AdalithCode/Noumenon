@@ -785,7 +785,7 @@ namespace Noumenon
             if (ImGui.SmallButton("Expand groups")) milestoneExpansion = true;
             ImGui.Spacing();
             config.HiddenMilestones ??= new();
-            RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue);
+            RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue, forSettings: true);
 
             var changed = false;
             if (ImGui.Button("Show all milestones") && config.HiddenMilestones.Count > 0)
@@ -796,7 +796,7 @@ namespace Noumenon
             ImGui.Separator();
 
             if (milestoneSections.Count == 0)
-                ImGui.TextWrapped("Complete a duty or clear the duty filters to see the milestone options.");
+                ImGui.TextWrapped("Complete a duty to see its milestone options.");
             foreach (var section in milestoneSections)
             {
                 ImGui.PushID(section.Title);

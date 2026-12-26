@@ -185,9 +185,19 @@ public partial class MainWindow
     private void DrawComparison(PlayerViewData data, PlayerStatistic statistic, string label)
     {
         ImGui.Spacing();
-        ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.CalcTextSize("PvP damage taken/min").X + ImGui.GetFrameHeight() * 2));
-        EditChoice("##ComparisonStatistic", MetricLabels[(int)comparisonMetric], MetricLabels,
-            value => comparisonMetric = (Metric)Array.IndexOf(MetricLabels, value));
+        if (PveOnly)
+        {
+            comparisonMetric = Metric.Deaths;
+            ImGui.TextDisabled("PvE deaths");
+        }
+        else
+        {
+            if (PvpOnly && comparisonMetric == Metric.Deaths) comparisonMetric = Metric.PvpDeaths;
+            ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.CalcTextSize("PvP damage taken/min").X + ImGui.GetFrameHeight() * 2));
+            EditChoice("##ComparisonStatistic", MetricLabels[(int)comparisonMetric],
+                PvpOnly ? MetricLabels.Skip(1) : MetricLabels,
+                value => comparisonMetric = (Metric)Array.IndexOf(MetricLabels, value));
+        }
         if (statistic == PlayerStatistic.Race)
         {
             if (ImGui.GetContentRegionAvail().X > ImGui.GetItemRectSize().X + ImGui.CalcTextSize("Split by gender").X + ImGui.GetFrameHeight() * 2)
