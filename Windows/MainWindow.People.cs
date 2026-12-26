@@ -162,6 +162,7 @@ namespace Noumenon
             var data = GetPlayerViewData();
             var people = GetPeopleRows(data);
             DrawSectionHeading("Players You've Met");
+            DrawColumnsButton("People", alignRight: false);
             if (people.Count > 0)
             {
                 var toggle = config.PeopleDetailsCollapsed ? "Show details" : "Hide details";

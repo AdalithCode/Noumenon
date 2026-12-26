@@ -64,6 +64,10 @@ becomes available after it ends.
 Overview, Statistics, and Duty Analysis show one category at a time.
 Pick one on the left; in smaller windows, the category buttons move to the top.
 
+Use **Columns** above a table to show or hide columns and drag names to reorder them.
+Statistics tables share a layout. Changes carry over to Settings and other activities.
+Party Player Info has its own Columns button in Detailed view.
+
 Use the filters to narrow what's shown. Recent performance compares completed
 runs entered from the start, using those same filters. Overall includes the recent
 runs too, and unknown death counts are excluded from the death average.

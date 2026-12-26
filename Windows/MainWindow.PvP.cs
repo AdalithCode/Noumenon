@@ -37,6 +37,7 @@ public partial class MainWindow
         var enemies = record.Party.Count(player => player.PvPIsEnemy == true);
         var unknown = record.Party.Count - teammates - enemies;
         ImGui.Text($"Teammates: {teammates}    Enemies: {enemies}    Side unknown: {unknown}");
+        DrawColumnsButton("PvP records");
         ImGui.PushTextWrapPos();
         try
         {

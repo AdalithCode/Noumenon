@@ -13,6 +13,7 @@ public partial class MainWindow
     private bool showPreviousParty;
     private bool focusPreviousParty;
     private bool? previousPartyDetailedView;
+    private bool ShowPartyPvpColumns => config.ShowPartyPvpOptionsInPve || tracker?.ActiveContentTypeId == 6;
     private bool PartyInfoIsDetailed => previousPartyDetailedView ?? config.PartyInfoDetailedView;
     private DutyRecord? previousPartyDuty;
     private IReadOnlyList<PreviousPartyPlayer> previousParty = Array.Empty<PreviousPartyPlayer>();
@@ -100,9 +101,12 @@ public partial class MainWindow
 
             ImGui.TextUnformatted($"{previousParty.Count} players");
             var detailed = PartyInfoIsDetailed;
+            if (detailed)
+                DrawColumnsButton("Familiar Players", alignRight: false, includePvp: ShowPartyPvpColumns);
             var toggleWidth = ImGui.CalcTextSize("Detailed view").X + ImGui.GetFrameHeight() +
                 ImGui.GetStyle().ItemInnerSpacing.X;
             ImGui.SameLine();
+            if (ImGui.GetContentRegionAvail().X < toggleWidth) ImGui.NewLine();
             ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(),
                 ImGui.GetWindowSize().X - ImGui.GetStyle().WindowPadding.X - toggleWidth));
             if (ImGui.Checkbox("Detailed view", ref detailed))
@@ -263,7 +267,7 @@ public partial class MainWindow
             finally { ImGui.PopTextWrapPos(); }
             return;
         }
-        var includePvp = config.ShowPartyPvpOptionsInPve || tracker?.ActiveContentTypeId == 6;
+        var includePvp = ShowPartyPvpColumns;
         if (!BeginConfiguredTable("Familiar Players", tableId, verticalScroll: true,
                 height: Math.Max(1, ImGui.GetContentRegionAvail().Y),
                 fitRows: visiblePlayers.Count, includePvp: includePvp))

@@ -55,6 +55,7 @@ public partial class MainWindow
     private void DrawPersonalJobStatistics(PlayerViewData data)
     {
         DrawSectionHeading("Your Jobs");
+        DrawColumnsButton("Your Jobs");
         var rows = GetPersonalJobRows(data);
         if (rows.Count == 0)
         {

@@ -726,6 +726,7 @@ namespace Noumenon
                 .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(e => e.Player != null)
                 .Select(e => new PlayerEncounter { Record = e.Run, Player = e.Player! }));
             DrawSectionHeading("Stats by duty");
+            DrawColumnsButton("Duty Analysis");
             ImGui.PushTextWrapPos();
             try
             {

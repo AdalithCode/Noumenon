@@ -80,6 +80,7 @@ namespace Noumenon
                         ImGui.PushTextWrapPos();
                         try { ImGui.TextDisabled("Click a duty for details. Right-click for more options."); }
                         finally { ImGui.PopTextWrapPos(); }
+                        DrawColumnsButton("Records");
                         ImGui.Spacing();
                         ImGuiP.PushOverrideID(showCompleted ? completedTableScope : incompleteTableScope);
                         try { DrawRecordsTable(showCompleted); }

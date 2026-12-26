@@ -227,6 +227,8 @@ namespace Noumenon
                     return;
                 }
             }
+            if (statistic != PlayerStatistic.RaceAndGender)
+                DrawColumnsButton("Statistics");
             var rows = GetPlayerStatistics(data, statistic);
             if (rows.Count == 0)
             {

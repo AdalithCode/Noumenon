@@ -346,8 +346,10 @@ namespace Noumenon
         }
 
         private bool IsTableColumnVisible(string table, int index)
+            => IsColumnEnabled(table, index) && ColumnFitsActivity(table, index);
+
+        private bool ColumnFitsActivity(string table, int index)
         {
-            if (!IsColumnEnabled(table, index)) return false;
             if (activity == Activity.All || table is "Familiar Players" or "PvP records") return true;
 
             var id = TableColumnOptions[table][index].Id;
@@ -534,7 +536,7 @@ namespace Noumenon
                     EndPvpControl(pvpDisabled);
                 }
                 ImGui.SameLine();
-                ImGui.Selectable($"{label}{(mixed ? " *" : "")}###dragColumn", false, ImGuiSelectableFlags.None,
+                ImGui.Selectable($"{label}{(mixed ? " *" : "")}###dragColumn", false, ImGuiSelectableFlags.DontClosePopups,
                     new Vector2(ImGui.GetContentRegionAvail().X, ImGui.GetFrameHeight()));
                 if (ImGui.IsItemHovered() && (column.Required || mixed))
                     ImGui.SetTooltip(column.Required ? "Always shown. Drag to change its position." :
@@ -578,7 +580,48 @@ namespace Noumenon
             }
         }
 
-        private void DrawTableColumnSettings(string? fixedSection = null)
+        private void DrawColumnsButton(string section, bool alignRight = true, bool includePvp = true)
+        {
+            var style = ImGui.GetStyle();
+            var width = ImGui.CalcTextSize("Columns").X + style.FramePadding.X * 2;
+            var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+            var next = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + style.ItemSpacing.X;
+            if (next + width <= right)
+                ImGui.SameLine(alignRight ? right - width : 0);
+
+            ImGui.PushID(section);
+            try
+            {
+                if (ImGui.SmallButton("Columns")) ImGui.OpenPopup("ColumnEditor");
+                if (!ImGui.IsPopupOpen("ColumnEditor")) return;
+                var viewport = ImGui.GetMainViewport();
+                var size = viewport.WorkSize;
+                var origin = viewport.WorkPos;
+                var widthLimit = Math.Min(ImGui.GetFontSize() * 38, size.X * .92f);
+                var button = ImGui.GetItemRectMin();
+                var anchor = ImGui.GetItemRectMax();
+                var above = button.Y - origin.Y > origin.Y + size.Y - anchor.Y;
+                anchor.X = Math.Clamp(alignRight ? anchor.X - widthLimit : button.X, origin.X, origin.X + size.X - widthLimit);
+                anchor.Y = above ? button.Y - style.ItemSpacing.Y : anchor.Y + style.ItemSpacing.Y;
+                var room = above ? anchor.Y - origin.Y : origin.Y + size.Y - anchor.Y;
+                ImGui.SetNextWindowPos(anchor, ImGuiCond.Appearing, new Vector2(0, above ? 1 : 0));
+                ImGui.SetNextWindowSizeConstraints(new Vector2(widthLimit, 0),
+                    new Vector2(widthLimit, Math.Min(room - style.WindowPadding.Y, size.Y * .8f)));
+                if (!ImGui.BeginPopup("ColumnEditor")) return;
+                try
+                {
+                    DrawSectionHeading(section == "Familiar Players" ? "Party Player Info" : CategoryDisplayLabel(section));
+                    ImGui.Separator();
+                    DrawTableColumnSettings(section, contextual: true, includePvp: includePvp);
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton("Done")) ImGui.CloseCurrentPopup();
+                }
+                finally { ImGui.EndPopup(); }
+            }
+            finally { ImGui.PopID(); }
+        }
+
+        private void DrawTableColumnSettings(string? fixedSection = null, bool contextual = false, bool includePvp = true)
         {
             config.TableColumns ??= new();
             var available = ImGui.GetContentRegionAvail().X;
@@ -618,7 +661,7 @@ namespace Noumenon
             ImGui.PushTextWrapPos();
             try
             {
-                ImGui.TextDisabled(statistics ? "All statistics tables. Check to show; drag to reorder." :
+                ImGui.TextDisabled(statistics ? "Changes apply to all Statistics tables. Drag names to reorder." :
                     "Check to show. Drag names to reorder.");
             }
             finally { ImGui.PopTextWrapPos(); }
@@ -628,6 +671,8 @@ namespace Noumenon
             {
                 var order = GetConfiguredColumnOrder(table)
                     .Where(index => !IsRetiredPvpColumn(columns[index].Id) && columns[index].Id != "detail")
+                    .Where(index => !contextual || ColumnFitsActivity(table, index))
+                    .Where(index => includePvp || PvpColumnRank(table, columns[index].Id) < 0)
                     .OrderBy(index => PvpColumnRank(table, columns[index].Id) < 0 ? 0 : 1)
                     .ThenBy(index => PvpColumnRank(table, columns[index].Id)).ToArray();
                 foreach (var combat in new[] { false, true })
@@ -659,6 +704,8 @@ namespace Noumenon
                 ImGui.Spacing();
                 if (ImGui.SmallButton("Reset columns"))
                     ResetColumns();
+                if (contextual && ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Reset visibility and order for this section across all activities.");
             }
         }
     }
