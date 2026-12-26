@@ -157,10 +157,12 @@ public partial class MainWindow
             finally { ImGui.PopStyleColor(); }
             ImGui.TextWrapped($"{selected.Race}  ·  {selected.Gender}  ·  Last job: {selected.Encounters[0].Player.Job}");
             ImGui.Spacing();
-            if (ImGui.BeginTable("ProfileFacts", 2, ImGuiTableFlags.SizingStretchProp))
+            if (ImGui.BeginTable("ProfileFacts", 2, ImGuiTableFlags.SizingStretchSame))
             {
                 try
                 {
+                    ImGui.TableSetupColumn("Metric", ImGuiTableColumnFlags.WidthStretch, 3);
+                    ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 2);
                     DrawPeopleDetailValue("First seen", selected.FirstSeen.ToString("yyyy-MM-dd"));
                     DrawPeopleDetailValue("Last seen", selected.LastSeen.ToString("yyyy-MM-dd"));
                     DrawPeopleDetailValue("Encounters", selected.TimesSeen.ToString("N0"));
@@ -177,10 +179,12 @@ public partial class MainWindow
                 selected.Pvp.Assists.HasValue || selected.Pvp.Deaths.HasValue ||
                 selected.Pvp.DamageTaken.HasValue || selected.Pvp.HealingDone.HasValue || selected.Pvp.KnownResults > 0) && ImGui.CollapsingHeader("PvP stats"))
             {
-                if (ImGui.BeginTable("PlayerPvpSummary", 2, ImGuiTableFlags.SizingStretchProp))
+                if (ImGui.BeginTable("PlayerPvpSummary", 2, ImGuiTableFlags.SizingStretchSame))
                 {
                     try
                     {
+                        ImGui.TableSetupColumn("Metric", ImGuiTableColumnFlags.WidthStretch, 3);
+                        ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 2);
                         foreach (var (label, column) in new[]
                         {
                             ("Kills / min", 1), ("Deaths / min", 17), ("Assists / min", 2),
@@ -225,7 +229,7 @@ public partial class MainWindow
         {
             ImGui.TableSetupScrollFreeze(0, 1);
             if (wide) ImGui.TableSetupColumn("Date", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 6);
-            ImGui.TableSetupColumn("Duty");
+            ImGui.TableSetupColumn("Duty", ImGuiTableColumnFlags.WidthStretch, 1);
             ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 3);
             ImGui.TableSetupColumn("Deaths", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 4);
             if (wide) ImGui.TableSetupColumn("Result", ImGuiTableColumnFlags.WidthFixed, ImGui.GetFontSize() * 6);
