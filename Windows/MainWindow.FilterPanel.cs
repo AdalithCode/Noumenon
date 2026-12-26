@@ -126,7 +126,7 @@ namespace Noumenon
                         {
                             ImGui.TextDisabled(playerFilters
                                 ? "Filters apply across data tabs. Select multiple options in a dropdown to include any of them."
-                                : "Summary uses duty, queue, job and date filters.");
+                                : "Overview uses duty, queue, job and date filters.");
                         }
                         finally
                         {

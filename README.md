@@ -51,7 +51,7 @@ and your settings still cover your whole history.
   separate window. Right-click to add a player note; notes follow known name/world
   links and appear in their details. Choose their most observed or most recently
   seen race in Settings.
-- **Summary:** milestones, streaks, and your lifetime PvP totals and personal bests.
+- **Overview:** milestones, streaks, and your lifetime PvP totals and personal bests.
   **Today** shows saved runs started today in your local time: duty counts, time,
   your deaths, players met, and PvP results. New players have no earlier encounter
   in your saved history. Choose which rows to show under **Settings → Milestones → Today**.
@@ -61,14 +61,14 @@ the timer, your job, player count, wipes, and known deaths. Click it to see the
 players and details recorded so far. These update during the duty; editing
 becomes available after it ends.
 
-Statistics, Duty Analysis, Summary, and Settings show one category at a time.
+Statistics, Duty Analysis, Overview, and Settings show one category at a time.
 Pick one on the left; in smaller windows, the category buttons move to the top.
 
 Use the filters to narrow what's shown. Recent performance compares completed
 runs entered from the start, using those same filters. Overall includes the recent
 runs too, and unknown death counts are excluded from the death average.
 
-**Settings** is where you choose what gets recorded, including Trust/Duty Support
+Open **Settings** at the top right. This is where you choose what gets recorded, including Trust/Duty Support
 runs, alliance members, and PvP opponents. Explorer Mode isn't recorded. You can
 also choose your columns, reorder them, pick your milestones, set
 up the duty timer, and change the theme or colors.

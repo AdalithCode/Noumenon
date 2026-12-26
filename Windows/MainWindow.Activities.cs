@@ -104,7 +104,7 @@ public partial class MainWindow
 
     private void UpdateActivityTitle()
     {
-        var scope = showIntroduction || !config.StorageAvailable ? "" : showActivityHome ? "Home" :
+        var scope = showIntroduction || !config.StorageAvailable ? "" : showSettings ? "Settings" : showActivityHome ? "Home" :
             activityDetail != null ? DetailLabel() : ActivityNames[(int)activity];
         if (scope == titleScope) return;
         titleScope = scope;
@@ -180,40 +180,59 @@ public partial class MainWindow
 
     private void DrawActivityBar()
     {
-        var homeButton = config.LastActivity == null ? "View All" : "Back";
-        if (ImGui.Button(showActivityHome ? homeButton : "Home"))
-        {
-            showActivityHome = !showActivityHome;
-            if (!showActivityHome) SelectActivity(activity, activityDetail);
-        }
-        ImGui.SameLine();
+        var style = ImGui.GetStyle();
+        var gap = style.ItemSpacing.X;
+        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+        var wrapDetail = false;
+        var settingsX = right - ImGui.CalcTextSize("Settings").X - 2 * style.FramePadding.X;
         if (showActivityHome)
         {
-            var editWidth = ImGui.CalcTextSize("Edit Home").X + 2 * ImGui.GetStyle().FramePadding.X;
-            var room = ImGui.GetContentRegionAvail().X;
-            if (room > editWidth + ImGui.CalcTextSize("Your Activities").X + 16)
+            if (ImGui.Button(config.LastActivity == null ? "View All" : "Back"))
+                SelectActivity(activity, activityDetail);
+            var editX = settingsX - gap - ImGui.CalcTextSize("Edit Home").X - 2 * style.FramePadding.X;
+            if (editX > ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.CalcTextSize("Your Activities").X + 2 * gap)
             {
-                var right = ImGui.GetCursorPosX() + room;
+                ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();
                 DrawSectionHeading("Your Activities");
-                ImGui.SameLine(right - editWidth);
             }
+            ImGui.SameLine(editX);
             if (ImGui.Button("Edit Home")) ImGui.OpenPopup("EditHome");
-            var anchor = ImGui.GetItemRectMax() + new Vector2(0, ImGui.GetStyle().ItemSpacing.Y);
+            var anchor = ImGui.GetItemRectMax() + new Vector2(0, style.ItemSpacing.Y);
             ImGui.SetNextWindowPos(anchor, ImGuiCond.Appearing, new Vector2(1, 0));
             DrawHomePreferences();
-            return;
         }
-        var selected = (int)activity;
-        var hasDetail = activity is Activity.HighEnd or Activity.Standard or Activity.Pvp or Activity.Roulettes;
-        var width = ImGui.GetContentRegionAvail().X;
-        var inline = width > ImGui.GetFontSize() * 24;
-        ImGui.SetNextItemWidth(hasDetail && inline ? width * .44f : -1);
-        if (ImGui.Combo("##Activity", ref selected, ActivityNames, ActivityNames.Length))
-            SelectActivity((Activity)selected);
-        if (activity is not (Activity.HighEnd or Activity.Standard or Activity.Pvp or Activity.Roulettes)) return;
-        if (inline && hasDetail) ImGui.SameLine();
-        ImGui.SetNextItemWidth(-1);
+        else
+        {
+            if (ImGui.Button("Home")) showActivityHome = true;
+            ImGui.SameLine();
+            var width = settingsX - gap - ImGui.GetCursorPosX();
+            var inline = HasActivityDetail && width > ImGui.GetFontSize() * 24;
+            var selected = (int)activity;
+            ImGui.SetNextItemWidth(inline ? (width - gap) * .44f : width);
+            if (ImGui.Combo("##Activity", ref selected, ActivityNames, ActivityNames.Length))
+                SelectActivity((Activity)selected);
+            wrapDetail = HasActivityDetail && !inline;
+            if (HasActivityDetail && inline)
+            {
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(settingsX - gap - ImGui.GetCursorPosX());
+                DrawActivityDetail();
+            }
+        }
+        ImGui.SameLine(settingsX);
+        if (ImGui.Button("Settings")) OpenSettings();
+        if (wrapDetail)
+        {
+            ImGui.SetNextItemWidth(-1);
+            DrawActivityDetail();
+        }
+    }
+
+    private bool HasActivityDetail => activity is Activity.HighEnd or Activity.Standard or Activity.Pvp or Activity.Roulettes;
+
+    private void DrawActivityDetail()
+    {
         if (activity == Activity.Roulettes)
         {
             RefreshActivityIndex();

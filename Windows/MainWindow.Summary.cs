@@ -123,7 +123,7 @@ namespace Noumenon
 
         private static string SummaryCategoryLabel(string title) => title switch
         {
-            "Overall stats" => "Overview",
+            "Overall stats" => "Totals",
             "PvP player stats" => "Lifetime PvP",
             "Your PvP results" => "PvP results",
             "Duty Records" => "Duty records",

@@ -41,7 +41,7 @@ namespace Noumenon
         private (string Name, uint? Id)? dutyHistoryFilter;
         private bool dutyHistoryFullRunsOnly;
         private bool openDutyHistory;
-        private bool openSettings;
+        private bool showSettings;
 
         private DutyRecord? recordPendingDeletion;
         private bool openDeleteConfirmation;
@@ -128,8 +128,7 @@ namespace Noumenon
         public void OpenSettings()
         {
             showIntroduction = false;
-            showActivityHome = false;
-            openSettings = true;
+            showSettings = true;
             openDutyHistory = false;
             IsOpen = true;
         }
@@ -147,7 +146,7 @@ namespace Noumenon
             showDetailWindow = selectedRecord != null;
             if (selectedRecord == null)
             {
-                openSettings = false;
+                showSettings = false;
                 dutyHistoryFilter = null;
                 dutyHistoryFullRunsOnly = false;
                 openDutyHistory = true;
@@ -158,7 +157,7 @@ namespace Noumenon
         public void OpenDutyHistory(DutyRecord duty, bool fullRunsOnly = false)
         {
             showIntroduction = false;
-            openSettings = false;
+            showSettings = false;
             if (string.IsNullOrWhiteSpace(duty.DutyName))
                 return;
 
@@ -251,36 +250,28 @@ namespace Noumenon
             }
         }
 
-        public override void Draw()
+        private void DrawActivityTabs()
         {
-            LoadWorlds();
-            if (!config.StorageAvailable)
-            {
-                DrawFailedLoadRestore();
-                return;
-            }
-
-            if (showIntroduction)
-            {
-                DrawIntroduction();
-                return;
-            }
-
-            if (openDutyHistory || openSettings) showActivityHome = false;
-            DrawActivityBar();
-            if (showActivityHome)
-            {
-                DrawActivityHome();
-                return;
-            }
-
             var mainTabsScope = ImGui.GetID("MainTabs");
-            if (ImGui.BeginTabBar("MainTabs##RecordsPeople"))
+            if (ImGui.BeginTabBar("MainTabs##OverviewFirst", ImGuiTabBarFlags.FittingPolicyScroll))
             {
                 // Refresh the cached tab order without changing saved child control IDs.
                 ImGuiP.PushOverrideID(mainTabsScope);
                 try
                 {
+                    if (ImGui.BeginTabItem("Overview###Summary"))
+                    {
+                        try
+                        {
+                            DrawFilterPanel("Overview", playerFilters: false);
+                            DrawSummaryTab();
+                        }
+                        finally
+                        {
+                            ImGui.EndTabItem();
+                        }
+                    }
+
                     var recordsTabFlags = openDutyHistory
                         ? ImGuiTabItemFlags.SetSelected
                         : ImGuiTabItemFlags.None;
@@ -291,14 +282,13 @@ namespace Noumenon
                         {
                             DrawFilterPanel("Records");
                             DrawRecordsTab();
+                            openDutyHistory = false;
                         }
                         finally
                         {
                             ImGui.EndTabItem();
                         }
                     }
-
-                    openDutyHistory = false;
 
                     if (ImGui.BeginTabItem("People"))
                     {
@@ -338,39 +328,46 @@ namespace Noumenon
                             ImGui.EndTabItem();
                         }
                     }
-
-                    if (ImGui.BeginTabItem("Summary"))
-                    {
-                        try
-                        {
-                            DrawFilterPanel("Summary", playerFilters: false);
-                            DrawSummaryTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
-
-                    var settingsTabFlags = openSettings ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-                    if (ImGui.BeginTabItem("Settings", settingsTabFlags))
-                    {
-                        try
-                        {
-                            openSettings = false;
-                            DrawSettingsTab();
-                        }
-                        finally
-                        {
-                            ImGui.EndTabItem();
-                        }
-                    }
                 }
                 finally
                 {
                     ImGui.PopID();
                     ImGui.EndTabBar();
                 }
+            }
+        }
+
+        public override void Draw()
+        {
+            LoadWorlds();
+            if (!config.StorageAvailable)
+            {
+                DrawFailedLoadRestore();
+                return;
+            }
+
+            if (showIntroduction)
+            {
+                DrawIntroduction();
+                return;
+            }
+
+            if (openDutyHistory) showActivityHome = false;
+            if (showSettings)
+            {
+                if (ImGui.Button("Back")) showSettings = false;
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                DrawSectionHeading("Settings");
+                DrawSettingsTab();
+            }
+            else
+            {
+                DrawActivityBar();
+                if (showActivityHome)
+                    DrawActivityHome();
+                else
+                    DrawActivityTabs();
             }
 
             DrawResetSettingsConfirmation();
