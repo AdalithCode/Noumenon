@@ -40,16 +40,6 @@ namespace Noumenon
 
             var completed = GetRecordsViewData(true);
             var incomplete = GetRecordsViewData(false);
-            ImGui.PushTextWrapPos();
-            try
-            {
-                ImGui.TextDisabled(tracker.Armed
-                    ? "Recording is on."
-                    : "Recording is off. You can turn it back on in Settings.");
-            }
-            finally { ImGui.PopTextWrapPos(); }
-            ImGui.Spacing();
-
             DrawActiveDutySummary();
 
             if (!RecordsCategories.Contains(recordsCategory) || openDutyHistory)
@@ -77,9 +67,12 @@ namespace Noumenon
                             config.Save();
                         }
                         ImGui.Spacing();
-                        ImGui.PushTextWrapPos();
-                        try { ImGui.TextDisabled("Click a duty for details. Right-click for more options."); }
-                        finally { ImGui.PopTextWrapPos(); }
+                        if (tracker.Armed)
+                            ImGui.TextDisabled("Recording on");
+                        else
+                            ImGui.TextColored(RecordWarningColor, "Recording off");
+                        if (ImGui.IsItemHovered())
+                            ImGui.SetTooltip("Change recording in Settings > Duty Recording.");
                         DrawColumnsButton("Records");
                         ImGui.Spacing();
                         ImGuiP.PushOverrideID(showCompleted ? completedTableScope : incompleteTableScope);
@@ -312,7 +305,7 @@ namespace Noumenon
                                     if (warnings.Length > 0)
                                         ImGui.PopStyleColor();
                                 }
-                                var showWarningTooltip = (warnings.Length > 0 || partial) && ImGui.IsItemHovered();
+                                var rowHovered = ImGui.IsItemHovered();
 
                                 if (ImGui.BeginPopupContextItem($"RecordContext{id}"))
                                 {
@@ -374,10 +367,12 @@ namespace Noumenon
                                     }
                                     finally { ImGui.EndTooltip(); }
                                 }
-                                else if (showWarningTooltip)
+                                else if (rowHovered && (warnings.Length > 0 || partial))
                                     ImGui.SetTooltip(warnings.Length > 0
                                         ? "Missing recording data\n" + string.Join("\n", warnings)
                                         : "Partial PvP scoreboard\nAvailable stats are saved. Automatic lookups have finished.");
+                                else if (rowHovered)
+                                    ImGui.SetTooltip($"{r.DutyName}\nClick for details. Right-click for more options.");
 
                                 DrawTableCell(1, DutyClassification.DisplayType(r));
                                 DrawTableCell(2, r.PlayerJob);
@@ -598,6 +593,34 @@ namespace Noumenon
                 : (ascending ? party.OrderBy(value) : party.OrderByDescending(value)).ToList();
         }
 
+        private void DrawDutyFacts(DutyRecord run, bool inProgress, TimeSpan duration)
+        {
+            var state = inProgress ? "In progress" : run.Completed ? "Completed" : "Incomplete";
+            DrawSectionHeading(state + "  ·  " + FormatDuration(duration));
+            if (ImGui.CalcTextSize(run.DutyName).X > ImGui.GetContentRegionAvail().X - ImGui.GetFontSize() * 10)
+                DrawDashboardText(run.DutyName);
+            DrawDashboardText($"{DutyClassification.DisplayType(run)}  ·  {run.PlayerJob}  ·  {run.Timestamp:yyyy-MM-dd HH:mm:ss}");
+            ImGui.Spacing();
+
+            var pairs = ImGui.GetContentRegionAvail().X >= ImGui.GetFontSize() * 36 ? 2 : 1;
+            if (!ImGui.BeginTable("DutyFacts", pairs, ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.RowBg)) return;
+            try
+            {
+                void Fact(string text)
+                {
+                    ImGui.TableNextColumn();
+                    DrawDashboardText(text);
+                }
+                Fact($"Queue: {QueueDescription(run)}");
+                Fact($"Joined in progress: {(run.JoinedInProgress ? "Yes" : "No")}");
+                Fact(run.DutyType == "PvP"
+                    ? $"Team result: {PvpResultLabel(run, run.PvPPlacement)}"
+                    : $"Wipes: {run.WipeCount}");
+                Fact($"{EncounterTargetLabel} count: {GetDutyPlayerCounts(run).TargetPlayers}");
+            }
+            finally { ImGui.EndTable(); }
+        }
+
         private void DrawDetailWindow()
         {
             if (!showDetailWindow || selectedRecord == null)
@@ -620,17 +643,8 @@ namespace Noumenon
                         $"Duty Details - {r.DutyName}###DutyDetails",
                         ref isOpen))
                 {
-                    ImGui.TextColored(
-                        WindowAppearance.Accent,
-                        r.DutyName);
-
-                    ImGui.Separator();
-
+                    DrawDutyFacts(r, inProgress, duration);
                     if (!inProgress) DrawRecordDataWarnings(r);
-
-                    ImGui.Text($"Type: {DutyClassification.DisplayType(r)}");
-                    ImGui.Text($"Your job: {r.PlayerJob}");
-                    ImGui.TextUnformatted($"Queue: {QueueDescription(r)}");
                     DrawQueueDetails(r);
                     if (DutySettingsLabel(r) is { } settings) ImGui.TextWrapped(settings);
                     if (r.PremadeCount is > 0)
@@ -641,34 +655,16 @@ namespace Noumenon
                             ImGui.TextDisabled($"Identified {matched.Length} of {r.PremadeCount} queued teammates.");
                     }
 
-                    ImGui.Text(
-                        $"Started: {r.Timestamp:yyyy-MM-dd HH:mm:ss}");
-
-                    ImGui.Text(
-                        $"Time in duty: {FormatDuration(duration)}");
-
-                    ImGui.Text(
-                        $"Joined in progress: {(r.JoinedInProgress ? "Yes" : "No")}");
-
                     if (r.TimeBeforeJoining() is { } before)
                     {
                         ImGui.TextUnformatted($"Before you joined: {FormatDuration(before)}");
                         if (r.Completed || inProgress)
                             ImGui.TextUnformatted($"Total duty time: {FormatDuration(before + duration)}");
                     }
-                    if (r.DutyType != "PvP") ImGui.Text($"Wipes: {r.WipeCount}");
-                    ImGui.Text($"{EncounterTargetLabel} count: {GetDutyPlayerCounts(r).TargetPlayers}");
-
-                    if (inProgress) ImGui.TextUnformatted("Status: In progress");
-                    else ImGui.Text($"Completed: {(r.Completed ? "Yes" : "No")}");
-                    if (r.DutyType == "PvP")
-                        ImGui.Text($"Your team's result: {PvpResultLabel(r, r.PvPPlacement)}");
-
                     ImGui.Spacing();
                     ImGui.Separator();
                     ImGui.Spacing();
-
-                    ImGui.Text(r.DutyType == "PvP" ? $"PvP records ({r.Party.Count})" : $"Party ({r.Party.Count})");
+                    DrawSectionHeading(r.DutyType == "PvP" ? $"PvP Records ({r.Party.Count})" : $"Party ({r.Party.Count})");
                     if (r.PvPRosterComplete == true)
                     {
                         ImGui.PushTextWrapPos();
@@ -694,7 +690,8 @@ namespace Noumenon
                         var localPlayerName =
                             objectTable.LocalPlayer?.Name.TextValue;
 
-
+                        var partyWidth = ImGui.GetFontSize() * 44;
+                        var scroll = ImGui.GetContentRegionAvail().X < partyWidth;
                         if (BeginStyledTable(
                                 "partyDetail",
                                 7,
@@ -702,10 +699,13 @@ namespace Noumenon
                                 ImGuiTableFlags.RowBg |
                                 ImGuiTableFlags.Resizable |
                                 ImGuiTableFlags.SizingStretchProp |
-                                ImGuiTableFlags.Sortable))
+                                ImGuiTableFlags.Sortable | (scroll ? ImGuiTableFlags.ScrollX : ImGuiTableFlags.None),
+                                scroll ? new Vector2(0, FittedTableHeight("partyDetail", r.Party.Count, true)) : default,
+                                scroll ? partyWidth : 0))
                         {
                             try
                             {
+                                if (scroll) ImGui.TableSetupScrollFreeze(1, 0);
                                 ImGui.TableSetupColumn("Name");
                                 ImGui.TableSetupColumn("World");
                                 ImGui.TableSetupColumn("Job");
