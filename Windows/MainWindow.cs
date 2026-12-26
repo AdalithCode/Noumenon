@@ -75,6 +75,7 @@ namespace Noumenon
             dutyAnalysisCategory = config.DashboardCategories.GetValueOrDefault("DutyAnalysis");
             settingsCategory = config.DashboardCategories.GetValueOrDefault("Settings");
             showIntroduction = !config.HasSeenIntroduction;
+            RestoreActivity();
             IsOpen = showIntroduction;
 
             Size = new Vector2(800, 520);
@@ -94,6 +95,7 @@ namespace Noumenon
 
         public override void PreDraw()
         {
+            UpdateActivityTitle();
             appearanceColorCount = WindowAppearance.Push(config);
         }
 
@@ -160,7 +162,7 @@ namespace Noumenon
             if (string.IsNullOrWhiteSpace(duty.DutyName))
                 return;
 
-            SelectActivity(Activity.All);
+            SelectActivity(Activity.All, remember: false);
             dutyHistoryFilter = (duty.DutyName, duty.ContentFinderConditionId);
             dutyHistoryFullRunsOnly = fullRunsOnly;
             openDutyHistory = true;

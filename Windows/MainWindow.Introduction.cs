@@ -9,6 +9,7 @@ public partial class MainWindow
 
     private void FinishIntroduction(bool openSettingsAfter = false)
     {
+        if (!config.HasSeenIntroduction) showActivityHome = true;
         config.HasSeenIntroduction = true;
         config.Save();
         showIntroduction = false;
@@ -31,6 +32,9 @@ public partial class MainWindow
             ImGui.TextWrapped("In Settings, choose which duty types to record, whether to record Trust and Duty Support runs, and whether to track alliance members or opposing PvP players.");
             ImGui.Spacing();
             ImGui.Separator();
+            DrawSectionHeading("Home");
+            ImGui.TextWrapped("Pick an activity to see those runs across all five tabs. Choose All Activities for your full history. Noumenon remembers your last choice.");
+            ImGui.Spacing();
             DrawSectionHeading("Your tabs");
             ImGui.Spacing();
             ImGui.TextWrapped("Records: Open a saved duty to see its players, deaths, wipes, and any notes you've added. Right-click a duty to edit it, fix missing data, or delete it.");

@@ -380,7 +380,7 @@ namespace Noumenon
         private void ResetAllSettings()
         {
             config.ResetPreferences();
-            SelectActivity(Activity.All);
+            SelectActivity(Activity.All, remember: false);
             ClearFilters();
             filtersExpanded = false;
             selectedHeatmapMetric = 0;
