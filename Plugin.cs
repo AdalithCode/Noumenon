@@ -57,13 +57,10 @@ namespace Noumenon
             try
             {
                 config.Initialize(pluginInterface, ex => log.Error(ex, "Noumenon history storage error."), createDatabase: savedConfig == null);
-                var trackedTypes = config.TrackedContentTypeIds.Distinct().ToList();
                 var timerTypes = config.TimerVisibleContentTypeIds.Distinct().ToList();
                 var columnSettingsChanged = config.UpgradePvpColumnSettings();
                 var settingsChanged = savedConfig == null || columnSettingsChanged ||
-                    trackedTypes.Count != config.TrackedContentTypeIds.Count ||
                     timerTypes.Count != config.TimerVisibleContentTypeIds.Count;
-                config.TrackedContentTypeIds = trackedTypes;
                 config.TimerVisibleContentTypeIds = timerTypes;
                 if (config.StorageAvailable && settingsChanged)
                     config.Save();

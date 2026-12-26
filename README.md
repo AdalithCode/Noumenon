@@ -21,7 +21,8 @@ let me know what happened.
 
 Open with `/noumenon` or `/nom`. Use `/lastduty` to open your latest saved duty.
 
-Recording is on by default and stays on unless you turn it off in Settings.
+Recording is on by default. Double-click **Recording on** or **Recording off** in
+Records to toggle it for future duties. You can also change it in Settings.
 Your choice is saved between reloads and restarts. You can also use `/nom disarm`
 and `/nom arm`.
 
@@ -80,10 +81,9 @@ runs too, and unknown death counts are excluded from the death average.
 
 Open **Settings** at the top right. Search for a setting or pick a category. Use the dropdown in smaller windows.
 **Activities** lets you favorite or hide Home cards. **Integrations** has both plugin links and PlayerTrack imports.
-Under **Duty Recording**, choose duty types and whether to track alliance members
-and PvP opponents. Trust and Duty Support follow your duty type settings.
-Explorer Mode is skipped. You can
-also set up the duty timer and change the theme or colors.
+Recording covers all supported duty types, including Trust and Duty Support.
+Explorer Mode is skipped. Filters only change what you see. You can still choose
+which duties show the timer and Party Player Info.
 
 The introduction appears once. Read it again under **Settings → Help**, where
 you'll also find the repository, issue-report links and Reset all settings.

@@ -26,10 +26,10 @@ public partial class MainWindow
             ImGui.TextWrapped("Noumenon keeps a history of the duties you record and the players you meet in them.");
             ImGui.Spacing();
             DrawSectionHeading("Recording");
-            ImGui.TextWrapped("Recording is on by default and stays on unless you turn it off in Settings.");
+            ImGui.TextWrapped("Recording is on by default. Double-click the indicator in Records or use Settings to turn it off.");
             if (!config.RecordDuties)
                 ImGui.TextWrapped("You currently have recording turned off.");
-            ImGui.TextWrapped("Choose which duty types to record in Settings. Trust and Duty Support runs are included. You can also track alliance members and opposing PvP players.");
+            ImGui.TextWrapped("All supported duties are included, even Trust and Duty Support runs. Explorer Mode is skipped. You can also track alliance members and opposing PvP players.");
             ImGui.Spacing();
             ImGui.Separator();
             DrawSectionHeading("Home");

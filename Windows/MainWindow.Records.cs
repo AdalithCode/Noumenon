@@ -41,6 +41,32 @@ namespace Noumenon
             finally { PopRecordStyle(); }
         }
 
+        private void DrawRecordingToggle()
+        {
+            var start = ImGui.GetCursorScreenPos();
+            var height = ImGui.GetTextLineHeight();
+            var radius = ImGui.GetFontSize() * 0.25f;
+            var offset = radius * 2 + 8;
+            var width = offset + Math.Max(ImGui.CalcTextSize("Recording on").X, ImGui.CalcTextSize("Recording off").X);
+            ImGui.InvisibleButton("##RecordingToggle", new Vector2(width, height));
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                if (config.StorageAvailable && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+                    tracker.Armed = !tracker.Armed;
+                ImGui.SetTooltip(!config.StorageAvailable ? "Recording unavailable until history is loaded."
+                    : tracker.Armed ? "Double-click to stop recording future duties."
+                    : "Double-click to record future duties.");
+            }
+
+            var on = tracker.Armed;
+            var draw = ImGui.GetWindowDrawList();
+            draw.AddCircleFilled(start + new Vector2(radius + 2, height / 2), radius,
+                on ? ImGui.GetColorU32(WindowAppearance.Accent) : ImGui.GetColorU32(ImGuiCol.TextDisabled, 0.55f));
+            draw.AddText(start + new Vector2(offset, 0), ImGui.GetColorU32(on ? ImGuiCol.Text : ImGuiCol.TextDisabled),
+                on ? "Recording on" : "Recording off");
+        }
+
         private void DrawRecordViews()
         {
             // Keep the table IDs used by the old Completed/Incomplete tabs, including saved sorting.
@@ -89,17 +115,7 @@ namespace Noumenon
                             config.Save();
                         }
                         ImGui.Spacing();
-                        var radius = ImGui.GetFontSize() * 0.25f;
-                        var dot = ImGui.GetCursorScreenPos() + new Vector2(radius + 2, ImGui.GetTextLineHeight() / 2);
-                        ImGui.GetWindowDrawList().AddCircleFilled(dot, radius,
-                            ImGui.GetColorU32(tracker.Armed ? WindowAppearance.Accent : RecordWarningColor));
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + radius * 2 + 8);
-                        if (tracker.Armed)
-                            ImGui.TextUnformatted("Recording on");
-                        else
-                            ImGui.TextColored(RecordWarningColor, "Recording off");
-                        if (ImGui.IsItemHovered())
-                            ImGui.SetTooltip("Change recording in Settings > Duty Recording.");
+                        DrawRecordingToggle();
                         DrawColumnsButton("Records");
                         ImGui.Spacing();
                         ImGuiP.PushOverrideID(showCompleted ? completedTableScope : incompleteTableScope);

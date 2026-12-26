@@ -1,3 +1,4 @@
+using Noumenon.DutyTracking;
 using Dalamud.Bindings.ImGui;
 using System.Numerics;
 
@@ -142,18 +143,6 @@ namespace Noumenon
             }
         }
 
-        private static readonly (uint Id, string Name)[] SettingsContentTypes = new (uint Id, string Name)[]
-        {
-            (2, "Dungeons"),
-            (3, "Guildhests"),
-            (4, "Trials"),
-            (5, "Raids"),
-            (6, "PvP"),
-            (21, "Deep Dungeons"),
-            (28, "Ultimate Raids"),
-            (30, "V&C Dungeon"),
-            (37, "Chaotic Alliance Raid")
-        };
 
         private void DrawSettingsContent(string title)
         {
@@ -185,18 +174,13 @@ namespace Noumenon
             try
             {
                 ImGui.TextDisabled(
-                    "On by default and stays on until you turn it off. Your choice is saved when you reload or restart.");
+                    "Records all supported duties, including Trust and Duty Support. Explorer Mode is skipped. Double-click the recording indicator in Records to switch it on or off.");
             }
             finally
             {
                 ImGui.PopTextWrapPos();
             }
 
-            ImGui.Spacing();
-            DrawSettingsGroupHeading("Duty types");
-            ImGui.TextWrapped("Includes Trust and Duty Support runs. Explorer Mode is skipped.");
-            ImGui.Spacing();
-            DrawDutyTypeOptions(SettingsContentTypes, timer: false);
             ImGui.Spacing();
             DrawSettingsGroupHeading("PvP");
             DrawIntegrationStatus("PvpStatsStatus", "PvP Tracker", tracker.PvpTrackingAvailable);
@@ -314,7 +298,7 @@ namespace Noumenon
             DrawSettingsGroupHeading("Duty types");
             ImGui.TextDisabled("Choose which duties show party player info.");
             ImGui.Spacing();
-            DrawDutyTypeOptions(SettingsContentTypes, config.PartyInfoContentTypeIds,
+            DrawDutyTypeOptions(DutyClassification.SupportedTypes, config.PartyInfoContentTypeIds,
                 "PartyInfoDutyTypes", "PartyInfo");
         }
 
@@ -322,7 +306,8 @@ namespace Noumenon
         {
             ImGui.TextDisabled("Choose which duties show the timer.");
             ImGui.Spacing();
-            DrawDutyTypeOptions(SettingsContentTypes, timer: true);
+            DrawDutyTypeOptions(DutyClassification.SupportedTypes, config.TimerVisibleContentTypeIds,
+                "TimerDutyTypes", "TimerVisibility");
 
         }
 
@@ -686,14 +671,6 @@ namespace Noumenon
                 return changed;
             }
             finally { ImGui.EndGroup(); }
-        }
-
-        private void DrawDutyTypeOptions((uint Id, string Name)[] contentTypes, bool timer)
-        {
-            DrawDutyTypeOptions(contentTypes,
-                timer ? config.TimerVisibleContentTypeIds : config.TrackedContentTypeIds,
-                timer ? "TimerDutyTypes" : "RecordingDutyTypes",
-                timer ? "TimerVisibility" : "DutyTracking");
         }
 
         private void DrawDutyTypeOptions((uint Id, string Name)[] contentTypes, List<uint> selected,

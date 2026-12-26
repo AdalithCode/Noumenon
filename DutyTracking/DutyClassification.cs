@@ -4,6 +4,19 @@ namespace Noumenon.DutyTracking;
 
 internal static class DutyClassification
 {
+    internal static readonly (uint Id, string Name)[] SupportedTypes =
+    {
+        (2, "Dungeons"),
+        (3, "Guildhests"),
+        (4, "Trials"),
+        (5, "Raids"),
+        (6, "PvP"),
+        (21, "Deep Dungeons"),
+        (28, "Ultimate Raids"),
+        (30, "V&C Dungeon"),
+        (37, "Chaotic Alliance Raid")
+    };
+
     private static readonly HashSet<string> FrontlineMaps = new(StringComparer.OrdinalIgnoreCase)
     {
         "The Borderland Ruins (Secure)", "Seal Rock (Seize)", "The Fields of Glory (Shatter)",

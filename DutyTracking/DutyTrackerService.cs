@@ -148,7 +148,7 @@ namespace Noumenon.DutyTracking
             }
 
             if (cfc == null || !Armed || IsExcludedMode(mode) ||
-                !config.TrackedContentTypeIds.Contains(cfc.Value.ContentType.RowId))
+                !DutyClassification.SupportedTypes.Any(type => type.Id == cfc.Value.ContentType.RowId))
                 return;
 
             StartNewDuty(cfc.Value, dutyId, mode);
