@@ -85,8 +85,8 @@ public partial class MainWindow
             {
                 ImGui.TableNextRow();
                 DrawTableCell(0, row.Job);
-                if (SetConfiguredColumnIndex(1)) DrawShareBar(row.Runs, totalRuns, row.Runs.ToString());
-                if (SetConfiguredColumnIndex(2)) DrawShareBar(row.Time.TotalSeconds, totalTime.TotalSeconds, FormatMilestoneDuration(row.Time));
+                if (SetConfiguredColumnIndex(1)) DrawShareBar(row.Runs, totalRuns, row.Runs.ToString("N0"), row.Job);
+                if (SetConfiguredColumnIndex(2)) DrawShareBar(row.Time.TotalSeconds, totalTime.TotalSeconds, FormatMilestoneDuration(row.Time), row.Job, duration: true);
                 DrawTableCell(3, row.Deaths?.ToString() ?? "-");
                 DrawTableCell(4, row.AverageDeaths?.ToString("F2") ?? "-");
                 DrawTableCell(5, row.KnownDeathRuns.ToString());

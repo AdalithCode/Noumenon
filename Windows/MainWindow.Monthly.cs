@@ -15,6 +15,7 @@ public partial class MainWindow
     {
         public readonly Dictionary<int, Dictionary<string, double>> Months = new();
         public readonly Dictionary<string, double> Totals = new();
+        public readonly Dictionary<int, int> TimedRuns = new();
         public int First = int.MaxValue;
         public int Last;
         public int Offset;
@@ -102,6 +103,11 @@ public partial class MainWindow
             foreach (var run in data.AllRuns)
             {
                 if (monthlyHours ? run.TimeInDuty <= TimeSpan.Zero : !run.Completed) continue;
+                if (monthlyHours)
+                {
+                    var month = run.Timestamp.Year * 12 + run.Timestamp.Month - 1;
+                    chart.TimedRuns[month] = chart.TimedRuns.GetValueOrDefault(month) + 1;
+                }
                 chart.Add(run.Timestamp, DutyClassification.DisplayType(run), monthlyHours ? run.TimeInDuty.TotalHours : 1);
             }
             chart.Labels = data.TimeByType.Select(row => row.Type).Concat(chart.Totals.Keys).Distinct().ToArray();
@@ -146,6 +152,18 @@ public partial class MainWindow
         DrawMonthlyChart(chart, MonthlyMetric.Share, uniquePlayers);
     }
 
+    private static void ChartMarker(uint color)
+    {
+        var line = ImGui.GetTextLineHeight();
+        var pos = ImGui.GetCursorScreenPos();
+        ImGui.GetWindowDrawList().AddRectFilled(pos + new Vector2(0, line * .2f),
+            pos + new Vector2(line * .6f, line * .8f), color, 2);
+        ImGui.Dummy(new(line * .6f, line));
+        ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+    }
+
+    private static string RunCount(int count) => count == 1 ? "1 run" : $"{count:N0} runs";
+
     private static string MonthlyValue(double value, MonthlyMetric metric) =>
         metric == MonthlyMetric.Hours ? (value is > 0 and < 0.05 ? "<0.1h" : $"{value:0.#}h") : $"{value:N0}";
 
@@ -174,8 +192,16 @@ public partial class MainWindow
         var total = plot.Sums.Sum();
         var range = MonthDate(plot.Start).ToString("MMM yyyy");
         if (plot.Start != plot.End) range += $" to {MonthDate(plot.End):MMM yyyy}";
-        var unit = unique ? " players across groups" : share ? " encounters" : metric == MonthlyMetric.Runs ? " runs" : "";
-        ImGui.TextWrapped(unique ? $"{range}  ·  Unique players per group each month" : $"{range}  ·  {MonthlyValue(total, metric)}{unit}");
+        string Sample(double amount, int first, int last)
+        {
+            if (metric == MonthlyMetric.Runs) return RunCount((int)amount);
+            if (share) return unique ? $"{amount:N0} counted across groups" :
+                amount == 1 ? "1 encounter" : $"{amount:N0} encounters";
+            var runs = 0;
+            for (var key = first; key <= last; key++) runs += chart.TimedRuns.GetValueOrDefault(key);
+            return $"{MonthlyValue(amount, metric)}  ·  {RunCount(runs)}";
+        }
+        ImGui.TextWrapped(unique ? $"{range}  ·  Unique players per group each month" : $"{range}  ·  {Sample(total, plot.Start, plot.End)}");
         if (total == 0) { ImGui.TextDisabled("No activity in these months."); return; }
 
         var line = ImGui.GetTextLineHeight();
@@ -185,12 +211,14 @@ public partial class MainWindow
         var tick = share ? 25 : metric == MonthlyMetric.Runs ? Math.Ceiling(plot.Peak / 4)
             : Math.Max(0.1, Math.Ceiling(plot.Peak * 2.5) / 10);
         string TickLabel(int i) => share ? $"{tick * i}%" : MonthlyValue(tick * i, metric);
-        var left = pos.X + ImGui.CalcTextSize(TickLabel(4)).X + 10;
+        // Intermediate ticks such as 1.5h can be wider than the maximum (2h).
+        var ticks = new[] { TickLabel(0), TickLabel(1), TickLabel(2), TickLabel(3), TickLabel(4) };
+        var left = pos.X + ticks.Max(text => ImGui.CalcTextSize(text).X) + 10;
         var right = pos.X + avail.X - 4;
         if (right <= left) return;
         var height = Math.Clamp(avail.Y - line * 7, line * 5, line * 14);
         var bottom = pos.Y + line / 2 + height;
-        DrawChartAxis(left, right, bottom, height, TickLabel);
+        DrawChartAxis(left, right, bottom, height, i => ticks[i]);
         var step = (right - left) / plot.Sums.Length;
         var width = Math.Min(step * 0.72f, line * 3);
         var stride = Math.Max(1, (int)Math.Ceiling(ImGui.CalcTextSize("Sept  ").X / step));
@@ -200,7 +228,7 @@ public partial class MainWindow
             if (!share) colors[j] = DutyTypeColor(plot.Labels[j]);
             else if (j == colors.Length - 1 && (chart.Focus != null || chart.Labels.Length > 10))
                 colors[j] = ImGui.GetColorU32(ImGuiCol.TextDisabled);
-            else colors[j] = ChartSeriesColor(j);
+            else colors[j] = ChartSeriesColor(chart.Focus == null ? j : Array.IndexOf(chart.Labels, chart.Focus));
         }
         for (var i = 0; i < plot.Sums.Length; i++)
         {
@@ -213,17 +241,29 @@ public partial class MainWindow
             if (hovered)
             {
                 ImGui.BeginTooltip();
-                ImGui.TextUnformatted($"{month:MMMM yyyy}  ·  {MonthlyValue(sum, metric)}{unit}");
+                ImGui.TextUnformatted($"{month:MMMM yyyy}  ·  {Sample(sum, plot.Start + i, plot.Start + i)}");
+                if (sum > 0) ImGui.Separator();
             }
             for (var j = 0; j < plot.Labels.Length; j++)
             {
                 var amount = plot.Values[i, j];
-                if (amount <= 0) continue;
+                if (amount <= 0)
+                {
+                    if (hovered && sum > 0 && plot.Labels[j] == chart.Focus)
+                    {
+                        ChartMarker(colors[j]);
+                        ImGui.TextUnformatted($"{plot.Labels[j]}  0 (0%)");
+                    }
+                    continue;
+                }
                 var top = y - height * (float)(amount / (share ? sum : tick * 4));
                 draw.AddRectFilled(new(center - width / 2, top), new(center + width / 2, y), colors[j]);
                 y = top;
                 if (hovered)
-                    ImGui.TextUnformatted($"{plot.Labels[j]}  {MonthlyValue(amount, metric)}  ({amount / sum:P1})");
+                {
+                    ChartMarker(colors[j]);
+                    ImGui.TextUnformatted($"{plot.Labels[j]}  {MonthlyValue(amount, metric)}  ({amount / sum:0.#%})");
+                }
             }
             if (hovered) ImGui.EndTooltip();
             if (i % stride == 0)
@@ -239,13 +279,10 @@ public partial class MainWindow
         {
             if (plot.Totals[j] == 0 && chart.Focus != plot.Labels[j]) continue;
             var label = $"{plot.Labels[j]}  {MonthlyValue(plot.Totals[j], metric)}";
-            if (share && chart.Focus != null) label += $" ({plot.Totals[j] / total:P1})";
+            if (share && chart.Focus != null) label += $" ({plot.Totals[j] / total:0.#%})";
             if (sameLine && ImGui.GetItemRectMax().X + ImGui.CalcTextSize(label).X + line * 2 < edge)
                 ImGui.SameLine(0, line);
-            var marker = ImGui.GetCursorScreenPos();
-            draw.AddRectFilled(marker + new Vector2(0, line * 0.2f), marker + new Vector2(line * 0.6f, line * 0.8f), colors[j], 2);
-            ImGui.Dummy(new(line * 0.6f, line));
-            ImGui.SameLine(0, 5);
+            ChartMarker(colors[j]);
             ImGui.TextUnformatted(label);
             sameLine = true;
         }

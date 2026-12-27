@@ -200,7 +200,7 @@ public partial class MainWindow
                 ImGui.TableNextColumn();
                 ImGui.TextUnformatted(label(i));
                 ImGui.TableNextColumn();
-                DrawShareBar(counts[i], runs, counts[i].ToString());
+                DrawShareBar(counts[i], runs, counts[i].ToString("N0"), label(i));
             }
         }
         finally { EndStyledTable(); }
@@ -225,7 +225,7 @@ public partial class MainWindow
         return track;
     }
 
-    private void DrawShareBar(double value, double total, string label)
+    private void DrawShareBar(double value, double total, string label, string? category = null, bool duration = false)
     {
         var share = total > 0 ? Math.Clamp(value / total, 0, 1) : 0;
         var percent = share.ToString("0.#%");
@@ -248,6 +248,11 @@ public partial class MainWindow
         draw.AddText(new Vector2(min.X + inset, min.Y), color, label);
         if (fits) draw.AddText(new Vector2(max.X - inset - percentWidth, min.Y), color, percent);
         draw.PopClipRect();
-        if (!fits && ImGui.IsItemHovered()) ImGui.SetTooltip($"{label} ({percent})");
+        if (!ImGui.IsItemHovered()) return;
+        var amounts = duration
+            ? $"{FormatMilestoneDuration(TimeSpan.FromSeconds(value))} of {FormatMilestoneDuration(TimeSpan.FromSeconds(total))}"
+            : $"{value:N0} of {total:N0}";
+        var prefix = category == null ? "" : category + "\n";
+        ImGui.SetTooltip($"{prefix}{amounts}  ({percent})");
     }
 }

@@ -249,12 +249,19 @@ namespace Noumenon
             var angle = -MathF.PI / 2;
             var thickness = diameter * 0.14f;
             var radius = (diameter - thickness) / 2;
+            var mouse = ImGui.GetMousePos() - center;
+            var onRing = ImGui.IsWindowHovered() && Math.Abs(mouse.Length() - radius) <= thickness / 2;
+            var direction = MathF.Atan2(mouse.Y, mouse.X);
+            if (direction < angle) direction += MathF.Tau;
+            void ShowTime(DutyTime row) => ImGui.SetTooltip(
+                $"{row.Type}  ·  {RunCount(row.Runs)}\n{FormatMilestoneDuration(row.Time)} of {FormatMilestoneDuration(total)}  ({row.Time.TotalSeconds / total.TotalSeconds:0.#%})");
             for (var i = 0; i < rows.Count; i++)
             {
                 var arc = MathF.Tau * (float)(rows[i].Time.TotalSeconds / total.TotalSeconds);
                 var gap = rows.Count == 1 ? 0 : Math.Min(arc * 0.12f, 1 / radius);
                 draw.PathArcTo(center, radius, angle + gap, angle + arc - gap, Math.Max(2, (int)(arc * 24)));
                 draw.PathStroke(DutyTypeColor(rows[i].Type), ImDrawFlags.None, thickness);
+                if (onRing && direction >= angle && direction < angle + arc) ShowTime(rows[i]);
                 angle += arc;
             }
             var duration = FormatDuration(total);
@@ -273,11 +280,9 @@ namespace Noumenon
                     var row = rows[i];
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
-                    var pos = ImGui.GetCursorScreenPos();
-                    draw.AddRectFilled(pos, pos + new Vector2(line), DutyTypeColor(row.Type), 2);
-                    ImGui.Dummy(new Vector2(line));
-                    ImGui.SameLine();
+                    ChartMarker(DutyTypeColor(row.Type));
                     ImGui.TextWrapped(row.Type);
+                    if (ImGui.IsItemHovered()) ShowTime(row);
                     ImGui.TableNextColumn();
                     ImGui.TextUnformatted(FormatMilestoneDuration(row.Time));
                     ImGui.TableNextColumn();
@@ -421,8 +426,7 @@ namespace Noumenon
             {
                 DrawDashboardText(duty.Key);
                 if (ImGui.IsItemClicked()) selectedDutyPage = duty.Key;
-                DrawShareBar(duty.Count, data.CompletedDuties, duty.Count.ToString("N0"));
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Open {duty.Key}");
+                DrawShareBar(duty.Count, data.CompletedDuties, duty.Count.ToString("N0"), duty.Key);
                 if (ImGui.IsItemClicked()) selectedDutyPage = duty.Key;
                 ImGui.Spacing();
             }
@@ -451,7 +455,12 @@ namespace Noumenon
 
             if (heatmapMetric == 2)
             {
-                ImGui.TextWrapped("Amber below 50%, blue above. Only known results count. Frontline wins mean 1st place.");
+                ChartMarker(ImGui.GetColorU32(LowOutcome));
+                ImGui.TextUnformatted("Below 50%");
+                if (ImGui.GetContentRegionAvail().X > ImGui.GetFontSize() * 15) ImGui.SameLine();
+                ChartMarker(ImGui.GetColorU32(HighOutcome));
+                ImGui.TextUnformatted("Above 50%");
+                ImGui.TextWrapped("Only known results count. Frontline wins mean 1st place.");
                 ImGui.Spacing();
             }
 
@@ -553,8 +562,7 @@ namespace Noumenon
                                 cellText = $"{value:F1}% ({count} {(count == 1 ? "match" : "matches")})";
                             else
                                 cellText = $"{value:F1}m ({count} {(count == 1 ? "duty" : "duties")})";
-                            if (compact && heatmapMetric != 0 &&
-                                ImGui.CalcTextSize(heatmapMetric == 2 ? "100.0% (100 matches)" : "100.0m (100 duties)").X > ImGui.GetContentRegionAvail().X)
+                            if (heatmapMetric != 0 && ImGui.CalcTextSize(cellText).X > ImGui.GetContentRegionAvail().X)
                                 cellText = cellText.Replace(" (", "\n(");
                             ImGui.TextColored(textColor, cellText);
 
@@ -567,13 +575,13 @@ namespace Noumenon
                                     ImGui.TextUnformatted($"{day} - {period} ({i * 4:00}:00–{(i + 1) * 4:00}:00)");
                                     ImGui.Separator();
                                     ImGui.TextUnformatted(heatmapMetric == 2
-                                        ? $"Wins: {group!.PvpWins} / {count} matches with known results"
+                                        ? $"{group!.PvpWins:N0} of {count:N0} won  ({value:0.#}%)"
                                         : $"Duties: {count}");
 
                                     if (heatmapMetric == 1)
                                     {
                                         ImGui.TextUnformatted(
-                                            $"Average Duration: {value:F1} minutes");
+                                            $"Average duration  ·  {FormatDuration(TimeSpan.FromMinutes(value))}");
                                     }
                                 }
                                 finally
