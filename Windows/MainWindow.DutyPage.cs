@@ -61,7 +61,7 @@ public partial class MainWindow
         var page = data.Page?.Name == name ? data.Page : null;
         if (page == null)
         {
-            ImGui.TextDisabled("No runs match these filters.");
+            DrawEmptyResults("No matching runs", "Go back to pick another duty or adjust your filters.");
             return;
         }
 

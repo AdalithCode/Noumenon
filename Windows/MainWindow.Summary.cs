@@ -246,6 +246,11 @@ namespace Noumenon
             try
             {
                 if (!ImGui.BeginChild("SummaryContent", Vector2.Zero, false)) return;
+                if (config.History.Records.Count == 0)
+                {
+                    DrawEmptyHistory(null);
+                    return;
+                }
                 var metrics = SummaryCardMetrics;
                 var hasCards = DrawSummaryCards(metrics);
                 var categories = milestoneSections.Select(section => new SummaryCategoryView(section.Title,

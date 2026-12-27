@@ -36,7 +36,7 @@ namespace Noumenon
                     var jobs = statisticsCategory == "Your Jobs";
                     DrawSectionHeading(jobs ? "Your Jobs" : "Statistics");
                     DrawColumnsButton(jobs ? "Your Jobs" : "Statistics");
-                    DrawEmptyResults("No completed duties in this view.");
+                    DrawEmptyHistory(true);
                     return;
                 }
                 var overview = data.Overview;
@@ -74,7 +74,7 @@ namespace Noumenon
             ImGui.Spacing();
             if (overview.UniquePlayers == 0)
             {
-                ImGui.TextWrapped("No players match your filters.");
+                DrawEmptyResults("No matching players", "Check the player filters and who you’re counting.");
                 return;
             }
             ImGui.TextWrapped($"{overview.UniquePlayers - overview.RepeatPlayers:N0} seen once  ·  {overview.RepeatPlayers:N0} seen in multiple duties");
@@ -134,7 +134,7 @@ namespace Noumenon
             var groups = data.PartyLineups ??= BuildPartyLineups(data);
             if (groups.Count == 0)
             {
-                ImGui.TextWrapped("No matching 4- or 8-player PvE parties with all jobs recorded.");
+                DrawEmptyResults("No complete party lineups", "This view needs a 4- or 8-player PvE party with every job recorded.");
                 return;
             }
             if (partyJobIcons.Count == 0 && GameData != null)
@@ -193,7 +193,7 @@ namespace Noumenon
         private void DrawRaceStatistics(PlayerViewData data)
         {
             DrawPlayerStatisticTable(data, PlayerStatistic.Race);
-            if (statisticsOverTime || showComparison) return;
+            if (statisticsOverTime || showComparison || !data.Statistics.TryGetValue(PlayerStatistic.Race, out var races) || races.Count == 0) return;
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.Spacing();
@@ -249,7 +249,11 @@ namespace Noumenon
             }
             if (rows.Count == 0)
             {
-                DrawEmptyResults("No players in this group match your filters.");
+                DrawEmptyResults("No matching player data", (data.StatisticsEncounters ?? data.Encounters).Count == 0
+                    ? "Check your player filters and encounter minimum."
+                    : statistic == PlayerStatistic.RaceAndGender ? "This breakdown needs both race and gender for the same player."
+                    : statistic == PlayerStatistic.Datacenter ? "This breakdown needs a recorded home world."
+                    : $"This breakdown needs a recorded {label.ToLowerInvariant()}.");
                 return;
             }
 

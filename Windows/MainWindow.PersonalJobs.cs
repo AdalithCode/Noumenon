@@ -67,7 +67,7 @@ public partial class MainWindow
         var rows = GetPersonalJobRows(data);
         if (rows.Count == 0)
         {
-            ImGui.TextUnformatted("No completed duties match these filters.");
+            DrawEmptyResults("No matching jobs", "Check your job and player filters.");
             return;
         }
         var totalRuns = rows.Sum(row => row.Runs);

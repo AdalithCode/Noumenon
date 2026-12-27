@@ -168,7 +168,8 @@ public partial class MainWindow
         {
             if (players.Count == 0)
             {
-                ImGui.TextDisabled("No familiar players in this group.");
+                ImGui.TextWrapped(config.IncludeNewPartyPlayers ? "No players found in this group."
+                    : "No familiar players. Turn on Include new players in Party Overview to see everyone.");
                 return;
             }
             static string PastDuties(PreviousPartyPlayer player) => player.Duties == 0 ? "New" :
@@ -268,7 +269,8 @@ public partial class MainWindow
         if (visiblePlayers.Count == 0)
         {
             ImGui.PushTextWrapPos();
-            try { ImGui.TextDisabled("No familiar players in this group."); }
+            try { ImGui.TextWrapped(config.IncludeNewPartyPlayers ? "No players found in this group."
+                    : "No familiar players. Turn on Include new players in Party Overview to see everyone."); }
             finally { ImGui.PopTextWrapPos(); }
             return;
         }

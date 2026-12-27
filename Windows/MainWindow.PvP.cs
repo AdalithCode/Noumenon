@@ -43,7 +43,8 @@ public partial class MainWindow
         }
         if (record.Party.Count == 0)
         {
-            ImGui.TextDisabled("No players have been recorded yet.");
+            ImGui.TextWrapped(record.PvPLookupFinished ? "No player scores were saved for this match."
+                : "No player scores yet. Scores come from PvP Tracker after the match.");
             return;
         }
         var rowHeight = ImGui.GetTextLineHeight() + TableCellVerticalPadding * 2;

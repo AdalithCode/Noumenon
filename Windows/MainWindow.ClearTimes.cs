@@ -59,7 +59,7 @@ public partial class MainWindow
     {
         if (chart.Runs == 0)
         {
-            ImGui.TextWrapped("No timed clears from the start with these filters.");
+            DrawEmptyResults("No timed clears", "Clear a PvE duty from the start. Runs joined in progress don’t count.");
             return;
         }
 
@@ -74,6 +74,7 @@ public partial class MainWindow
             var run = chart.Records[0];
             ImGui.TextWrapped($"{chart.Scope}  ·  1 clear from the start  ·  {Duration(chart.Seconds[0])}");
             ImGui.TextUnformatted($"{run.Timestamp:MMM d, yyyy HH:mm}  ·  {RecordedJob(run)}");
+            ImGui.TextWrapped("One more timed clear will start the trend line.");
             return;
         }
         ImGui.TextWrapped($"{chart.Scope}  ·  {chart.Runs} clears from the start  ·  Fastest {Duration(chart.Minimum)}  ·  Latest {Duration(chart.Seconds[^1])}");
@@ -173,7 +174,7 @@ public partial class MainWindow
         var chart = data.ClearTimes ??= BuildClearTimeDistribution(data.FullRuns);
         if (chart.Runs == 0)
         {
-            ImGui.TextWrapped("No timed clears from the start with these filters.");
+            DrawEmptyResults("No timed clears", "Clear a PvE duty from the start. Runs joined in progress don’t count.");
             return;
         }
 

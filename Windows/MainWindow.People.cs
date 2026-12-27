@@ -167,7 +167,10 @@ namespace Noumenon
             ImGui.Spacing();
             if (people.Count == 0)
             {
-                DrawEmptyResults(minimumEncounters > 1 ? "No players found. Try lowering minimum encounters." : "No players in this view.");
+                if (data.Records.Count == 0) DrawEmptyHistory(true);
+                else DrawEmptyResults("No matching players", minimumEncounters > 1
+                    ? $"Try lowering the minimum of {minimumEncounters:N0} encounters."
+                    : "Check the player filters and who you’re counting.");
                 return;
             }
             var repeatShare = (double)data.RepeatPlayers / people.Count;
@@ -388,7 +391,7 @@ namespace Noumenon
                     if (selected == null || selected.Encounters.Count == 0)
                     {
                         ImGui.TextWrapped(historyUsesAllRecords ? "No recorded duties with this player."
-                            : "No duties with this player match these filters.");
+                            : "No matching duties with this player. Try widening the date range.");
                     }
                     else
                     {
@@ -405,7 +408,7 @@ namespace Noumenon
                         var scrollHistory = ImGui.GetContentRegionAvail().X < ImGui.GetFontSize() * 36;
                         if (history.Count == 0)
                         {
-                            ImGui.TextUnformatted("No duties match your search.");
+                            ImGui.TextUnformatted("No duties match your search. Try part of the duty name.");
                         }
                         else if (BeginStyledTable(
                             "playerHistoryTable", 5,

@@ -91,7 +91,12 @@ public partial class MainWindow
         ImGui.Spacing();
         if (data.FullRuns.Count == 0)
         {
-            ImGui.TextWrapped("No completed runs entered from the start match these filters.");
+            DrawEmptyResults("No full runs to compare", "Only completed runs you joined at the start count.");
+            return;
+        }
+        if (data.FullRuns.Count == 1)
+        {
+            ImGui.TextWrapped("Only one full run. Complete another from the start to compare recent runs with your overall average.");
             return;
         }
         DrawRecentRunControls(data.FullRuns.Count);
@@ -99,6 +104,8 @@ public partial class MainWindow
         if (performance == null) return;
         var recent = performance.Recent;
         var overall = performance.Overall;
+        if (recent.Runs == overall.Runs)
+            ImGui.TextWrapped("Recent includes every run. Choose a smaller number to compare.");
         ImGui.Spacing();
         if (BeginStyledTable("RecentPerformance", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
         {

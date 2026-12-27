@@ -169,11 +169,16 @@ public partial class MainWindow
 
     private static DateTime MonthDate(int key) => new(key / 12, key % 12 + 1, 1);
 
-    private static void DrawMonthlyChart(MonthlyChart chart, MonthlyMetric metric, bool unique = false)
+    private void DrawMonthlyChart(MonthlyChart chart, MonthlyMetric metric, bool unique = false)
     {
         if (chart.Months.Count == 0)
         {
-            ImGui.TextDisabled("No data for these filters.");
+            DrawEmptyResults("No monthly data", metric switch
+            {
+                MonthlyMetric.Share => "Check your player filters. This breakdown needs players with recorded details.",
+                MonthlyMetric.Runs => "Only completed duties count here. Switch to Hours to include unfinished runs.",
+                _ => "This chart needs a run with a recorded duration."
+            });
             return;
         }
         var share = metric == MonthlyMetric.Share;
@@ -202,7 +207,7 @@ public partial class MainWindow
             return $"{MonthlyValue(amount, metric)}  ·  {RunCount(runs)}";
         }
         ImGui.TextWrapped(unique ? $"{range}  ·  Unique players per group each month" : $"{range}  ·  {Sample(total, plot.Start, plot.End)}");
-        if (total == 0) { ImGui.TextDisabled("No activity in these months."); return; }
+        if (total == 0) { ImGui.TextWrapped("No activity in these months. Try Earlier or Later."); return; }
 
         var line = ImGui.GetTextLineHeight();
         var avail = ImGui.GetContentRegionAvail();

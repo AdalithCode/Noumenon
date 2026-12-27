@@ -266,7 +266,7 @@ namespace Noumenon
 
             if (records.Count == 0)
             {
-                DrawEmptyResults(completed ? "No completed duties in this view." : "No incomplete duties in this view.");
+                DrawEmptyHistory(completed);
                 return;
             }
 

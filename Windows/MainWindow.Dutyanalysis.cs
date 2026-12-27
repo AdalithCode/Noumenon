@@ -165,7 +165,7 @@ namespace Noumenon
                 {
                     DrawSectionHeading(PvpOnly ? "Stats by Map" : "Stats by Duty");
                     DrawColumnsButton("Duty Analysis");
-                    DrawEmptyResults("No duties in this view.");
+                    DrawEmptyHistory(null);
                     return;
                 }
                 DrawDashboardCards("DutyAnalysis",
@@ -202,7 +202,7 @@ namespace Noumenon
                     }
                     if (data.CompletedDuties == 0)
                     {
-                        DrawEmptyResults("No completed duties in this view.");
+                        DrawEmptyHistory(true);
                         return;
                     }
                     switch (title)
@@ -232,7 +232,7 @@ namespace Noumenon
             DrawSectionHeading("Time Investment");
             if (rows.Count == 0)
             {
-                ImGui.TextWrapped("No recorded time with these filters.");
+                DrawEmptyResults("No recorded time", "This chart needs a run with a recorded duration.");
                 return;
             }
             var total = TimeSpan.FromTicks(rows.Sum(row => row.Time.Ticks));
@@ -408,7 +408,7 @@ namespace Noumenon
             var chart = data.WipesBeforeClear ??= BuildWipeDistribution(data.FullRuns);
             if (chart.Runs == 0)
             {
-                ImGui.TextWrapped("No PvE clears from the start with these filters.");
+                DrawEmptyResults("No full PvE clears", "Wipes before clear only includes PvE duties you started and finished.");
                 return;
             }
 
@@ -742,7 +742,7 @@ namespace Noumenon
             ImGui.Spacing();
             if (stats.Count == 0)
             {
-                ImGui.TextDisabled("No duties with these filters.");
+                DrawEmptyHistory(null);
                 return;
             }
 

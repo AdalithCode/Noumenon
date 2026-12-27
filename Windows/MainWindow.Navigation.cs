@@ -71,12 +71,62 @@ public partial class MainWindow
         return selected!;
     }
 
-    private void DrawEmptyResults(string message)
+    private (long Version, int Count, Activity Group, string? Detail)? emptyScopeKey;
+    private bool hasCompletedInScope;
+    private bool hasIncompleteInScope;
+
+    private void DrawEmptyHistory(bool? completed)
+    {
+        var history = config.History;
+        var key = (history.ChangeVersion, history.Records.Count, activity, activityDetail);
+        if (emptyScopeKey != key)
+        {
+            hasCompletedInScope = hasIncompleteInScope = false;
+            foreach (var run in history.Records)
+            {
+                if (!MatchesActivity(run)) continue;
+                if (run.Completed) hasCompletedInScope = true;
+                else hasIncompleteInScope = true;
+                if (hasCompletedInScope && hasIncompleteInScope) break;
+            }
+            emptyScopeKey = key;
+        }
+
+        if (!hasCompletedInScope && !hasIncompleteInScope)
+        {
+            var title = history.Records.Count == 0 ? "No duties recorded yet" :
+                $"No runs yet in {(activityDetail == null ? ActivityNames[(int)activity] : DetailLabel())}";
+            var hint = !tracker.Armed ? "Turn on Record duties in Settings > Duty Recording." :
+                PvpOnly && !tracker.PvpTrackingAvailable ? "Enable PvP Tracker to record matches. See Settings > Integrations." :
+                activity == Activity.Roulettes ? "Queue through a roulette. Only runs with a recorded roulette source appear here." :
+                "Your first run will appear here after you leave the duty.";
+            DrawEmptyResults(title, hint, review: false);
+        }
+        else if (completed == false && !hasIncompleteInScope)
+            DrawEmptyResults("No incomplete duties", "All recorded runs in this activity were completed.", review: false);
+        else if (completed == true && !hasCompletedInScope)
+            DrawEmptyResults("No completed duties yet", "You can still see unfinished runs in Records > Incomplete Duties.", review: false);
+        else
+            DrawEmptyResults("No duties match your filters", "Try a wider date range or remove a filter.");
+    }
+
+    private void DrawEmptyResults(string message, string? hint = null, bool review = true)
     {
         ImGui.Spacing();
         ImGui.TextWrapped(message);
-        if (activeFilterCount > 0 && !filtersExpanded && ImGui.SmallButton("Review filters"))
-            filtersExpanded = true;
+        if (hint != null)
+        {
+            ImGui.PushTextWrapPos();
+            try { ImGui.TextDisabled(hint); }
+            finally { ImGui.PopTextWrapPos(); }
+        }
+        if (!review || activeFilterCount == 0 || filtersExpanded) return;
+        ImGui.PushID(message);
+        try
+        {
+            if (ImGui.SmallButton("Review filters")) filtersExpanded = true;
+        }
+        finally { ImGui.PopID(); }
     }
 
     private static int DrawViewPicker(string id, string[] choices, int selected)

@@ -220,7 +220,12 @@ public partial class MainWindow
         });
         if (rows.Count == 0)
         {
-            ImGui.TextWrapped(ComparisonMetric == Metric.Deaths ? "No matching PvE runs with known roles and duration." : "No matching PvP results for this stat. Check your filters and recorded scores.");
+            DrawEmptyResults("No matching comparisons", ComparisonMetric switch
+            {
+                Metric.Deaths => "Use timed PvE runs with known roles and deaths. Alliance raids are excluded.",
+                Metric.Wins => "Choose PvP matches with recorded results and known roles.",
+                _ => "Choose timed PvP matches with known roles and a recorded score for this stat."
+            });
             return;
         }
         var em = ImGui.GetTextLineHeight();

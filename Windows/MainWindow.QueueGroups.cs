@@ -33,10 +33,13 @@ public partial class MainWindow
         private (int View, QueueMetric Metric, int Minimum)? sortKey;
         private QueueGroup[] sorted = [];
 
+        public int LargestSample { get; private set; }
+
         public QueueGroup[] Ranked(int view, QueueMetric metric, int minimum)
         {
             if (sortKey == (view, metric, minimum)) return sorted;
             var rows = view switch { 1 => Exact, 2 => Teammates, _ => Sizes };
+            LargestSample = rows.Length == 0 ? 0 : rows.Max(row => row.Get(metric).Samples);
             sorted = rows.Where(r => r.Get(metric).Samples >= minimum && r.Get(metric).Value.HasValue)
                 .OrderBy(r => r.Get(metric).Value * (LowerQueueMetric(metric) ? 1 : -1))
                 .ThenByDescending(r => r.Runs).ThenBy(r => r.Label).ToArray();
@@ -116,7 +119,7 @@ public partial class MainWindow
         var known = data.TotalRuns - stats.Unknown;
         if (known == 0)
         {
-            ImGui.TextWrapped("No queue data for these duties. Older runs and missed queue pops stay unknown.");
+            DrawEmptyResults("No recorded queue groups", "Keep Noumenon loaded when the queue pops. Older runs may have no party snapshot.");
             return;
         }
         ImGui.TextWrapped($"{known:N0} known {(known == 1 ? "queue" : "queues")} · {stats.Unknown:N0} unknown · Group size includes you.");
@@ -145,10 +148,19 @@ public partial class MainWindow
             ImGui.InputInt("Min. runs with data", ref queueMinimum);
             queueMinimum = Math.Clamp(queueMinimum, 1, 99999);
             var rows = stats.Ranked(queueView, metric, queueMinimum);
-            if (rows.Length == 0) ImGui.TextWrapped("No groups with enough data for this stat.");
-            else DrawQueueTable(QueueViews[queueView], rows, metric, solo, stats.Overall.Get(metric));
-            if (rows.Length > 0 && metric is not (QueueMetric.Runs or QueueMetric.Hours) && solo.Samples < queueMinimum)
-                ImGui.TextDisabled("Not enough solo runs with these filters to compare.");
+            if (rows.Length == 0)
+            {
+                var hint = stats.Sizes.Length == 0 ? "This view needs a run you queued for with someone else."
+                    : queueView == 1 && stats.Exact.Length == 0 ? "Exact groups need every queued teammate identified. Try Party size."
+                    : queueView == 2 && stats.Teammates.Length == 0 ? "No queued teammates were identified. Try Party size."
+                    : stats.LargestSample == 0 ? "No recorded values for this stat. Try another one."
+                    : $"Set the minimum to {stats.LargestSample:N0} to see results.";
+                DrawEmptyResults("No matching groups", hint);
+                return;
+            }
+            DrawQueueTable(QueueViews[queueView], rows, metric, solo, stats.Overall.Get(metric));
+            if (metric is not (QueueMetric.Runs or QueueMetric.Hours) && solo.Samples < queueMinimum)
+                ImGui.TextWrapped($"Solo comparison needs {RunCount(queueMinimum)} with data. You have {solo.Samples:N0}.");
             if (queueView == 1 && stats.Partial > 0)
                 ImGui.TextWrapped($"{stats.Partial:N0} runs left out because a teammate is missing.");
             if (queueView == 2) ImGui.TextWrapped("Includes every run with that teammate, even in larger groups.");
