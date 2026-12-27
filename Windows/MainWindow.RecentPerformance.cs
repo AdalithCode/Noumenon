@@ -133,7 +133,7 @@ public partial class MainWindow
                     recent.Seconds, overall.Seconds, recent.Runs, color: data.PveRunsOnly);
                 Row("Deaths per run", recent.Deaths?.ToString("F2") ?? "-", overall.Deaths?.ToString("F2") ?? "-",
                     PerformanceChange(recent.Deaths, overall.Deaths, "fewer", "more"),
-                    recent.Deaths, overall.Deaths, recent.KnownDeathRuns);
+                    recent.Deaths, overall.Deaths, recent.KnownDeathRuns, color: data.PveRunsOnly);
                 if (!PvpOnly)
                     Row("Wipes per run", recent.Wipes.ToString("F2"), overall.Wipes.ToString("F2"),
                         PerformanceChange(recent.Wipes, overall.Wipes, "fewer", "more"),

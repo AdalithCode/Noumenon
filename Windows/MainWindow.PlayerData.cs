@@ -13,6 +13,7 @@ namespace Noumenon
         private sealed class PlayerViewData
         {
             public readonly object StatisticsToken = new();
+            public readonly HashSet<PlayerStatistic> FailedStatistics = [];
             public required List<DutyRecord> Records { get; init; }
             public required List<PlayerEncounter> Encounters { get; init; }
             public int ExcludedPlayers { get; init; }
@@ -361,11 +362,11 @@ namespace Noumenon
                 else if (pending.Work.Exception is { } error)
                 {
                     WorldLog?.Warning(error, "Could not calculate player statistics.");
-                    if (ReferenceEquals(data.StatisticsToken, pending.Token)) data.Statistics[pending.Kind] = [];
+                    if (ReferenceEquals(data.StatisticsToken, pending.Token)) data.FailedStatistics.Add(pending.Kind);
                 }
             }
             if (data.Statistics.TryGetValue(statistic, out var cached)) return cached;
-            if (pendingStatistic != null) return null;
+            if (pendingStatistic != null || data.FailedStatistics.Contains(statistic)) return null;
 
             var unique = uniquePlayers;
             var source = data.StatisticsEncounters ?? data.Encounters;

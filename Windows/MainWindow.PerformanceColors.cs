@@ -18,7 +18,7 @@ public partial class MainWindow
             {
                 ImGui.SetNextItemWidth(120);
                 changed |= ImGui.InputInt("Minimum sample size", ref minimum);
-                changed |= ImGui.Checkbox("Colorblind-friendly colors (blue and orange)", ref accessible);
+                changed |= DrawSettingsCheckbox("Colorblind-friendly colors (blue and orange)", ref accessible);
                 ImGui.TextColored(PerformanceColor(1), "Favorable");
                 ImGui.SameLine();
                 ImGui.TextColored(PerformanceColor(-1), "Unfavorable");

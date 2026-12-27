@@ -33,7 +33,8 @@ public partial class MainWindow
                     ? CopyMatchScore(new PlayerEncounter { Record = record, Player = player }) : null;
                 return (Record: record, Job: job, Score: score, Deaths: player == null ? (int?)null : EffectiveDeaths(record, player));
             }).ToList();
-        data.PersonalDeathBaseline = runs.Average(run => run.Deaths);
+        data.PersonalDeathBaseline = runs.Any(run => run.Record.DutyType == "PvP")
+            ? null : runs.Average(run => run.Deaths);
         if (!PveOnly)
             data.PersonalPvpBaseline = SummarizeScores(runs.Select(run => run.Score), countSamples: false);
         data.PersonalJobs = runs.GroupBy(run => run.Job)

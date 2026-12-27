@@ -244,7 +244,12 @@ namespace Noumenon
             var rows = GetPlayerStatistics(data, statistic);
             if (rows == null)
             {
-                ImGui.TextDisabled("Updating statistics...");
+                if (data.FailedStatistics.Contains(statistic))
+                {
+                    ImGui.TextWrapped("Couldn’t calculate this table. Check /xllog for details.");
+                    if (ImGui.SmallButton("Retry")) data.FailedStatistics.Remove(statistic);
+                }
+                else ImGui.TextDisabled("Updating statistics...");
                 return;
             }
             if (rows.Count == 0)
