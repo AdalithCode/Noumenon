@@ -109,21 +109,28 @@ public partial class MainWindow
                 ImGui.TableSetupColumn("Overall");
                 ImGui.TableSetupColumn("Change", ImGuiTableColumnFlags.WidthStretch, 1.5f);
                 ImGui.TableHeadersRow();
-                void Row(string label, string current, string baseline, string difference)
+                void Row(string label, string current, string baseline, string difference,
+                    double? value, double? average, int samples, bool color = true)
                 {
                     ImGui.TableNextRow();
                     DrawTableCell(0, label);
                     DrawTableCell(1, current);
                     DrawTableCell(2, baseline);
-                    DrawTableCell(3, difference);
+                    if (!color || difference == "No change")
+                        DrawTableCell(3, difference);
+                    else if (SetConfiguredColumnIndex(3))
+                        PerformanceText(difference, value, average, samples, true, "runs", false, baseline);
                 }
                 Row("Run time", FormatDuration(TimeSpan.FromSeconds(recent.Seconds)), FormatDuration(TimeSpan.FromSeconds(overall.Seconds)),
-                    PerformanceChange(recent.Seconds, overall.Seconds, "faster", "slower", time: true));
+                    PerformanceChange(recent.Seconds, overall.Seconds, "faster", "slower", time: true),
+                    recent.Seconds, overall.Seconds, recent.Runs, color: data.PveRunsOnly);
                 Row("Deaths per run", recent.Deaths?.ToString("F2") ?? "-", overall.Deaths?.ToString("F2") ?? "-",
-                    PerformanceChange(recent.Deaths, overall.Deaths, "fewer", "more"));
+                    PerformanceChange(recent.Deaths, overall.Deaths, "fewer", "more"),
+                    recent.Deaths, overall.Deaths, recent.KnownDeathRuns);
                 if (!PvpOnly)
                     Row("Wipes per run", recent.Wipes.ToString("F2"), overall.Wipes.ToString("F2"),
-                        PerformanceChange(recent.Wipes, overall.Wipes, "fewer", "more"));
+                        PerformanceChange(recent.Wipes, overall.Wipes, "fewer", "more"),
+                        recent.Wipes, overall.Wipes, recent.Runs, color: data.PveRunsOnly);
             }
             finally { EndStyledTable(); }
         }

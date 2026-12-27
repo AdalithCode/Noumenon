@@ -29,14 +29,18 @@ public partial class MainWindow
             {
                 var player = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName));
                 var job = RecordedJob(record);
-                return (Record: record, Job: job, Player: player, Deaths: player == null ? (int?)null : EffectiveDeaths(record, player));
-            });
+                var score = record.DutyType == "PvP" && player != null
+                    ? CopyMatchScore(new PlayerEncounter { Record = record, Player = player }) : null;
+                return (Record: record, Job: job, Score: score, Deaths: player == null ? (int?)null : EffectiveDeaths(record, player));
+            }).ToList();
+        data.PersonalDeathBaseline = runs.Average(run => run.Deaths);
+        if (!PveOnly)
+            data.PersonalPvpBaseline = SummarizeScores(runs.Select(run => run.Score), countSamples: false);
         data.PersonalJobs = runs.GroupBy(run => run.Job)
             .Select(group => new PersonalJobRow(group.Key, group.Count(),
                 TimeSpan.FromTicks(group.Sum(run => run.Record.TimeInDuty.Ticks)),
                 TotalKnownDeaths(group.Select(run => run.Deaths)), group.Count(run => run.Deaths.HasValue),
-                PveOnly ? new PvpStatistics() : BuildPvpStatistics(group.Where(run => run.Record.DutyType == "PvP" && run.Player != null)
-                    .Select(run => new PlayerEncounter { Record = run.Record, Player = run.Player! }))))
+                PveOnly ? new PvpStatistics() : SummarizeScores(group.Select(run => run.Score), countSamples: true)))
             .OrderByDescending(row => row.Runs).ThenBy(row => row.Job).ToList();
         return data.PersonalJobs;
     }
@@ -88,9 +92,10 @@ public partial class MainWindow
                 if (SetConfiguredColumnIndex(1)) DrawShareBar(row.Runs, totalRuns, row.Runs.ToString("N0"), row.Job);
                 if (SetConfiguredColumnIndex(2)) DrawShareBar(row.Time.TotalSeconds, totalTime.TotalSeconds, FormatMilestoneDuration(row.Time), row.Job, duration: true);
                 DrawTableCell(3, row.Deaths?.ToString() ?? "-");
-                DrawTableCell(4, row.AverageDeaths?.ToString("F2") ?? "-");
+                PerformanceCell(4, row.AverageDeaths?.ToString("F2") ?? "-", row.AverageDeaths,
+                    data.PersonalDeathBaseline, row.KnownDeathRuns, lower: true);
                 DrawTableCell(5, row.KnownDeathRuns.ToString());
-                DrawPvpStatisticCells(6, row.Pvp);
+                DrawPvpStatisticCells(6, row.Pvp, baseline: data.PersonalPvpBaseline, unit: "matches");
             }
         }
         finally { EndStyledTable(); }

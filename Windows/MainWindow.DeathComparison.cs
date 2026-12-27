@@ -249,6 +249,7 @@ public partial class MainWindow
         }
         ImGui.Dummy(new Vector2(width, em));
         ImGui.Separator();
+        var minimum = config.ColorPerformance ? Math.Max(10, PerformanceMinimum) : 10;
         foreach (var row in rows)
         {
             var at = ImGui.GetCursorScreenPos();
@@ -256,7 +257,8 @@ public partial class MainWindow
             ImGui.Dummy(new Vector2(width, height));
             if (!ImGui.IsItemVisible()) continue;
             var known = row.Expected > 0;
-            var neutral = !known || row.High <= row.Low || row.Runs < 10 || (uniquePlayers && row.Seen < 10) || (row.Low <= 1 && row.High >= 1);
+            var smallSample = row.Runs < minimum || (uniquePlayers && row.Seen < minimum);
+            var neutral = !known || row.High <= row.Low || smallSample || (row.Low <= 1 && row.High >= 1);
             var favorable = ComparisonMetric is Metric.Deaths or Metric.PvpDeaths ? row.Ratio < 1 : row.Ratio > 1;
             var color = neutral ? guide : !config.ColorPerformance || ComparisonMetric == Metric.Taken
                 ? ImGui.GetColorU32(WindowAppearance.Accent)
@@ -285,14 +287,14 @@ public partial class MainWindow
             }
             if (ImGui.IsItemHovered())
             {
-                var reading = !known ? "No baseline" : neutral ? "Inconclusive"
+                var reading = !known ? "No baseline" : smallSample ? "Below sample minimum" : neutral ? "Inconclusive"
                     : row.Ratio > 1 ? "Above expected" : "Below expected";
                 var range = !known ? "No baseline to compare." : row.High <= row.Low ? "No measurable spread." : $"Estimated range: {row.Low:0.00}–{row.High:0.00}×";
                 ImGui.SetTooltip($"{row.Label} · {row.Seen:N0} {(uniquePlayers ? "players" : "encounters")} in {row.Runs:N0} runs\n{MetricLabels[(int)ComparisonMetric]}: {FormatScore(row.Actual, row.Exposure, recorded: true)} recorded, {FormatScore(row.Expected, row.Exposure)} expected\n{reading} · {range}");
             }
         }
         ImGui.TextWrapped(uniquePlayers
-            ? "Each player counts equally. Gray means inconclusive or fewer than 10 players or runs."
-            : "Gray means inconclusive or fewer than 10 runs. Hover for details.");
+            ? $"Each player counts equally. Gray means inconclusive or fewer than {minimum:N0} players or runs."
+            : $"Gray means inconclusive or fewer than {minimum:N0} runs. Hover for details.");
     }
 }

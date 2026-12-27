@@ -26,6 +26,7 @@ namespace Noumenon
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
             public string? JoinSummary { get; init; }
+            public bool PveRunsOnly { get; init; }
             public PvpStatistics? PvpBaseline { get; set; }
             public double? PveWipes { get; init; }
             public double? PveCompletion { get; init; }
@@ -95,6 +96,7 @@ namespace Noumenon
                 ExcludedPlayers = excluded.Count,
                 AllRuns = allRuns,
                 FullRuns = fullRuns,
+                PveRunsOnly = fullRuns.All(run => run.DutyType != "PvP"),
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
                     .GroupBy(DutyClassification.DisplayType)
                     .Select(group => new DutyTime(group.Key, group.Count(), TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks))))

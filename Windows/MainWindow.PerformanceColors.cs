@@ -19,7 +19,11 @@ public partial class MainWindow
                 ImGui.SetNextItemWidth(120);
                 changed |= ImGui.InputInt("Minimum sample size", ref minimum);
                 changed |= ImGui.Checkbox("Colorblind-friendly colors (blue and orange)", ref accessible);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Blue is favorable. Orange is unfavorable.");
+                ImGui.TextColored(PerformanceColor(1), "Favorable");
+                ImGui.SameLine();
+                ImGui.TextColored(PerformanceColor(-1), "Unfavorable");
+                ImGui.TextWrapped("Table values stay neutral within 10% of the filtered average. Hover a value to see the comparison.");
+                ImGui.TextWrapped("Compare always needs at least 10 runs and a range that excludes the expected value.");
             }
             finally { ImGui.Unindent(); }
         }
@@ -35,7 +39,7 @@ public partial class MainWindow
 
     private static double PerformanceStrength(double value, double average, int samples, int minimum, bool lower)
     {
-        if (samples < minimum || average <= 0) return 0;
+        if (samples < minimum || average <= 0 || !double.IsFinite(value) || !double.IsFinite(average)) return 0;
         var delta = (value - average) / average;
         var strength = Math.Clamp((Math.Abs(delta) - .10) / .15, 0, 1);
         return Math.CopySign(strength, lower ? -delta : delta);
@@ -79,8 +83,12 @@ public partial class MainWindow
         else ImGui.TextColored(PerformanceColor(strength), text);
         if (!ImGui.IsItemHovered()) return;
         var reference = formattedAverage ?? (percent ? $"{mean:F1}%" : mean.ToString("N2"));
-        var difference = mean <= 0 || v == mean ? "" : $"\n{Math.Abs(v - mean) / mean:P1} {(v >= mean ? "above" : "below")} average";
-        var note = samples < PerformanceMinimum ? $"\nColor starts at {PerformanceMinimum:N0} samples." : "";
+        var direction = v > mean ? "above" : "below";
+        var difference = mean <= 0 || v == mean ? "" : percent
+            ? $"\n{Math.Abs(v - mean):0.#} percentage points {direction} average"
+            : $"\n{Math.Abs(v - mean) / mean:0.#%} {direction} average";
+        var note = samples < PerformanceMinimum ? $"\nColor starts at {PerformanceMinimum:N0} samples."
+            : strength == 0 && mean > 0 ? "\nWithin 10% of average." : "";
         ImGui.SetTooltip($"{text} · {samples:N0} {unit}\nFiltered average: {reference}{difference}\n{(lower ? "Lower" : "Higher")} is favorable.{note}");
     }
 }

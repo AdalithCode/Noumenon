@@ -23,6 +23,8 @@ namespace Noumenon
             public int MatchingPeople { get; set; }
             public int RepeatPlayers { get; set; }
             public List<PlayerEncounter>? StatisticsEncounters { get; set; }
+            public PvpStatistics? PersonalPvpBaseline { get; set; }
+            public double? PersonalDeathBaseline { get; set; }
             public List<PersonalJobRow>? PersonalJobs { get; set; }
             public Dictionary<int, List<PartyLineup>>? PartyLineups { get; set; }
             public (int Column, bool Ascending, List<PersonalJobRow> Rows)? PersonalJobsSort { get; set; }
