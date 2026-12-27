@@ -166,7 +166,7 @@ namespace Noumenon
             ImGui.Spacing();
         }
         private readonly Dictionary<bool, RecordsViewData> recordsViews = new();
-        private (string PlayerFilters, (string Name, uint? Id)? DutyHistory, bool FullRunsOnly)? recordsViewFilterKey;
+        private (PlayerFilterKey PlayerFilters, (string Name, uint? Id)? DutyHistory, bool FullRunsOnly)? recordsViewFilterKey;
         private long recordsViewHistoryVersion = -1;
         private int recordsViewRecordCount = -1;
         private int recordsViewDateIndex;

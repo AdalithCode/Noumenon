@@ -40,7 +40,7 @@ namespace Noumenon
             public long? PvpAssists { get; init; }
             public int TeammateEncounters { get; init; }
             public int EnemyEncounters { get; init; }
-            public PvpStatistics Pvp { get; init; } = new();
+            public required PvpStatistics Pvp { get; init; }
             public double? AverageDeaths => KnownDeathEncounters == 0 ? null : (double?)TotalDeaths / KnownDeathEncounters;
         }
 
@@ -77,24 +77,14 @@ namespace Noumenon
             return encounters;
         }
 
-        private string GetPlayerRace(IEnumerable<PlayerEncounter> encounters)
-        {
-            var known = encounters.Where(entry => !string.IsNullOrWhiteSpace(entry.Player.Race) && entry.Player.Race != "Unknown");
-            if (config.UseMostRecentPlayerRace)
-                return known.OrderByDescending(entry => entry.Record.Timestamp)
-                    .Select(entry => entry.Player.Race).FirstOrDefault() ?? "Unknown";
-
-            return known.GroupBy(entry => entry.Player.Race)
-                .OrderByDescending(race => race.Count())
-                .ThenByDescending(race => race.Max(entry => entry.Record.Timestamp))
-                .Select(race => race.Key).FirstOrDefault() ?? "Unknown";
-        }
-
         private List<PeopleTableRow> GetPeopleRows(PlayerViewData data)
         {
             if (data.People != null)
                 return data.People;
 
+            var noScores = new PvpStatistics();
+            var duties = new HashSet<string>();
+            var races = new Dictionary<string, (int Count, DateTime Last)>();
             var people = data.Encounters
                 .GroupBy(StatisticsIdentity)
                 .Select(group =>
@@ -102,7 +92,12 @@ namespace Noumenon
                     int knownDeaths = 0, totalDeaths = 0, deathless = 0;
                     int sprouts = 0, mentors = 0, teammates = 0, enemies = 0;
                     bool hasPvp = false;
-                    var duties = new HashSet<string>();
+                    duties.Clear();
+                    races.Clear();
+                    var queueKnown = false;
+                    var queued = 0;
+                    var ordered = true;
+                    var previous = DateTime.MaxValue;
                     string? gender = null;
                     foreach (var entry in group)
                     {
@@ -114,6 +109,17 @@ namespace Noumenon
                             if (deaths.Value == 0) deathless++;
                         }
                         duties.Add(entry.Record.DutyName);
+                        queueKnown |= entry.Record.PremadeCount.HasValue;
+                        if (entry.Player.QueuedTogether) queued++;
+                        var timestamp = entry.Record.Timestamp;
+                        if (timestamp > previous) ordered = false;
+                        previous = timestamp;
+                        var race = entry.Player.Race;
+                        if (!string.IsNullOrWhiteSpace(race) && race != "Unknown")
+                        {
+                            var stats = races.GetValueOrDefault(race);
+                            races[race] = (stats.Count + 1, timestamp > stats.Last ? timestamp : stats.Last);
+                        }
                         if (gender == null && !string.IsNullOrWhiteSpace(entry.Player.Gender) && entry.Player.Gender != "Unknown")
                             gender = entry.Player.Gender;
                         if (GetPlayerStatus(entry.Player) == "Sprout") sprouts++;
@@ -125,16 +131,24 @@ namespace Noumenon
                             if (entry.Player.PvPIsEnemy == true) enemies++;
                         }
                     }
-                    var pvp = hasPvp ? BuildPvpStatistics(group) : new PvpStatistics();
+                    var raceName = "Unknown";
+                    (int Count, DateTime Last) best = default;
+                    foreach (var (name, stats) in races)
+                    {
+                        if (best.Count > 0 && (config.UseMostRecentPlayerRace
+                            ? stats.Last <= best.Last : stats.CompareTo(best) <= 0)) continue;
+                        raceName = name;
+                        best = stats;
+                    }
+                    var pvp = hasPvp ? BuildPvpStatistics(group) : noScores;
                     return new PeopleTableRow
                     {
                         Name = group.Key.Name,
                         World = group.Key.World,
-                        Race = GetPlayerRace(group),
+                        Race = raceName,
                         Gender = gender ?? "Unknown",
-                        Encounters = group.OrderByDescending(entry => entry.Record.Timestamp).ToList(),
-                        QueuedTogether = group.Any(e => e.Record.PremadeCount.HasValue)
-                            ? group.Count(e => e.Player.QueuedTogether) : null,
+                        Encounters = ordered ? group.ToList() : group.OrderByDescending(entry => entry.Record.Timestamp).ToList(),
+                        QueuedTogether = queueKnown ? queued : null,
                         KnownDeathEncounters = knownDeaths,
                         TotalDeaths = knownDeaths == 0 ? null : totalDeaths,
                         DifferentDuties = duties.Count,
@@ -202,9 +216,14 @@ namespace Noumenon
                             ? sortSpecs.Specs.SortDirection : ImGuiSortDirection.Ascending;
                         if (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction))
                         {
-                            people = SortTableRows(people, player => sortColumn switch
+                            if (sortColumn == 0)
                             {
-                                0 => DisplayPlayerName(player.Name, player.World),
+                                string Name(PeopleTableRow row) => DisplayPlayerName(row.Name, row.World);
+                                people = direction == ImGuiSortDirection.Ascending
+                                    ? people.OrderBy(Name).ToList() : people.OrderByDescending(Name).ToList();
+                            }
+                            else people = SortTableRows(people, player => sortColumn switch
+                            {
                                 1 => DisplayPlayerWorld(player.World),
                                 2 => player.Race,
                                 3 => player.Gender,

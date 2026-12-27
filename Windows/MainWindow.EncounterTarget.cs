@@ -17,9 +17,14 @@ public partial class MainWindow
         { EncounterTargetGender, EncounterTargetRace.Length == 0 ? "players" : EncounterTargetRace }
         .Where(value => value.Length > 0));
 
-    private bool MatchesEncounterTarget(string race, string gender) =>
-        (EncounterTargetRace.Length == 0 || race == EncounterTargetRace) &&
-        (EncounterTargetGender.Length == 0 || gender == EncounterTargetGender);
+    private readonly record struct EncounterTarget(string Race, string Gender)
+    {
+        public bool Matches(string race, string gender) =>
+            (Race.Length == 0 || race == Race) && (Gender.Length == 0 || gender == Gender);
+    }
+
+    private EncounterTarget CurrentTarget => new(EncounterTargetRace, EncounterTargetGender);
+    private bool MatchesEncounterTarget(string race, string gender) => CurrentTarget.Matches(race, gender);
 
     private bool MatchesEncounterTarget(PartyMemberSnapshot player) => MatchesEncounterTarget(player.Race, player.Gender);
 

@@ -15,7 +15,7 @@ namespace Noumenon
         private long milestoneHistoryVersion = -1;
         private Dictionary<string, string>? milestoneAliases;
         private int milestoneRecordCount = -1;
-        private string? milestoneFilterKey;
+        private (bool Settings, DutyFilterKey Filters)? milestoneFilterKey;
         private string? milestonePlayerName;
         private bool milestonesIncludeSelf;
         private string? milestoneTeammates;
@@ -29,17 +29,7 @@ namespace Noumenon
 
         private void RefreshMilestonesIfNeeded(string? localName, bool forSettings = false)
         {
-            var dutyFilterKey = string.Join("|", forSettings,
-                string.Join(",", selectedDutyTypes.OrderBy(x => x, StringComparer.Ordinal)),
-                string.Join(",", selectedPvpModes.Order()),
-                string.Join(",", selectedOwnJobs.Order(StringComparer.Ordinal)),
-                globalDutySearchText.Trim(),
-                selectedTimeRange.ToString(),
-                activity.ToString(), activityDetail, favoritesOnly.ToString(), queueFilter, partyFilter,
-                dutiesWithNotesOnly.ToString(),
-                customStartDate.Date.ToString("yyyyMMdd"),
-                customEndDate.Date.ToString("yyyyMMdd"), EncounterTargetRace, EncounterTargetGender,
-                config.AnonymousMode.ToString(), config.AnonymousUseJobs.ToString(), config.AnonymousHideWorlds.ToString());
+            var dutyFilterKey = (forSettings, GetDutyFilterKey());
 
             var now = DateTime.Now;
             var dateIndex = GetRollingDateIndex(now);
@@ -518,34 +508,60 @@ namespace Noumenon
                 return;
             }
 
-            var encounters = records
-                .SelectMany(r => r.Party
-                    .Where(p => MatchesTeammateFilter(p) && (IncludeSelfInView || !IsRecordingPlayer(r, p, localName)))
-                    .Select(p => new MilestoneEncounter(r, p, EffectiveDeaths(r, p))))
-                .GroupBy(entry => (entry.Record,
-                    Identity: PlayerIdentityLinks.Resolve(config, entry.Player.Name, entry.Player.World)))
-                .Select(group => group.First())
-                .ToList();
+            var players = new Dictionary<(string, string), MilestonePlayer>();
+            var playersWithKnownDeaths = new List<MilestonePlayer>();
+            var worlds = new HashSet<string>();
+            var days = new Dictionary<DateTime, MilestoneDay>();
+            var encounterCount = 0;
+            var target = CurrentTarget;
+            var knownDeathEncounters = new List<MilestoneEncounter>();
+            var byRecord = new Dictionary<DutyRecord, (int Players, int Known, int Deaths, int Targets, int Sprouts, int Mentors, int Races)>(ReferenceEqualityComparer.Instance);
+            var seen = new HashSet<(string, string)>();
+            var races = new HashSet<string>();
+            var dutiesWithKnownDeaths = new List<DutyRecord>();
+            foreach (var run in records)
+            {
+                if (byRecord.ContainsKey(run)) continue;
+                var date = run.Timestamp.Date;
+                if (!days.TryGetValue(date, out var day)) days.Add(date, day = new MilestoneDay());
+                seen.Clear();
+                races.Clear();
+                int known = 0, deaths = 0, targets = 0, sprouts = 0, mentors = 0;
+                foreach (var player in run.Party)
+                {
+                    if (!MatchesTeammateFilter(player) || (!IncludeSelfInView && IsRecordingPlayer(run, player, localName))) continue;
+                    var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+                    if (!seen.Add(identity)) continue;
+                    encounterCount++;
+                    if (!players.TryGetValue(identity, out var person))
+                        players.Add(identity, person = new MilestonePlayer(identity));
+                    person.Count++;
+                    person.Duties.Add(run.DutyName);
+                    day.Players.Add(identity);
+                    if (!string.IsNullOrWhiteSpace(player.World) && player.World != "Unknown") worlds.Add(player.World);
+                    if (EffectiveDeaths(run, player) is int count)
+                    {
+                        knownDeathEncounters.Add(new(run, player, count));
+                        if (person.Known++ == 0) playersWithKnownDeaths.Add(person);
+                        person.Deaths = checked(person.Deaths + count);
+                        if (count == 0) person.Deathless++;
+                        known++;
+                        deaths = checked(deaths + count);
+                    }
+                    if (target.Matches(player.Race, player.Gender)) targets++;
+                    if (MatchesStatus(player, "Sprout")) sprouts++;
+                    if (MatchesStatus(player, "Mentor")) mentors++;
+                    if (!string.IsNullOrWhiteSpace(player.Race) && player.Race != "Unknown") races.Add(player.Race);
+                }
+                day.Targets += targets;
+                day.Sprouts += sprouts;
+                day.Mentors += mentors;
+                if (known > 0) day.Deaths = checked(day.Deaths.GetValueOrDefault() + deaths);
+                byRecord.Add(run, (seen.Count, known, deaths, targets, sprouts, mentors, races.Count));
+                if (known > 0 && known == seen.Count) dutiesWithKnownDeaths.Add(run);
+            }
 
-            Dictionary<DutyRecord, List<MilestoneEncounter>> byRecord =
-                new(ReferenceEqualityComparer.Instance);
-
-            foreach (var r in records)
-                byRecord[r] = new List<MilestoneEncounter>();
-
-            foreach (var e in encounters)
-                byRecord[e.Record].Add(e);
-
-            Dictionary<DutyRecord, int?> deathsByRecord = new(ReferenceEqualityComparer.Instance);
-            foreach (var r in records)
-                deathsByRecord[r] = TotalKnownDeaths(byRecord[r].Select(e => e.KnownDeaths));
-
-            int? TotalDeaths(DutyRecord r) => deathsByRecord[r];
-
-            var knownDeathEncounters = encounters.Where(e => e.KnownDeaths.HasValue).ToList();
-            var dutiesWithKnownDeaths = records.Where(r =>
-                byRecord[r].Count > 0 && byRecord[r].All(e => e.KnownDeaths.HasValue)).ToList();
-
+            int? TotalDeaths(DutyRecord r) => byRecord[r].Known == 0 ? null : byRecord[r].Deaths;
             var completed = records.Where(r => r.Completed).ToList();
 
             string Duty(DutyRecord r) => $"{r.DutyName} — {r.Timestamp:yyyy-MM-dd HH:mm}";
@@ -554,12 +570,6 @@ namespace Noumenon
                 status == "Mentor"
                     ? player.Status?.EndsWith("Mentor", StringComparison.OrdinalIgnoreCase) == true
                     : string.Equals(player.Status, status, StringComparison.OrdinalIgnoreCase);
-
-            int CountStatus(DutyRecord r, string value) => byRecord[r].Count(e =>
-                MatchesStatus(e.Player, value));
-
-            int CountTargetPlayers(DutyRecord r) => byRecord[r].Count(e =>
-                MatchesEncounterTarget(e.Player));
 
             void Add(string title, List<(string Label, MilestoneResult Value)> rows) =>
                 sections.Add((title, rows));
@@ -572,9 +582,7 @@ namespace Noumenon
                 bool maximum,
                 Func<DutyRecord, string> metricText)
             {
-                var list = candidates.ToList();
-                if (list.Count == 0) return NoData;
-                var chosen = maximum ? list.MaxBy(metric) : list.MinBy(metric);
+                var chosen = maximum ? candidates.MaxBy(metric) : candidates.MinBy(metric);
 
                 return chosen == null
                     ? NoData
@@ -595,10 +603,10 @@ namespace Noumenon
                         chosen.Record);
             }
 
-            string NamedGroupExt<TKey>(
-                IEnumerable<IGrouping<TKey, MilestoneEncounter>> groups,
-                Func<IGrouping<TKey, MilestoneEncounter>, double> metric,
-                Func<IGrouping<TKey, MilestoneEncounter>, string> value)
+            string PlayerBest(
+                IEnumerable<MilestonePlayer> groups,
+                Func<MilestonePlayer, double> metric,
+                Func<MilestonePlayer, string> value)
             {
                 var chosen = groups.MaxBy(metric);
                 return chosen == null ? NoData : value(chosen);
@@ -615,11 +623,10 @@ namespace Noumenon
                 ("Queued solo", records.Count(r => r.PremadeCount == 0).ToString()),
                 ("Queued with others", records.Count(r => r.PremadeCount > 0).ToString()),
                 ("Total time spent in duties", FormatMilestoneDuration(totalDuration)),
-                ("Total player encounters", encounters.Count.ToString()),
-                ("Total unique players", encounters.Select(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World)).Distinct().Count().ToString()),
-                ("Total unique worlds", encounters.Select(e => e.Player.World)
-                    .Where(w => !string.IsNullOrWhiteSpace(w) && w != "Unknown").Distinct().Count().ToString()),
-                ("Total deaths observed", TotalKnownDeaths(encounters.Select(e => e.KnownDeaths))?.ToString() ?? "-"),
+                ("Total player encounters", encounterCount.ToString()),
+                ("Total unique players", players.Count.ToString()),
+                ("Total unique worlds", worlds.Count.ToString()),
+                ("Total deaths observed", knownDeathEncounters.Count == 0 ? "-" : knownDeathEncounters.Sum(e => e.Deaths).ToString()),
                 ("Total wipes", records.Sum(r => r.WipeCount).ToString()),
                 ("Total duties joined in progress", records.Count(r => r.JoinedInProgress).ToString()),
                 ("Different duties completed", variety.Unique.ToString()),
@@ -665,52 +672,41 @@ namespace Noumenon
                     r => $"{TotalDeaths(r) / r.TimeInDuty.TotalMinutes:F2} deaths/min")),
                 ("Most wipes in a single duty", DutyExt(records, r => r.WipeCount, true,
                     r => $"{r.WipeCount} wipes")),
-                ("Most Lalafell in one duty", DutyExt(records, r => CountTargetPlayers(r), true,
-                    r => $"{CountTargetPlayers(r)} {EncounterTargetLabel}")),
-                ("Most sprouts in one duty", DutyExt(records, r => CountStatus(r, "Sprout"), true,
-                    r => $"{CountStatus(r, "Sprout")} sprouts")),
-                ("Most mentors in one duty", DutyExt(records, r => CountStatus(r, "Mentor"), true,
-                    r => $"{CountStatus(r, "Mentor")} mentors")),
+                ("Most Lalafell in one duty", DutyExt(records, r => byRecord[r].Targets, true,
+                    r => $"{byRecord[r].Targets} {EncounterTargetLabel}")),
+                ("Most sprouts in one duty", DutyExt(records, r => byRecord[r].Sprouts, true,
+                    r => $"{byRecord[r].Sprouts} sprouts")),
+                ("Most mentors in one duty", DutyExt(records, r => byRecord[r].Mentors, true,
+                    r => $"{byRecord[r].Mentors} mentors")),
                 ("Most different races in one duty", DutyExt(records,
-                    r => byRecord[r].Select(e => e.Player.Race)
-                        .Where(s => !string.IsNullOrWhiteSpace(s) && s != "Unknown")
-                        .Distinct().Count(), true,
-                    r => $"{byRecord[r].Select(e => e.Player.Race).Where(s => !string.IsNullOrWhiteSpace(s) && s != "Unknown").Distinct().Count()} races")),
+                    r => byRecord[r].Races, true, r => $"{byRecord[r].Races} races")),
                 ("Most wipes in a completed duty", DutyExt(completed,
                     r => r.WipeCount, true, r => $"{r.WipeCount} wipes"))
             });
 
-            var playersByIdentity = encounters
-                .GroupBy(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World))
-                .ToList();
-
-            var playersWithKnownDeaths = knownDeathEncounters
-                .GroupBy(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World))
-                .ToList();
-
             Add("Individual Player Records", new()
             {
-                ("Player seen most often", NamedGroupExt(playersByIdentity,
-                    g => g.Count(),
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Count()} encounters")),
+                ("Player seen most often", PlayerBest(players.Values,
+                    g => g.Count,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Count} encounters")),
                 ("Most deaths by one player in a duty", PlayerExt(knownDeathEncounters,
                     e => e.Deaths, e => $"{e.Deaths} deaths")),
                 ("Highest deaths per minute by one player", PlayerExt(
                     knownDeathEncounters.Where(e => e.Record.TimeInDuty.TotalMinutes > 0),
                     e => e.Deaths / e.Record.TimeInDuty.TotalMinutes,
                     e => $"{e.Deaths / e.Record.TimeInDuty.TotalMinutes:F2} deaths/min ({e.Deaths} deaths)")),
-                ("Most total deaths by one player", NamedGroupExt(playersWithKnownDeaths,
-                    g => g.Sum(e => e.Deaths),
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Sum(e => e.Deaths)} deaths")),
-                ("Highest average deaths per player encounter", NamedGroupExt(playersWithKnownDeaths,
-                    g => g.Average(e => e.Deaths),
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Average(e => e.Deaths):F2} deaths/encounter ({g.Count()} known encounters)")),
-                ("Most different duties with one player", NamedGroupExt(playersByIdentity,
-                    g => g.Select(e => e.Record.DutyName).Distinct().Count(),
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Select(e => e.Record.DutyName).Distinct().Count()} duties")),
-                ("Most deathless encounters with one player", NamedGroupExt(playersByIdentity.Where(g => g.Any(e => e.IsConfirmedDeathless)),
-                    g => g.Count(e => e.IsConfirmedDeathless),
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Count(e => e.IsConfirmedDeathless)} deathless encounters"))
+                ("Most total deaths by one player", PlayerBest(playersWithKnownDeaths,
+                    g => g.Deaths,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Deaths} deaths")),
+                ("Highest average deaths per player encounter", PlayerBest(playersWithKnownDeaths,
+                    g => g.Average,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Average:F2} deaths/encounter ({g.Known} known encounters)")),
+                ("Most different duties with one player", PlayerBest(players.Values,
+                    g => g.Duties.Count,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Duties.Count} duties")),
+                ("Most deathless encounters with one player", PlayerBest(players.Values.Where(g => g.Deathless > 0),
+                    g => g.Deathless,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Deathless} deathless encounters"))
             });
 
             string Streak(Func<DutyRecord, bool> qualifies)
@@ -787,12 +783,12 @@ namespace Noumenon
                 ("Longest streak without a wipe", Streak(r => r.WipeCount == 0)),
                 ("Longest streak with wipes", Streak(r => r.WipeCount > 0)),
                 ("Longest streak without a player death", Streak(r =>
-                    byRecord[r].Count > 0 && byRecord[r].All(e => e.IsConfirmedDeathless))),
+                    byRecord[r].Known > 0 && byRecord[r].Known == byRecord[r].Players && byRecord[r].Deaths == 0)),
                 ("Longest streak with deaths", Streak(r => TotalDeaths(r) > 0)),
-                ("Longest streak without a Lalafell", Streak(r => CountTargetPlayers(r) == 0)),
-                ("Longest streak with a Lalafell", Streak(r => CountTargetPlayers(r) > 0)),
-                ("Longest streak without a sprout", Streak(r => CountStatus(r, "Sprout") == 0)),
-                ("Longest streak without a mentor", Streak(r => CountStatus(r, "Mentor") == 0)),
+                ("Longest streak without a Lalafell", Streak(r => byRecord[r].Targets == 0)),
+                ("Longest streak with a Lalafell", Streak(r => byRecord[r].Targets > 0)),
+                ("Longest streak without a sprout", Streak(r => byRecord[r].Sprouts == 0)),
+                ("Longest streak without a mentor", Streak(r => byRecord[r].Mentors == 0)),
                 ("Longest streak of the same duty", RepeatedDutyStreak()),
                 ("Longest streak without repeating a duty", variety.Streak),
                 ("Longest gap between runs of the same duty", variety.Gap),
@@ -815,24 +811,6 @@ namespace Noumenon
             var byWeek = records.GroupBy(r => StartOfWeek(r.Timestamp)).ToList();
             var byMonth = records.GroupBy(r =>
                 new DateTime(r.Timestamp.Year, r.Timestamp.Month, 1)).ToList();
-
-            var playerByDay = encounters
-                .GroupBy(e => e.Record.Timestamp.Date)
-                .ToDictionary(g => g.Key, g => g.ToList());
-
-            List<MilestoneEncounter> DayPlayers(DateTime day) =>
-                playerByDay.TryGetValue(day, out var items) ? items : new();
-
-            int? DayDeaths(DateTime day) => TotalKnownDeaths(DayPlayers(day).Select(e => e.KnownDeaths));
-            int DayTargetPlayers(DateTime day) =>
-                DayPlayers(day).Count(e => MatchesEncounterTarget(e.Player));
-
-            int DayStatus(DateTime day, string status) =>
-                DayPlayers(day).Count(e =>
-                    MatchesStatus(e.Player, status));
-
-            int DayUniquePlayers(DateTime day) =>
-                DayPlayers(day).Select(e => PlayerIdentityLinks.Resolve(config, e.Player.Name, e.Player.World)).Distinct().Count();
 
             string ConsecutiveDays()
             {
@@ -904,36 +882,44 @@ namespace Noumenon
                 ("Most time spent in duties in one day", TopPeriod(byDay,
                     g => g.Sum(r => r.TimeInDuty.Ticks),
                     g => $"{FormatMilestoneDuration(TimeSpan.FromTicks(g.Sum(r => r.TimeInDuty.Ticks)))} — {g.Key:yyyy-MM-dd}")),
-                ("Most deaths observed in one day", TopPeriod(byDay.Where(g => DayDeaths(g.Key).HasValue),
-                    g => DayDeaths(g.Key).GetValueOrDefault(),
-                    g => $"{DayDeaths(g.Key)} deaths — {g.Key:yyyy-MM-dd}")),
+                ("Most deaths observed in one day", TopPeriod(byDay.Where(g => days[g.Key].Deaths.HasValue),
+                    g => days[g.Key].Deaths.GetValueOrDefault(),
+                    g => $"{days[g.Key].Deaths} deaths — {g.Key:yyyy-MM-dd}")),
                 ("Most wipes in one day", TopPeriod(byDay,
                     g => g.Sum(r => r.WipeCount),
                     g => $"{g.Sum(r => r.WipeCount)} wipes — {g.Key:yyyy-MM-dd}")),
                 ("Most unique players in one day", TopPeriod(byDay,
-                    g => DayUniquePlayers(g.Key),
-                    g => $"{DayUniquePlayers(g.Key)} players — {g.Key:yyyy-MM-dd}")),
+                    g => days[g.Key].Players.Count,
+                    g => $"{days[g.Key].Players.Count} players — {g.Key:yyyy-MM-dd}")),
                 ("Most Lalafell in one day", TopPeriod(byDay,
-                    g => DayTargetPlayers(g.Key),
-                    g => $"{DayTargetPlayers(g.Key)} {EncounterTargetLabel} — {g.Key:yyyy-MM-dd}")),
+                    g => days[g.Key].Targets,
+                    g => $"{days[g.Key].Targets} {EncounterTargetLabel} — {g.Key:yyyy-MM-dd}")),
                 ("Most sprouts in one day", TopPeriod(byDay,
-                    g => DayStatus(g.Key, "Sprout"),
-                    g => $"{DayStatus(g.Key, "Sprout")} sprouts — {g.Key:yyyy-MM-dd}")),
+                    g => days[g.Key].Sprouts,
+                    g => $"{days[g.Key].Sprouts} sprouts — {g.Key:yyyy-MM-dd}")),
                 ("Most mentors in one day", TopPeriod(byDay,
-                    g => DayStatus(g.Key, "Mentor"),
-                    g => $"{DayStatus(g.Key, "Mentor")} mentors — {g.Key:yyyy-MM-dd}")),
+                    g => days[g.Key].Mentors,
+                    g => $"{days[g.Key].Mentors} mentors — {g.Key:yyyy-MM-dd}")),
                 ("Most days in a row recording duties", ConsecutiveDays()),
                 ("Longest break between recorded duties", LongestBreak())
             });
         }
 
-        private sealed record MilestoneEncounter(
-            DutyRecord Record,
-            PartyMemberSnapshot Player,
-            int? KnownDeaths)
+        private sealed record MilestoneEncounter(DutyRecord Record, PartyMemberSnapshot Player, int Deaths);
+
+        private sealed class MilestonePlayer((string Name, string World) key)
         {
-            public int Deaths => KnownDeaths.GetValueOrDefault();
-            public bool IsConfirmedDeathless => KnownDeaths == 0;
+            public readonly (string Name, string World) Key = key;
+            public readonly HashSet<string> Duties = new();
+            public int Count, Known, Deaths, Deathless;
+            public double Average => (double)Deaths / Known;
+        }
+
+        private sealed class MilestoneDay
+        {
+            public readonly HashSet<(string, string)> Players = new();
+            public int? Deaths;
+            public int Targets, Mentors, Sprouts;
         }
 
         private static DateTime StartOfWeek(DateTime date)

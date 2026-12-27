@@ -1,12 +1,11 @@
 using Noumenon.DutyTracking;
-using System.Text.Json;
 
 namespace Noumenon
 {
     public partial class MainWindow
     {
         private PlayerViewData? playerViewData;
-        private string? playerViewFilterKey;
+        private PlayerFilterKey? playerViewFilterKey;
         private long playerViewHistoryVersion = -1;
         private int playerViewRecordCount = -1;
         private int playerViewDateIndex;
@@ -61,44 +60,57 @@ namespace Noumenon
         private Dictionary<string, string>? playerFilterAliases;
         private long playerAliasVersion;
 
-        private string GetPlayerViewFilterKey()
+        // Cached keys compare array references. Never mutate an array a view already holds.
+        private sealed class Selection<T>
+        {
+            private T[] previous = [];
+            public T[] Snapshot(HashSet<T> selected)
+            {
+                if (previous.Length == selected.Count)
+                {
+                    var unchanged = true;
+                    foreach (var item in previous)
+                        if (!selected.Contains(item)) { unchanged = false; break; }
+                    if (unchanged) return previous;
+                }
+                return previous = selected.ToArray();
+            }
+        }
+
+        private readonly Selection<PvP.PvpMode> modesKey = new();
+        private readonly Selection<string> dutyTypesKey = new(), ownJobsKey = new(), racesKey = new(),
+            gendersKey = new(), statusesKey = new(), jobsKey = new(), worldsKey = new();
+
+        private readonly record struct DutyFilterKey(
+            Activity Activity, string? Detail, string[] DutyTypes, PvP.PvpMode[] Modes, string[] OwnJobs,
+            string Search, int Period, DateTime Start, DateTime End, bool Favorites, bool Notes,
+            string Queue, string? Party, string TargetRace, string TargetGender,
+            bool Anonymous, bool UseJobs, bool HideWorlds);
+
+        private DutyFilterKey GetDutyFilterKey() => new(
+            activity, activityDetail, dutyTypesKey.Snapshot(selectedDutyTypes), modesKey.Snapshot(selectedPvpModes),
+            ownJobsKey.Snapshot(selectedOwnJobs), globalDutySearchText, selectedTimeRange, customStartDate.Date,
+            customEndDate.Date, favoritesOnly, dutiesWithNotesOnly, queueFilter, partyFilter, EncounterTargetRace,
+            EncounterTargetGender, config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds);
+
+        private readonly record struct PlayerFilterKey(
+            DutyFilterKey Duty, long Aliases, string[] Races, string[] Genders, string[] Statuses,
+            string[] Jobs, string[] Worlds, string Search, bool Notes, int Minimum, bool Unique,
+            string Teammates, int Cutoff, bool IncludeSelf, bool RecentRace, string? Local);
+
+        private PlayerFilterKey GetPlayerViewFilterKey()
         {
             if (!ReferenceEquals(playerFilterAliases, config.PlayerTrackAliases))
             {
                 playerFilterAliases = config.PlayerTrackAliases;
                 playerAliasVersion++;
             }
-            return JsonSerializer.Serialize(new
-            {
-                playerAliasVersion, activity, activityDetail,
-                DutyTypes = selectedDutyTypes.Order(StringComparer.Ordinal),
-                PvpModes = selectedPvpModes.Order(),
-                Races = selectedPlayerRaces.Order(StringComparer.Ordinal),
-                Genders = selectedPlayerGenders.Order(StringComparer.Ordinal),
-                Statuses = selectedPlayerStatuses.Order(StringComparer.Ordinal),
-                Jobs = selectedPlayerJobs.Order(StringComparer.Ordinal),
-                OwnJobs = selectedOwnJobs.Order(StringComparer.Ordinal),
-                Worlds = selectedPlayerWorlds.Order(StringComparer.Ordinal),
-                DutySearch = globalDutySearchText.Trim(),
-                PlayerSearch = globalPlayerSearchText.Trim(),
-                playersWithNotesOnly,
-                selectedTimeRange,
-                favoritesOnly,
-                dutiesWithNotesOnly,
-                StartDate = customStartDate.Date,
-                EndDate = customEndDate.Date,
-                minimumEncounters,
-                uniquePlayers, queueFilter, partyFilter, teammateFilter,
-                cutoff = excludeFrequentPlayers ? excludeAt : 0,
-                IncludeSelfInView,
-                config.UseMostRecentPlayerRace,
-                config.AnonymousMode,
-                config.AnonymousUseJobs,
-                config.AnonymousHideWorlds,
-                EncounterTargetRace,
-                EncounterTargetGender,
-                LocalPlayer = objectTable.LocalPlayer?.Name.TextValue
-            });
+            return new(GetDutyFilterKey(), playerAliasVersion, racesKey.Snapshot(selectedPlayerRaces),
+                gendersKey.Snapshot(selectedPlayerGenders), statusesKey.Snapshot(selectedPlayerStatuses),
+                jobsKey.Snapshot(selectedPlayerJobs), worldsKey.Snapshot(selectedPlayerWorlds), globalPlayerSearchText,
+                playersWithNotesOnly, minimumEncounters, uniquePlayers, teammateFilter,
+                excludeFrequentPlayers ? excludeAt : 0, IncludeSelfInView, config.UseMostRecentPlayerRace,
+                objectTable.LocalPlayer?.Name.TextValue);
         }
 
         private readonly Dictionary<(string Name, string World), int> lifetimeEncounters = new();
@@ -159,6 +171,7 @@ namespace Noumenon
                 ? allEncounters.Where(e => !ExcludedFromStats(e.Record, e.Player, excluded)).ToList()
                 : allEncounters;
             var orderedRecords = records.OrderBy(record => record.Timestamp).ToList();
+            var target = CurrentTarget;
             var matchingDuties = new HashSet<DutyRecord>();
             var targetDuties = new HashSet<DutyRecord>();
             var firstDuty = new Dictionary<(string, string), DutyRecord?>();
@@ -166,7 +179,7 @@ namespace Noumenon
             foreach (var encounter in encounters)
             {
                 matchingDuties.Add(encounter.Record);
-                if (MatchesEncounterTarget(encounter.Player)) targetDuties.Add(encounter.Record);
+                if (target.Matches(encounter.Player.Race, encounter.Player.Gender)) targetDuties.Add(encounter.Record);
                 var key = StatisticsIdentity(encounter);
                 if (!firstDuty.TryGetValue(key, out var first))
                     firstDuty[key] = encounter.Record;

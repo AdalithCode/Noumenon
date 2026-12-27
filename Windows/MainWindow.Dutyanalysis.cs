@@ -9,7 +9,7 @@ namespace Noumenon
     public partial class MainWindow
     {
         private DutyAnalysisData? dutyAnalysisData;
-        private (string Filters, bool FirstClears, bool JobBests)? dutyAnalysisFilterKey;
+        private (PlayerFilterKey Filters, bool FirstClears, bool JobBests)? dutyAnalysisFilterKey;
         private long dutyAnalysisHistoryVersion = -1;
         private int dutyAnalysisRecordCount = -1;
         private int dutyAnalysisDateIndex;
@@ -21,8 +21,9 @@ namespace Noumenon
         private sealed record DutyAnalysisData(
             int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, int JoinedInProgress,
             DutyCount[] MostCommon, List<DutyHeatmapCell> Heatmap,
-            List<DutyAnalysisRow> Rows)
+            Lazy<List<DutyAnalysisRow>> Table)
         {
+            public List<DutyAnalysisRow> Rows => Table.Value;
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
             public string? JoinSummary { get; init; }
@@ -84,11 +85,14 @@ namespace Noumenon
             }
             RefreshLifetimeEncounters();
             var excluded = new HashSet<(string, string)>();
+            var table = new Lazy<List<DutyAnalysisRow>>(
+                () => BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded));
+            // The exclusion count also appears above the charts.
+            if (excludeFrequentPlayers) _ = table.Value;
             dutyAnalysisData = new DutyAnalysisData(
                 allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
-                joined.Count, mostCommon, heatmap,
-                BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded))
+                joined.Count, mostCommon, heatmap, table)
             {
                 JoinSummary = joinSummary,
                 PveWipes = records.Where(r => r.DutyType != "PvP").Average(r => (double?)r.WipeCount),
