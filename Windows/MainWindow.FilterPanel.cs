@@ -16,8 +16,7 @@ namespace Noumenon
         private string queueFilter = AllQueues;
         private string teammateFilter = AllTeammates;
         private bool uniquePlayers;
-        private bool? includeSelfOverride;
-        private bool IncludeSelfInView => includeSelfOverride ?? config.IncludeSelfInStatistics;
+        private bool IncludeSelfInView;
 
         private static readonly string[] CountingPresets =
             ["Everyone", "Without me", "Unique players", "Without me or my premade"];
@@ -30,12 +29,24 @@ namespace Noumenon
             return IncludeSelfInView ? 0 : 1;
         }
 
-        private void SetSelfFilter(bool include) =>
-            includeSelfOverride = include == config.IncludeSelfInStatistics ? null : include;
+        private void RestoreCountingPreset()
+        {
+            var saved = config.PlayerCountingPreset;
+            ApplyCountingPreset(saved is >= 0 && saved < CountingPresets.Length
+                ? saved.Value : config.IncludeSelfInStatistics ? 0 : 1);
+        }
+
+        private void SaveCountingPreset()
+        {
+            var preset = CurrentCountingPreset();
+            if (preset < 0 || preset == config.PlayerCountingPreset) return;
+            config.PlayerCountingPreset = preset;
+            config.Save();
+        }
 
         private void ApplyCountingPreset(int preset)
         {
-            SetSelfFilter(preset is 0 or 2);
+            IncludeSelfInView = preset is 0 or 2;
             uniquePlayers = preset == 2;
             teammateFilter = preset == 3 ? ExcludePremades : AllTeammates;
             excludeFrequentPlayers = false;
@@ -52,12 +63,13 @@ namespace Noumenon
                 try
                 {
                     for (var i = 0; i < CountingPresets.Length; i++)
-                        if (ImGui.Selectable(CountingPresets[i], selected == i)) ApplyCountingPreset(i);
+                        if (ImGui.Selectable(CountingPresets[i], selected == i))
+                            ApplyCountingPreset(i);
                 }
                 finally { ImGui.EndCombo(); }
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Unique players gives everyone equal weight, including you.\nPremade excludes only confirmed queue partners and you.\nClear all restores your default. Other search and duty filters still apply.");
+                ImGui.SetTooltip("Unique players gives everyone equal weight, including you.\nPremade excludes only confirmed queue partners and you.\nYour last preset is saved. Clear all switches to Everyone.");
         }
         private bool excludeFrequentPlayers;
         private int excludeAt = 10;
@@ -119,7 +131,7 @@ namespace Noumenon
             pendingMinimumEncounters = pendingExcludeAt = null;
             minimumEncounters = 1;
             uniquePlayers = false;
-            includeSelfOverride = null;
+            IncludeSelfInView = true;
             queueFilter = AllQueues;
             partyFilter = null;
             teammateFilter = AllTeammates;
@@ -162,7 +174,7 @@ namespace Noumenon
                 Active(!string.IsNullOrWhiteSpace(globalDutySearchText)) + Active(favoritesOnly) +
                 Active(dutiesWithNotesOnly && !config.AnonymousMode);
             if (!players) return count;
-            return count + Active(includeSelfOverride.HasValue) + Active(teammateFilter != AllTeammates) + Active(selectedPlayerRaces.Count > 0) +
+            return count + Active(!IncludeSelfInView) + Active(teammateFilter != AllTeammates) + Active(selectedPlayerRaces.Count > 0) +
                 Active(selectedPlayerGenders.Count > 0) + Active(selectedPlayerStatuses.Count > 0) +
                 Active(selectedPlayerJobs.Count > 0) + Active(selectedPlayerWorlds.Count > 0) +
                 Active(!string.IsNullOrWhiteSpace(globalPlayerSearchText)) +
@@ -219,6 +231,7 @@ namespace Noumenon
                 if (ImGui.SmallButton("Clear all"))
                 {
                     ClearFilters();
+                    SaveCountingPreset();
                     activeFilterCount = 0;
                 }
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("Clear filters across all tabs. Your activity stays selected.");
@@ -230,6 +243,7 @@ namespace Noumenon
                 try
                 {
                     if (!ImGui.BeginChild("FilterOptions", Vector2.Zero, false)) return;
+                    var previousPreset = CurrentCountingPreset();
                     if (ImGui.CollapsingHeader($"Active filters ({activeFilterCount})###ActiveSelections"))
                     {
                         if (activeFilterCount == 0) ImGui.TextDisabled("No filters applied.");
@@ -242,6 +256,7 @@ namespace Noumenon
                         DrawPlayerFilters();
                     if ((encounters || counting) && ImGui.CollapsingHeader("Encounters", ImGuiTreeNodeFlags.DefaultOpen))
                         DrawEncounterOptions(encounters, counting);
+                    if (previousPreset != CurrentCountingPreset()) SaveCountingPreset();
                 }
                 finally { ImGui.EndChild(); }
             }
@@ -323,7 +338,7 @@ namespace Noumenon
             if (favoritesOnly && Remove("Favorites")) favoritesOnly = false;
             if (!config.AnonymousMode && dutiesWithNotesOnly && Remove("Duty notes")) dutiesWithNotesOnly = false;
             if (!playerFilters) return;
-            if (includeSelfOverride.HasValue && Remove(IncludeSelfInView ? "Include me" : "Without me")) includeSelfOverride = null;
+            if (!IncludeSelfInView && Remove("Without me")) IncludeSelfInView = true;
             if (teammateFilter != AllTeammates && Remove(teammateFilter)) teammateFilter = AllTeammates;
             if (!string.IsNullOrWhiteSpace(globalPlayerSearchText) && Remove(SearchLabel("Player", globalPlayerSearchText)))
                 globalPlayerSearchText = "";
@@ -394,8 +409,7 @@ namespace Noumenon
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("Minimum matching completed duties per player, including runs without death counts.");
             }
             if (!canCountPlayers) return;
-            var includeMe = IncludeSelfInView;
-            if (ImGui.Checkbox("Include me", ref includeMe)) SetSelfFilter(includeMe);
+            ImGui.Checkbox("Include me", ref IncludeSelfInView);
             ImGui.Checkbox("Unique players", ref uniquePlayers);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Count each player once per group or month. Average each player's stats first.\nDuty totals and personal stats stay the same.");

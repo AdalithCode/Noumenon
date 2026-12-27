@@ -96,7 +96,7 @@ public partial class MainWindow
         }
         try
         {
-            if (!ImGui.Begin("Party Player Info###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollbar))
+            if (!ImGui.Begin("Party Overview###NoumenonPreviousParty", ref showPreviousParty, ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollbar))
                 return;
 
             var visiblePlayers = previousParty.Where(player => config.IncludeNewPartyPlayers || player.Duties > 0).ToList();
@@ -105,7 +105,7 @@ public partial class MainWindow
                 ? count == 1 ? "1 player" : $"{count} players"
                 : $"{count} of {previousParty.Count} shown");
             if (count < previousParty.Count && ImGui.IsItemHovered())
-                ImGui.SetTooltip("New players are hidden in Party Player Info settings.");
+                ImGui.SetTooltip("New players are hidden in Party Overview settings.");
             var detailed = PartyInfoIsDetailed;
             var toggleWidth = ImGui.CalcTextSize("Detailed view").X + ImGui.GetFrameHeight() +
                 ImGui.GetStyle().ItemInnerSpacing.X;

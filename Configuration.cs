@@ -35,7 +35,8 @@ namespace MentorRouletteTracker
         public bool UseMostRecentPlayerRace { get; set; }
         public bool PeopleDetailsCollapsed { get; set; }
         public int RecentPerformanceRuns { get; set; } = 10;
-        public bool IncludeSelfInStatistics { get; set; }
+        public bool IncludeSelfInStatistics { get; set; } // Fallback for settings saved before counting presets.
+        public int? PlayerCountingPreset { get; set; }
         public string EncounterTargetRace { get; set; } = "Lalafell";
         public string EncounterTargetGender { get; set; } = string.Empty;
         public HashSet<string> HiddenMilestones { get; set; } = new();

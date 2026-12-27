@@ -18,6 +18,7 @@ namespace Noumenon
         private string? milestoneFilterKey;
         private string? milestonePlayerName;
         private bool milestonesIncludeSelf;
+        private string? milestoneTeammates;
 
         private sealed record MilestoneResult(string Text, DutyRecord? Record = null)
         {
@@ -49,7 +50,7 @@ namespace Noumenon
                 milestoneDay != now.Date ||
                 dutyFilterKey != milestoneFilterKey ||
                 localName != milestonePlayerName ||
-                milestonesIncludeSelf != config.IncludeSelfInStatistics)
+                milestonesIncludeSelf != IncludeSelfInView || milestoneTeammates != teammateFilter)
             {
                 milestoneOptions.Clear();
                 RebuildMilestones(localName, now, forSettings, milestoneSections);
@@ -57,7 +58,8 @@ namespace Noumenon
                 milestoneDay = now.Date;
                 milestoneFilterKey = dutyFilterKey;
                 milestonePlayerName = localName;
-                milestonesIncludeSelf = config.IncludeSelfInStatistics;
+                milestonesIncludeSelf = IncludeSelfInView;
+                milestoneTeammates = teammateFilter;
                 milestoneAliases = config.PlayerTrackAliases;
                 milestoneHistoryVersion = config.History.ChangeVersion;
                 milestoneRecordCount = config.History.Records.Count;
@@ -504,7 +506,7 @@ namespace Noumenon
 
             var encounters = records
                 .SelectMany(r => r.Party
-                    .Where(p => config.IncludeSelfInStatistics || !IsRecordingPlayer(r, p, localName))
+                    .Where(p => MatchesTeammateFilter(p) && (IncludeSelfInView || !IsRecordingPlayer(r, p, localName)))
                     .Select(p => new MilestoneEncounter(r, p, EffectiveDeaths(r, p))))
                 .GroupBy(entry => (entry.Record,
                     Identity: PlayerIdentityLinks.Resolve(config, entry.Player.Name, entry.Player.World)))

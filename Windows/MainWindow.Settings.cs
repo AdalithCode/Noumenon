@@ -22,8 +22,9 @@ namespace Noumenon
         private string settingsSearch = "";
         private static readonly (string Group, string Title, string Keywords)[] SettingsPages =
         [
-            ("Tracking", "Player tracking", "record duties recording trust duty support include yourself self statistics counting presets race people most observed recently seen encounter target gender drought"),
-            ("Tracking", "Party player info", "party player information include new familiar players chat notification auto open roster detailed default view new players pvp columns duty types"),
+            ("Tracking", "Duty recording", "record duties recording alliance trust duty support explorer mode"),
+            ("Tracking", "Player tracking", "race people most observed recently seen encounter target gender drought"),
+            ("Tracking", "Party player info", "party overview player information include new familiar players chat notification auto open roster detailed default view new players pvp columns duty types"),
             ("Tracking", "Duty timer", "show timer display visibility show duty types dungeons trials raids pvp"),
             ("Display", "Appearance", "theme colors colours colorblind friendly custom background opacity transparency performance statistics sample size colorblind accessible orange pink dark white"),
             ("Manage", "Privacy", "anonymous mode anonymize hide home worlds names screenshots"),
@@ -146,6 +147,7 @@ namespace Noumenon
         {
             switch (title)
             {
+                case "Duty recording": DrawDutyRecordingSettings(); break;
                 case "Player tracking": DrawPlayerTrackingSettings(); break;
                 case "Party player info": DrawPartyPlayerInfoSettings(); break;
                 case "Duty timer": DrawDutyTimerSettings(); break;
@@ -184,22 +186,6 @@ namespace Noumenon
 
         private void DrawPlayerTrackingSettings()
         {
-            DrawDutyRecordingSettings();
-            ImGui.Spacing();
-            bool includeSelf = config.IncludeSelfInStatistics;
-
-            if (DrawSettingsCheckbox(
-                "Include yourself by default",
-                ref includeSelf))
-            {
-                includeSelfOverride = null;
-                config.IncludeSelfInStatistics = includeSelf;
-                config.Save();
-            }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Your data is always recorded. Use Filters in Statistics or Duty Analysis to try a different counting preset.");
-
-            ImGui.Spacing();
             var raceDisplay = config.UseMostRecentPlayerRace ? 1 : 0;
             ImGui.TextUnformatted("Race shown in People");
             ImGui.SetNextItemWidth(Math.Min(ImGui.GetContentRegionAvail().X, ImGui.GetFontSize() * 18));
@@ -242,7 +228,7 @@ namespace Noumenon
                 config.Save();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Used whenever Party Player Info opens.");
+                ImGui.SetTooltip("Used whenever Party Overview opens.");
             ImGui.Spacing();
             var includeNew = config.IncludeNewPartyPlayers;
             if (DrawSettingsCheckbox("Include new players", ref includeNew))
@@ -259,11 +245,11 @@ namespace Noumenon
                 config.Save();
             }
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Show your selected PvP columns in Party Player Info during PvE duties too.");
+                ImGui.SetTooltip("Show your selected PvP columns in Party Overview during PvE duties too.");
 
             ImGui.Spacing();
             DrawSettingsGroupHeading("Duty types");
-            ImGui.TextDisabled("Choose which duties show party player info.");
+            ImGui.TextDisabled("Choose which duties show Party Overview.");
             ImGui.Spacing();
             DrawDutyTypeOptions(DutyClassification.SupportedTypes, config.PartyInfoContentTypeIds,
                 "PartyInfoDutyTypes", "PartyInfo");
@@ -318,11 +304,13 @@ namespace Noumenon
         {
             if (ImGui.Button("Show introduction"))
                 showIntroduction = true;
-            if (ImGui.Button("Open Noumenon repository"))
+            ImGui.Spacing();
+            DrawSettingsGroupHeading("Feedback");
+            ImGui.TextWrapped("Found a bug? Tell us what happened and how to reproduce it.");
+            if (ImGui.Button("Open repository"))
                 Dalamud.Utility.Util.OpenLink("https://github.com/AdalithCode/Noumenon");
             if (ImGui.Button("Report an issue"))
                 Dalamud.Utility.Util.OpenLink("https://github.com/AdalithCode/Noumenon/issues");
-            ImGui.TextWrapped("Found a bug or have an idea? Post it in the repository's Issues tab. For bugs, include what happened and how to reproduce it if you can.");
             ImGui.Spacing();
             DrawSettingsGroupHeading("Defaults");
             if (ImGui.Button("Reset all settings")) openResetSettingsConfirmation = true;
@@ -447,6 +435,7 @@ namespace Noumenon
             config.ResetPreferences();
             SelectActivity(Activity.All, remember: false);
             ClearFilters();
+            RestoreCountingPreset();
             filtersExpanded = false;
             selectedHeatmapMetric = 0;
             queueMinimum = 1;
@@ -465,8 +454,7 @@ namespace Noumenon
             UpdateCsvExport();
             UpdateHistoryBackup();
             DrawSettingsGroupHeading("Backups");
-            ImGui.TextWrapped("Noumenon backs up your history on the first save each day and keeps the last 7 daily backups.");
-            ImGui.TextWrapped("Backups and exports include your full history, regardless of filters.");
+            ImGui.TextWrapped("Your first save each day creates a backup. Noumenon keeps the last 7 daily backups.");
             ImGui.Spacing();
             ImGui.BeginDisabled(historyBackupTask != null);
             try
@@ -511,6 +499,7 @@ namespace Noumenon
             }
             ImGui.Spacing();
             DrawSettingsGroupHeading("CSV Export");
+            ImGui.TextWrapped("Exports include all records, even those hidden by filters.");
             var anonymousCsv = config.AnonymousMode || config.AnonymizeCsvExports;
             ImGui.BeginDisabled(config.AnonymousMode);
             try
@@ -537,6 +526,7 @@ namespace Noumenon
 
             ImGui.Spacing();
             DrawSettingsGroupHeading("Delete History");
+            ImGui.TextWrapped("Removes all saved records. Your backups and settings stay.");
             if (ImGui.Button("Clear all records"))
             {
                 ImGui.OpenPopup("ConfirmClear");

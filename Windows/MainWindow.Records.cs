@@ -790,16 +790,7 @@ namespace Noumenon
 
                             ImGui.TableSetColumnIndex(6);
 
-                            if (IsRecordingPlayer(r, member, localPlayerName) &&
-                                !config.IncludeSelfInStatistics)
-                            {
-                                ImGui.TextUnformatted("-");
-                            }
-                            else
-                            {
-                                ImGui.TextUnformatted(
-                                    EffectiveDeaths(r, member)?.ToString() ?? "-");
-                            }
+                            ImGui.TextUnformatted(EffectiveDeaths(r, member)?.ToString() ?? "-");
                         }
                     }
                     finally

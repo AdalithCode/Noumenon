@@ -68,12 +68,12 @@ Pick one on the left or use the dropdown at the top in smaller windows.
 In **Statistics** or **Duty Analysis**, open **Filters → Count players** to include
 everyone, leave yourself out, count each player once, or exclude yourself and
 confirmed queue partners. These presets keep your other duty and player searches.
-**Clear all** restores your preference from **Player Tracking**.
+Noumenon remembers the last preset you pick. **Clear all** switches back to Everyone.
 
 Use **Customize** above a table to show or hide columns and drag names to reorder them.
 Statistics tables share a layout across activities. If a table isn't visible yet,
 use **Overview → Customize → Table Columns**.
-Party Player Info has its own Customize button in Detailed view.
+Party Overview has its own Customize button in Detailed view.
 
 Open **Filters** next to **Settings**. The number shows how many filter
 groups apply to this tab. Close the drawer to keep your selections, click an
@@ -86,20 +86,20 @@ runs too, and unknown death counts are excluded from the death average.
 
 Open **Settings** at the top right. Search for a setting or pick a category. Use the dropdown in smaller windows.
 Use **Edit Home** to favorite or hide activity cards. **Integrations** has both plugin links, PlayerTrack imports and the option to record PvP opponents.
-Recording includes alliance members and all supported duty types, including Trust and Duty Support.
+**Settings → Duty Recording** turns recording on or off. Recording includes alliance members and all supported duty types, including Trust and Duty Support.
 Explorer Mode is skipped. Filters only change what you see. You can still choose
-which duties show the timer and Party Player Info.
+which duties show the timer and Party Overview.
 
 The introduction appears once. Read it again under **Settings → Help**, where
 you'll also find the repository, issue-report links and Reset all settings.
 
-## Party Player Info
+## Party Overview
 
 See who's in your duty, their job and world, and how many past duties you've
 shared. Click someone to open their history. Party and alliance members have
 separate tabs, and you can resize the card.
 
-Under **Settings → Party Player Info**, choose a chat message, automatic opening,
+Under **Settings → Party Overview**, choose a chat message, automatic opening,
 both, or neither. Pick which duties show it, whether to include new players, and
 whether it opens in Roster or Detailed view. Detailed view has configurable
 columns, including optional PvP stats. The chat link toggles the card open or

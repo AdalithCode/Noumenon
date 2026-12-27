@@ -500,7 +500,7 @@ namespace Noumenon
             ["PvP records", "Records", "People", "Statistics", "Your Jobs", "Duty Analysis", "Familiar Players"];
 
         private static readonly string[] TableDisplayNames = TableSettingsOrder
-            .Select(name => name == "Familiar Players" ? "Party Player Info" : name).ToArray();
+            .Select(name => name == "Familiar Players" ? "Party Overview" : name).ToArray();
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {
@@ -633,7 +633,7 @@ namespace Noumenon
                 if (!BeginCustomizationPopup("ColumnEditor")) return;
                 try
                 {
-                    DrawSectionHeading(section == "Familiar Players" ? "Party Player Info" : CategoryDisplayLabel(section));
+                    DrawSectionHeading(section == "Familiar Players" ? "Party Overview" : CategoryDisplayLabel(section));
                     ImGui.Separator();
                     DrawTableColumnSettings(section, contextual: true, includePvp: includePvp);
                     ImGui.SameLine();

@@ -75,6 +75,7 @@ namespace Noumenon
             dutyAnalysisCategory = config.DashboardCategories.GetValueOrDefault("DutyAnalysis");
             settingsCategory = config.DashboardCategories.GetValueOrDefault("Settings");
             showIntroduction = !config.HasSeenIntroduction;
+            RestoreCountingPreset();
             RestoreActivity();
             IsOpen = showIntroduction;
 
