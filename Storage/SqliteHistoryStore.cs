@@ -4,7 +4,7 @@ namespace Noumenon.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 25;
+        public const int CurrentSchemaVersion = 26;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -267,6 +267,18 @@ namespace Noumenon.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 25)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN spawn_x INTEGER;
+                        ALTER TABLE duty_runs ADD COLUMN spawn_z INTEGER;
+                        PRAGMA user_version = 26;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -329,6 +341,8 @@ namespace Noumenon.Storage
                 queue_loot_rule INTEGER CHECK (queue_loot_rule BETWEEN 0 AND 255),
                 npc_helpers INTEGER CHECK (npc_helpers IN (0, 1)),
                 is_trust INTEGER CHECK (is_trust IN (0, 1)),
+                spawn_x INTEGER,
+                spawn_z INTEGER,
                 cfc_id INTEGER CHECK (cfc_id BETWEEN 1 AND 4294967295),
                 duty_name TEXT NOT NULL,
                 duty_type TEXT NOT NULL DEFAULT '',

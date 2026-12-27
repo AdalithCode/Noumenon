@@ -11,6 +11,8 @@ namespace Noumenon.DutyTracking
         LimitedLeveling = 16
     }
 
+    public readonly record struct FrontlineSpawn(int X, int Z);
+
     public class DutyRecord
     {
         public DateTime Timestamp { get; set; } = DateTime.Now;
@@ -24,6 +26,7 @@ namespace Noumenon.DutyTracking
         public DutyOptions? QueueOptions { get; set; }
         public byte? QueueLootRule { get; set; }
         public bool? HasNpcHelpers { get; set; }
+        public FrontlineSpawn? Spawn { get; set; }
         public bool? IsTrust { get; set; }
         public long? InProgressStartUnix { get; set; }
 

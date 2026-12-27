@@ -23,6 +23,39 @@ namespace Noumenon.DutyTracking
         private readonly Func<bool> pvpStatsEnabled;
         private readonly Func<uint, DutyRecordingMode> readDutyMode;
         private bool currentStartedThisSession;
+        private SpawnCapture? spawnCapture;
+
+        private sealed class SpawnCapture
+        {
+            private FrontlineSpawn? first;
+            private FrontlineSpawn? confirmed;
+            public bool NeedsPosition => confirmed == null;
+
+            public bool Observe(DutyRecord run, TimeSpan elapsed, System.Numerics.Vector3 position)
+            {
+                if (run.Spawn != null || elapsed > TimeSpan.FromMinutes(3)) return false;
+                if (confirmed == null)
+                {
+                    if (elapsed > TimeSpan.FromSeconds(30)) return false;
+                    if (!float.IsFinite(position.X) || !float.IsFinite(position.Z) ||
+                        Math.Abs(position.X) > 10000 || Math.Abs(position.Z) > 10000 ||
+                        (position.X == 0 && position.Z == 0)) return true;
+
+                    var point = new FrontlineSpawn((int)MathF.Round(position.X), (int)MathF.Round(position.Z));
+                    if (first is not { } start || Math.Abs(start.X - point.X) > 12 || Math.Abs(start.Z - point.Z) > 12)
+                    {
+                        first = point;
+                        return true;
+                    }
+                    confirmed = start;
+                }
+
+                // Without a queue signal the duty-start event can arrive after the countdown.
+                if (run.JoinedInProgress) return true;
+                run.Spawn = confirmed;
+                return false;
+            }
+        }
         private static readonly TimeSpan InitialPartyRefreshPeriod = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan InitialPartyRefreshInterval = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan PartyRefreshInterval = TimeSpan.FromSeconds(30);
@@ -285,10 +318,8 @@ namespace Noumenon.DutyTracking
             if (current.DutyType == "PvP" && !PvpTrackingAvailable)
                 return;
 
-            if (objectTable.LocalPlayer == null)
+            if (objectTable.LocalPlayer is not { } localPlayer)
                 return;
-
-
 
             var now = DateTime.UtcNow;
             if (now >= nextPartyRefresh)
@@ -299,6 +330,15 @@ namespace Noumenon.DutyTracking
                         : PartyRefreshInterval;
 
                 nextPartyRefresh = now + refreshInterval;
+                if (spawnCapture != null && currentStartedThisSession &&
+                    !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51] &&
+                    !spawnCapture.Observe(current, now - current.Timestamp.ToUniversalTime(),
+                        spawnCapture.NeedsPosition ? localPlayer.Position : default))
+                {
+                    spawnCapture = null;
+                    if (current.Spawn is { } spawn)
+                        log.Information($"Frontline spawn | {current.DutyName} | X {spawn.X}, Z {spawn.Z}");
+                }
                 PopulatePartyDetails();
             }
             if (current.DutyType == "PvP" && now >= nextPvpPlayerRefresh)
@@ -435,6 +475,8 @@ namespace Noumenon.DutyTracking
                 ConfirmNpcMode(current);
             ApplyAcceptedQueue();
             current.PvPMode = DutyClassification.Mode(current);
+            spawnCapture = current.PvPMode == PvP.PvpMode.Frontline && !(joinStatusFromPop && current.JoinedInProgress)
+                ? new SpawnCapture() : null;
             ResetPullTracking();
 
             deathTrackingTerritory = clientState.TerritoryType;

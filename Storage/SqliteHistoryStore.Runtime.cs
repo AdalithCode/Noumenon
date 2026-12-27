@@ -49,6 +49,8 @@ public sealed partial class SqliteHistoryStore
                     QueueOptions = reader["queue_options"] is long options ? (DutyOptions)options : null,
                     QueueLootRule = reader["queue_loot_rule"] is long loot ? checked((byte)loot) : null,
                     HasNpcHelpers = reader["npc_helpers"] is long helpers ? helpers != 0 : null,
+                    Spawn = reader["spawn_x"] is long x && reader["spawn_z"] is long z
+                        ? new FrontlineSpawn(checked((int)x), checked((int)z)) : null,
                     IsTrust = reader["is_trust"] is long trust ? trust != 0 : null,
                     InProgressStartUnix = reader["in_progress_start_unix"] as long?,
                     QueueWaitSeconds = reader["queue_wait_seconds"] is long wait ? checked((int)wait) : null,
@@ -228,6 +230,8 @@ public sealed partial class SqliteHistoryStore
                 ["queue_loot_rule"] = (int?)record.QueueLootRule,
                 ["npc_helpers"] = record.HasNpcHelpers,
                 ["is_trust"] = record.IsTrust,
+                ["spawn_x"] = record.Spawn?.X,
+                ["spawn_z"] = record.Spawn?.Z,
                 ["in_progress_start_unix"] = record.InProgressStartUnix,
                 ["cfc_id"] = (long?)record.ContentFinderConditionId,
                 ["duty_name"] = record.DutyName ?? string.Empty, ["duty_type"] = record.DutyType ?? string.Empty,
