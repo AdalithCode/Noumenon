@@ -115,7 +115,9 @@ namespace Noumenon
             ClosePlayerNote();
             showPreviousParty = false;
             showPlayerHistory = false;
+            detachedIdentity = null;
             detachedProfile = null;
+            detachedData = null;
             selectedRecord = null;
             noteRecord = null;
             SaveAppearanceChanges();
@@ -164,32 +166,10 @@ namespace Noumenon
                 return;
 
             SelectActivity(Activity.All, remember: false);
+            ClearFilters();
             dutyHistoryFilter = (duty.DutyName, duty.ContentFinderConditionId);
             dutyHistoryFullRunsOnly = fullRunsOnly;
             openDutyHistory = true;
-
-            // Opening a duty from the timer resets unrelated filters.
-            playersWithNotesOnly = false;
-            dutiesWithNotesOnly = false;
-            favoritesOnly = false;
-            globalPlayerSearchText = string.Empty;
-            globalDutySearchText = string.Empty;
-            selectedDutyTypes.Clear();
-            selectedOwnJobs.Clear();
-            selectedPvpModes.Clear();
-            selectedPlayerRaces.Clear();
-            selectedPlayerGenders.Clear();
-            selectedPlayerStatuses.Clear();
-            selectedPlayerJobs.Clear();
-            selectedPlayerWorlds.Clear();
-            selectedTimeRange = 0;
-            minimumEncounters = 1;
-            uniquePlayers = false;
-            queueFilter = AllQueues;
-            partyFilter = null;
-            teammateFilter = AllTeammates;
-            excludeFrequentPlayers = false;
-            excludeAt = 10;
 
             IsOpen = true;
         }
@@ -209,7 +189,7 @@ namespace Noumenon
                 noteRecord = null;
                 showNoteWindow = false;
             }
-            if (detachedProfile == null && !showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null)
+            if (detachedIdentity == null && !showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null)
                 return;
             var colorCount = WindowAppearance.Push(config);
             try

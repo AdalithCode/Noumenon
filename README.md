@@ -68,7 +68,7 @@ Pick one on the left or use the dropdown at the top in smaller windows.
 In **Statistics** or **Duty Analysis**, open **Filters → Count players** to include
 everyone, leave yourself out, count each player once, or exclude yourself and
 confirmed queue partners. These presets keep your other duty and player searches.
-Noumenon remembers the last preset you pick. **Clear all** switches back to Everyone.
+Noumenon remembers the last preset you pick. **Clear all** keeps that preset and clears temporary filters.
 
 Use **Customize** above a table to show or hide columns and drag names to reorder them.
 Statistics tables share a layout across activities. If a table isn't visible yet,

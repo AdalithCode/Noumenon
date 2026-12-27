@@ -435,7 +435,6 @@ namespace Noumenon
             config.ResetPreferences();
             SelectActivity(Activity.All, remember: false);
             ClearFilters();
-            RestoreCountingPreset();
             filtersExpanded = false;
             selectedHeatmapMetric = 0;
             queueMinimum = 1;

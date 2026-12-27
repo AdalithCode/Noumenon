@@ -90,30 +90,34 @@ public partial class MainWindow
         showPlayerHistory = true;
     }
 
+    private (string Name, string World)? detachedIdentity;
     private PeopleTableRow? detachedProfile;
     private PlayerViewData? detachedData;
 
     private void DrawDetachedProfile()
     {
-        if (detachedProfile == null) return;
+        if (detachedIdentity is not { } selected) return;
         var data = GetPlayerViewData();
         if (data != detachedData)
         {
-            var identity = PlayerIdentityLinks.Resolve(config, detachedProfile.Name, detachedProfile.World);
+            var identity = PlayerIdentityLinks.Resolve(config, selected.Name, selected.World);
             detachedProfile = GetPeopleRows(data).FirstOrDefault(player => (player.Name, player.World) == identity);
-            detachedData = detachedProfile == null ? null : data;
-            if (detachedProfile == null) return;
+            detachedData = data;
         }
         var open = true;
         ImGui.SetNextWindowSize(new Vector2(480, 480), ImGuiCond.FirstUseEver);
         try
         {
             if (ImGui.Begin("Player Profile###NoumenonPlayerProfile", ref open))
-                DrawPeopleProfile(detachedProfile, detached: true);
+            {
+                if (detachedProfile != null) DrawPeopleProfile(detachedProfile, detached: true);
+                else ImGui.TextWrapped("No runs with this player in the current view. Switch activities or adjust your filters.");
+            }
         }
         finally { ImGui.End(); }
         if (!open)
         {
+            detachedIdentity = null;
             detachedProfile = null;
             detachedData = null;
         }
@@ -134,6 +138,7 @@ public partial class MainWindow
             NextAction("Pop out");
             if (ImGui.SmallButton("Pop out"))
             {
+                detachedIdentity = (selected.Name, selected.World);
                 detachedProfile = selected;
                 detachedData = GetPlayerViewData();
                 showPeopleProfile = false;
