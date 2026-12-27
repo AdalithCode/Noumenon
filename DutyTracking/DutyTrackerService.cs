@@ -30,6 +30,14 @@ namespace Noumenon.DutyTracking
             private FrontlineSpawn? first;
             private FrontlineSpawn? confirmed;
             public bool NeedsPosition => confirmed == null;
+            private DateTime nextSample;
+
+            public bool Due(DateTime now)
+            {
+                if (now < nextSample) return false;
+                nextSample = now.AddSeconds(1);
+                return true;
+            }
 
             public bool Observe(DutyRecord run, TimeSpan elapsed, System.Numerics.Vector3 position)
             {
@@ -322,6 +330,14 @@ namespace Noumenon.DutyTracking
                 return;
 
             var now = DateTime.UtcNow;
+            if (spawnCapture != null && currentStartedThisSession && spawnCapture.Due(now) &&
+                !spawnCapture.Observe(current, now - current.Timestamp.ToUniversalTime(),
+                    spawnCapture.NeedsPosition ? localPlayer.Position : default))
+            {
+                spawnCapture = null;
+                if (current.Spawn is { } spawn)
+                    log.Information($"Frontline spawn | {current.DutyName} | X {spawn.X}, Z {spawn.Z}");
+            }
             if (now >= nextPartyRefresh)
             {
                 var refreshInterval =
@@ -330,15 +346,6 @@ namespace Noumenon.DutyTracking
                         : PartyRefreshInterval;
 
                 nextPartyRefresh = now + refreshInterval;
-                if (spawnCapture != null && currentStartedThisSession &&
-                    !condition[ConditionFlag.BetweenAreas] && !condition[ConditionFlag.BetweenAreas51] &&
-                    !spawnCapture.Observe(current, now - current.Timestamp.ToUniversalTime(),
-                        spawnCapture.NeedsPosition ? localPlayer.Position : default))
-                {
-                    spawnCapture = null;
-                    if (current.Spawn is { } spawn)
-                        log.Information($"Frontline spawn | {current.DutyName} | X {spawn.X}, Z {spawn.Z}");
-                }
                 PopulatePartyDetails();
             }
             if (current.DutyType == "PvP" && now >= nextPvpPlayerRefresh)
