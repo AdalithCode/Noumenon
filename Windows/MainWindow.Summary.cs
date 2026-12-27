@@ -131,7 +131,7 @@ namespace Noumenon
 
         private void DrawOverviewOptions()
         {
-            ImGui.TextWrapped("Changes apply across activities.");
+            ImGui.TextWrapped("Shared across activities. Only options for this activity are shown.");
             if (!ImGui.BeginTabBar("OverviewOptions")) return;
             try
             {
@@ -142,7 +142,7 @@ namespace Noumenon
                 }
                 if (ImGui.BeginTabItem("Table Columns"))
                 {
-                    try { DrawTableColumnSettings(); }
+                    try { DrawTableColumnSettings(contextual: true); }
                     finally { ImGui.EndTabItem(); }
                 }
             }
@@ -162,7 +162,11 @@ namespace Noumenon
             var changed = false;
             if (ImGui.SmallButton("Show all milestones") && config.HiddenMilestones.Count > 0)
             {
-                config.HiddenMilestones.Clear();
+                foreach (var section in milestoneOptions)
+                    foreach (var row in section.Rows)
+                        if (IsActivityMilestone(row.Label))
+                            config.HiddenMilestones.Remove(MilestoneKey(section.Title, row.Label));
+                if (activity == Activity.All) config.HiddenMilestones.Clear();
                 changed = true;
             }
             ImGui.Separator();
@@ -171,6 +175,7 @@ namespace Noumenon
                 ImGui.TextWrapped("Complete a duty to see its milestone options.");
             foreach (var section in milestoneOptions)
             {
+                if (!section.Rows.Any(row => IsActivityMilestone(row.Label))) continue;
                 ImGui.PushID(section.Title);
                 try
                 {
@@ -183,6 +188,7 @@ namespace Noumenon
                         {
                             foreach (var row in section.Rows)
                             {
+                                if (!IsActivityMilestone(row.Label)) continue;
                                 var key = MilestoneKey(section.Title, row.Label);
                                 var visible = !config.HiddenMilestones.Contains(key);
                                 var toggled = false;
@@ -278,10 +284,13 @@ namespace Noumenon
 
         private bool IsActivityMilestone(string label)
         {
+            if (PveOnly) return !label.Contains("(PvP)", StringComparison.Ordinal) &&
+                !label.Contains("Frontline", StringComparison.Ordinal);
             if (!PvpOnly) return true;
-            if (label.Contains("wipe", StringComparison.OrdinalIgnoreCase)) return false;
+            if (label.Contains("wipe", StringComparison.OrdinalIgnoreCase) ||
+                label is "Repeat clears" or "Longest streak of clears under 10 minutes") return false;
             return activityDetail == null || activityDetail == nameof(PvP.PvpMode.Frontline) ||
-                !label.Contains("(Frontline)", StringComparison.Ordinal);
+                !label.Contains("Frontline", StringComparison.Ordinal);
         }
 
         private static string SummaryCategoryLabel(string title) => title switch

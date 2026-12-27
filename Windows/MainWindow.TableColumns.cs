@@ -116,6 +116,7 @@ namespace Noumenon
 
         private string TableColumnLabel(string table, TableColumnOption column)
         {
+            if (PvpOnly && column.Id == "duty") return "Map";
             if (uniquePlayers && table.StartsWith("Statistics:", StringComparison.Ordinal))
             {
                 if (column.Id == "seen") return "Players";
@@ -495,12 +496,14 @@ namespace Noumenon
         private static bool IsMentor(PartyMemberSnapshot player) =>
             player.Status?.EndsWith("Mentor", StringComparison.OrdinalIgnoreCase) == true;
 
-        private int settingsTableIndex;
+        private string settingsTable = "Records";
         private static readonly string[] TableSettingsOrder =
             ["PvP records", "Records", "People", "Statistics", "Your Jobs", "Duty Analysis", "Familiar Players"];
 
         private static readonly string[] TableDisplayNames = TableSettingsOrder
             .Select(name => name == "Familiar Players" ? "Party Overview" : name).ToArray();
+
+        private static readonly string[] PveTableNames = TableDisplayNames[1..];
 
         private string ColumnChoiceLabel(string table, TableColumnOption column, bool statistics)
         {
@@ -653,25 +656,58 @@ namespace Noumenon
             if (fixedSection == null)
             {
                 ImGui.SetNextItemWidth(inlineReset ? available - resetWidth - ImGui.GetStyle().ItemSpacing.X : available);
-                if (ImGui.Combo("##ColumnSettingsTable", ref settingsTableIndex, TableDisplayNames, TableDisplayNames.Length))
+                var names = PveOnly ? PveTableNames : TableDisplayNames;
+                var offset = PveOnly ? 1 : 0;
+                var selected = Math.Max(0, Array.IndexOf(TableSettingsOrder, settingsTable) - offset);
+                if (ImGui.Combo("##ColumnSettingsTable", ref selected, names, names.Length))
                 {
+                    settingsTable = TableSettingsOrder[selected + offset];
                     draggedColumnTable = null;
                     draggedColumnId = null;
                 }
             }
-            var section = fixedSection ?? TableSettingsOrder[settingsTableIndex];
+            var section = fixedSection ?? (PveOnly && settingsTable == "PvP records" ? "Records" : settingsTable);
+            if (fixedSection == null && PveOnly) includePvp = false;
             var statistics = section == "Statistics";
             var table = statistics ? "Statistics: Race" : section;
             var columns = TableColumnOptions[table];
             var tables = statistics
                 ? TableColumnOptions.Keys.Where(key => key.StartsWith("Statistics: ", StringComparison.Ordinal)).ToArray()
                 : new[] { table };
+            bool Offered(int index) => !IsRetiredPvpColumn(table, columns[index].Id) && columns[index].Id != "detail"
+                && (!contextual || ColumnFitsActivity(table, index))
+                && (includePvp || PvpColumnRank(table, columns[index].Id) < 0);
+
             void ResetColumns()
             {
                 foreach (var target in tables)
                 {
-                    config.TableColumns.Remove(target);
-                    config.TableColumnOrder?.Remove(target);
+                    if (activity == Activity.All && includePvp)
+                    {
+                        config.TableColumns.Remove(target);
+                        config.TableColumnOrder?.Remove(target);
+                        continue;
+                    }
+
+                    // Reset only the slots shown in this editor.
+                    var options = TableColumnOptions[target];
+                    if (config.TableColumns.TryGetValue(target, out var enabled) && enabled != null)
+                    {
+                        for (var i = 0; i < options.Length; i++)
+                        {
+                            if (!Offered(i)) continue;
+                            var option = options[i];
+                            enabled.Remove(PvpRateAlias(target, option.Id));
+                            if (option.DefaultVisible) enabled.Add(option.Id);
+                            else enabled.Remove(option.Id);
+                        }
+                    }
+                    if (config.TableColumnOrder?.ContainsKey(target) == true)
+                    {
+                        var defaults = new Queue<int>(GetDefaultColumnOrder(target).Where(Offered));
+                        config.TableColumnOrder[target] = GetConfiguredColumnOrder(target)
+                            .Select(i => options[Offered(i) ? defaults.Dequeue() : i].Id).ToList();
+                    }
                 }
                 config.Save();
             }
@@ -693,9 +729,7 @@ namespace Noumenon
             try
             {
                 var order = GetConfiguredColumnOrder(table)
-                    .Where(index => !IsRetiredPvpColumn(table, columns[index].Id) && columns[index].Id != "detail")
-                    .Where(index => !contextual || ColumnFitsActivity(table, index))
-                    .Where(index => includePvp || PvpColumnRank(table, columns[index].Id) < 0)
+                    .Where(Offered)
                     .ToArray();
                 // Keep the picker in table order, including when a score was dragged between general columns.
                 var split = Array.FindIndex(order, index => PvpColumnRank(table, columns[index].Id) >= 0);

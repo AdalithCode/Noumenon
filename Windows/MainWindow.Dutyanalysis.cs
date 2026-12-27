@@ -119,6 +119,24 @@ namespace Noumenon
         private static readonly string[] PvpAnalysisCategories = DutyAnalysisCategories
             .Where(title => title is not ("Clear Times" or "Clear Time Trends" or "Wipes Before Clear")).ToArray();
 
+        private static readonly string[] SingleTypeAnalysis = DutyAnalysisCategories.Where(page => page != "Time Investment").ToArray();
+        private static readonly string[] SingleModeAnalysis = PvpAnalysisCategories.Where(page => page != "Time Investment").ToArray();
+
+        private bool SingleDutyType => activity == Activity.Deep ||
+            (activityDetail != null && activity is Activity.Pvp or Activity.Standard or Activity.HighEnd);
+
+        private string[] AnalysisPages => PvpOnly
+            ? SingleDutyType ? SingleModeAnalysis : PvpAnalysisCategories
+            : SingleDutyType ? SingleTypeAnalysis : DutyAnalysisCategories;
+
+        private string AnalysisLabel(string page) => page switch
+        {
+            "By duty" when PvpOnly => "By Map",
+            "Duty types" when SingleDutyType => "Monthly Activity",
+            "Duty types" when PvpOnly => "PvP Modes",
+            _ => page
+        };
+
         private DashboardCard CombatSummary(DutyAnalysisData data)
         {
             if (!PvpOnly)
@@ -143,7 +161,7 @@ namespace Noumenon
                 if (dutyAnalysisCategory != "Queue Groups") DrawExcludedCount(data.ExcludedPlayers);
                 if (data.TotalRuns == 0)
                 {
-                    DrawSectionHeading("Stats by Duty");
+                    DrawSectionHeading(PvpOnly ? "Stats by Map" : "Stats by Duty");
                     DrawColumnsButton("Duty Analysis");
                     DrawEmptyResults("No duties in this view.");
                     return;
@@ -158,7 +176,7 @@ namespace Noumenon
                     new("Joined in progress", data.JoinedInProgress.ToString("N0"), data.JoinSummary)
                 ]);
                 ImGui.Spacing();
-                dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", PvpOnly ? PvpAnalysisCategories : DutyAnalysisCategories, dutyAnalysisCategory, title =>
+                dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", AnalysisPages, dutyAnalysisCategory, title =>
                 {
                     if (title == "Queue Groups")
                     {
@@ -200,7 +218,7 @@ namespace Noumenon
                         case "Clear Time Trends": DrawClearTimeTrends(data); break;
                         case "Wipes Before Clear": DrawWipesBeforeClear(data); break;
                     }
-                });
+                }, AnalysisLabel);
             }
             finally { ImGui.EndChild(); }
         }
@@ -700,7 +718,7 @@ namespace Noumenon
             data.PvpBaseline ??= BuildPvpStatistics(data.AllRuns.Where(r => r.Completed && r.DutyType == "PvP")
                 .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(e => e.Player != null)
                 .Select(e => new PlayerEncounter { Record = e.Run, Player = e.Player! }));
-            DrawSectionHeading("Stats by Duty");
+            DrawSectionHeading(PvpOnly ? "Stats by Map" : "Stats by Duty");
             DrawColumnsButton("Duty Analysis");
             ImGui.PushTextWrapPos();
             try

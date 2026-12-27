@@ -90,7 +90,7 @@ public partial class MainWindow
 
     private void DrawMonthlyDuties(DutyAnalysisData data)
     {
-        DrawSectionHeading("Duties by Type");
+        DrawSectionHeading(SingleDutyType ? "Monthly Activity" : PvpOnly ? "Matches by Mode" : "Duties by Type");
         if (ImGui.RadioButton("Runs", !monthlyHours)) monthlyHours = false;
         ImGui.SameLine();
         if (ImGui.RadioButton("Hours", monthlyHours)) monthlyHours = true;
