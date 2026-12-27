@@ -13,6 +13,7 @@ namespace Noumenon
 
         private sealed class PlayerViewData
         {
+            public readonly object StatisticsToken = new();
             public required List<DutyRecord> Records { get; init; }
             public required List<PlayerEncounter> Encounters { get; init; }
             public int ExcludedPlayers { get; init; }
@@ -164,7 +165,7 @@ namespace Noumenon
             {
                 matchingDuties.Add(encounter.Record);
                 if (MatchesEncounterTarget(encounter.Player)) targetDuties.Add(encounter.Record);
-                var key = PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
+                var key = StatisticsIdentity(encounter);
                 if (!firstDuty.TryGetValue(key, out var first))
                     firstDuty[key] = encounter.Record;
                 else if (first != null && first != encounter.Record)
@@ -205,7 +206,7 @@ namespace Noumenon
                 cached.Column == column && cached.Ascending == ascending)
                 return cached.Rows;
 
-            var rows = SortTableRows(GetPlayerStatistics(data, statistic), row => column switch
+            var rows = SortTableRows(data.Statistics[statistic], row => column switch
             {
                 0 => row.Name,
                 1 => row.Detail,
@@ -219,92 +220,178 @@ namespace Noumenon
             return rows;
         }
 
-        private IEnumerable<IGrouping<(string, string), PlayerEncounter>> GroupStatistics(PlayerViewData data, PlayerStatistic statistic)
+        private static bool HasStatistic(PartyMemberSnapshot player, PlayerStatistic statistic)
         {
             static bool Known(string value) => !string.IsNullOrWhiteSpace(value) && value != "Unknown";
-
-            data.StatisticsEncounters ??= data.Encounters.OrderBy(encounter => encounter.Record.Timestamp).ToList();
-            var encounters = data.StatisticsEncounters
-                .Where(encounter => statistic switch
-                {
-                    PlayerStatistic.Race => Known(encounter.Player.Race),
-                    PlayerStatistic.RaceAndGender => Known(encounter.Player.Race) && Known(encounter.Player.Gender),
-                    PlayerStatistic.Gender => Known(encounter.Player.Gender),
-                    PlayerStatistic.Job => Known(encounter.Player.Job),
-                    PlayerStatistic.World or PlayerStatistic.Datacenter => Known(encounter.Player.World),
-                    _ => true
-                });
-
-            return encounters.GroupBy(encounter =>
+            return statistic switch
             {
-                var player = encounter.Player;
-                return statistic switch
-                {
-                    PlayerStatistic.Race => (player.Race, ""),
-                    PlayerStatistic.RaceAndGender => (player.Race, player.Gender),
-                    PlayerStatistic.Gender => (player.Gender, ""),
-                    PlayerStatistic.Job => (player.Job, ""),
-                    PlayerStatistic.Status => (GetPlayerStatus(player), ""),
-                    PlayerStatistic.World => (player.World, ""),
-                    PlayerStatistic.Datacenter => (worldDatacenters.GetValueOrDefault(player.World, "Unknown"), ""),
-                    _ => throw new ArgumentOutOfRangeException(nameof(statistic))
-                };
-            });
+                PlayerStatistic.Race => Known(player.Race),
+                PlayerStatistic.RaceAndGender => Known(player.Race) && Known(player.Gender),
+                PlayerStatistic.Gender => Known(player.Gender),
+                PlayerStatistic.Job => Known(player.Job),
+                PlayerStatistic.World or PlayerStatistic.Datacenter => Known(player.World),
+                _ => true
+            };
+        }
+
+        private (string, string) StatisticKey(PartyMemberSnapshot player, PlayerStatistic statistic) =>
+            statistic switch
+            {
+                PlayerStatistic.Race => (player.Race, ""),
+                PlayerStatistic.RaceAndGender => (player.Race, player.Gender),
+                PlayerStatistic.Gender => (player.Gender, ""),
+                PlayerStatistic.Job => (player.Job, ""),
+                PlayerStatistic.Status => (GetPlayerStatus(player), ""),
+                PlayerStatistic.World => (player.World, ""),
+                PlayerStatistic.Datacenter => (worldDatacenters.GetValueOrDefault(player.World, "Unknown"), ""),
+                _ => throw new ArgumentOutOfRangeException(nameof(statistic))
+            };
+
+        private IEnumerable<IGrouping<(string, string), PlayerEncounter>> GroupStatistics(PlayerViewData data, PlayerStatistic statistic)
+        {
+            data.StatisticsEncounters ??= data.Encounters.OrderBy(encounter => encounter.Record.Timestamp).ToList();
+            return data.StatisticsEncounters.Where(e => HasStatistic(e.Player, statistic))
+                .GroupBy(e => StatisticKey(e.Player, statistic));
         }
 
         private (string Name, string World) StatisticsIdentity(PlayerEncounter encounter) =>
-            PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
+            encounter.Identity ?? PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
 
-        private static int? PveDeaths(PlayerEncounter e) =>
-            e.Record.DutyType == "PvP" ? null : e.Player.DeathCount;
+        private sealed record StatInput((string, string) Key, (string, string) Identity,
+            DateTime Timestamp, int? PveDeaths, MatchScore? Score);
 
-        private PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, IEnumerable<PlayerEncounter> group)
+        private struct PlayerMean
         {
-            var players = group.GroupBy(StatisticsIdentity).ToList();
-            var deaths = players.Average(player => player.Average(PveDeaths));
-            var pvp = players.Where(player => player.Any(e => e.Record.DutyType == "PvP"))
-                .Select(player => BuildPvpStatistics(player)).ToList();
-            return new PlayerStatisticRow(key.Name, key.Detail, players.Count,
-                TotalKnownDeaths(group.Select(PveDeaths)), deaths)
+            private double total;
+            public int Count { get; private set; }
+            public readonly double? Value => Count > 0 ? total / Count : null;
+            public void Add(double? value)
             {
-                PveSamples = players.Count(p => p.Any(e => PveDeaths(e).HasValue)),
+                if (!value.HasValue) return;
+                total += value.Value;
+                Count++;
+            }
+        }
+
+        private static PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, IEnumerable<StatInput> group)
+        {
+            PlayerMean pve = default, wins = default, damage = default, taken = default,
+                healing = default, kills = default, deaths = default, assists = default;
+            int players = 0, totalDeaths = 0;
+            foreach (var player in group.GroupBy(e => e.Identity))
+            {
+                players++;
+                ScoreTotal dealt = default, received = default, healed = default,
+                    killed = default, died = default, assisted = default;
+                int pveDeaths = 0, runs = 0, victories = 0, matches = 0;
+                foreach (var encounter in player)
+                {
+                    if (encounter.PveDeaths is int count)
+                    {
+                        pveDeaths = checked(pveDeaths + count);
+                        runs++;
+                        continue;
+                    }
+
+                    var member = encounter.Score!;
+                    var minutes = member.Minutes;
+                    dealt.Add(member.PvPDamageDealt, minutes);
+                    received.Add(member.PvPDamageTaken, minutes);
+                    healed.Add(member.PvPHealingDone, minutes);
+                    killed.Add(member.PvPKills, minutes);
+                    died.Add(member.PvPScoreboardDeaths, minutes);
+                    assisted.Add(member.PvPAssists, minutes);
+                    if (!PvP.PvpMatchResult.IsValidPlacement(member.Mode, member.PvPPlacement)) continue;
+                    matches++;
+                    if (member.PvPPlacement == 1) victories++;
+                }
+                totalDeaths = checked(totalDeaths + pveDeaths);
+                if (runs > 0) pve.Add((double)pveDeaths / runs);
+                if (matches > 0) wins.Add(100d * victories / matches);
+                kills.Add(killed.Rate);
+                deaths.Add(died.Rate);
+                assists.Add(assisted.Rate);
+                damage.Add(dealt.Rate);
+                taken.Add(received.Rate);
+                healing.Add(healed.Rate);
+            }
+
+            return new PlayerStatisticRow(key.Name, key.Detail, players, pve.Count == 0 ? null : totalDeaths, pve.Value)
+            {
+                PveSamples = pve.Count,
                 Pvp = new PvpStatistics
                 {
-                    Samples = PvpSampleCounts.ForPlayers(pvp),
-                    PlayerWinRate = pvp.Average(p => p.WinRate),
-                    KillsPerMinute = pvp.Average(p => p.KillsPerMinute),
-                    DeathsPerMinute = pvp.Average(p => p.DeathsPerMinute),
-                    AssistsPerMinute = pvp.Average(p => p.AssistsPerMinute),
-                    DamagePerMinute = pvp.Average(p => p.DamagePerMinute),
-                    DamageTakenPerMinute = pvp.Average(p => p.DamageTakenPerMinute),
-                    HealingPerMinute = pvp.Average(p => p.HealingPerMinute)
+                    Samples = new(damage.Count, kills.Count, assists.Count, wins.Count, healing.Count, deaths.Count),
+                    PlayerWinRate = wins.Value, KillsPerMinute = kills.Value, DeathsPerMinute = deaths.Value,
+                    AssistsPerMinute = assists.Value, DamagePerMinute = damage.Value,
+                    DamageTakenPerMinute = taken.Value, HealingPerMinute = healing.Value
                 }
             };
         }
 
-        private List<PlayerStatisticRow> GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
-        {
-            if (data.Statistics.TryGetValue(statistic, out var cached))
-                return cached;
+        private sealed record StatisticResult(PlayerStatisticRow Average, List<PlayerStatisticRow> Rows);
+        private sealed record PendingStatistic(object Token, PlayerStatistic Kind, Task<StatisticResult> Work);
+        private PendingStatistic? pendingStatistic;
 
-            PlayerStatisticRow Stats((string, string) key, IEnumerable<PlayerEncounter> group) => uniquePlayers
+        private List<PlayerStatisticRow>? GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
+        {
+            if (pendingStatistic is { Work.IsCompleted: true } pending)
+            {
+                pendingStatistic = null;
+                if (pending.Work.IsCompletedSuccessfully && ReferenceEquals(data.StatisticsToken, pending.Token))
+                {
+                    data.Averages[pending.Kind] = pending.Work.Result.Average;
+                    data.Statistics[pending.Kind] = pending.Work.Result.Rows;
+                }
+                else if (pending.Work.Exception is { } error)
+                {
+                    WorldLog?.Warning(error, "Could not calculate player statistics.");
+                    if (ReferenceEquals(data.StatisticsToken, pending.Token)) data.Statistics[pending.Kind] = [];
+                }
+            }
+            if (data.Statistics.TryGetValue(statistic, out var cached)) return cached;
+            if (pendingStatistic != null) return null;
+
+            var unique = uniquePlayers;
+            var source = data.StatisticsEncounters ?? data.Encounters;
+            var input = new List<StatInput>(source.Count);
+            foreach (var e in source)
+            {
+                if (!HasStatistic(e.Player, statistic)) continue;
+                var score = CopyMatchScore(e);
+                input.Add(new(StatisticKey(e.Player, statistic), unique ? StatisticsIdentity(e) : default,
+                    e.Record.Timestamp, score == null ? e.Player.DeathCount : null, score));
+            }
+
+            // The worker only sees copied values. Never wait for it in Draw.
+            if (input.Count >= 1000)
+            {
+                pendingStatistic = new(data.StatisticsToken, statistic, Task.Run(() => CalculateStatistics(input, statistic, unique)));
+                return null;
+            }
+            var result = CalculateStatistics(input, statistic, unique);
+            data.Averages[statistic] = result.Average;
+            return data.Statistics[statistic] = result.Rows;
+        }
+
+        private static StatisticResult CalculateStatistics(List<StatInput> input, PlayerStatistic statistic, bool unique)
+        {
+            PlayerStatisticRow Stats((string, string) key, IEnumerable<StatInput> group) => unique
                 ? UniqueStatistics(key, group)
                 : new PlayerStatisticRow(key.Item1, key.Item2, group.Count(),
-                    TotalKnownDeaths(group.Select(PveDeaths)), group.Average(PveDeaths))
+                    TotalKnownDeaths(group.Select(e => e.PveDeaths)), group.Average(e => e.PveDeaths))
                 {
-                    PveSamples = group.Count(e => PveDeaths(e).HasValue),
-                    Pvp = BuildPvpStatistics(group, countSamples: true)
+                    PveSamples = group.Count(e => e.PveDeaths.HasValue),
+                    Pvp = SummarizeScores(group.Select(e => e.Score), countSamples: true)
                 };
 
-            var groups = GroupStatistics(data, statistic).ToList();
+            var groups = input.OrderBy(e => e.Timestamp).GroupBy(e => e.Key).ToList();
             var rows = groups.Select(group => Stats(group.Key, group));
-            data.Averages[statistic] = Stats(("", ""), groups.SelectMany(group => group).ToList());
-
+            var average = Stats(("", ""), groups.SelectMany(group => group).ToList());
             var result = statistic is PlayerStatistic.Status or PlayerStatistic.World or PlayerStatistic.Datacenter
                 ? rows.OrderByDescending(row => row.Seen).ToList()
                 : rows.OrderBy(row => row.Name).ThenBy(row => row.Detail).ToList();
-            data.Statistics.Add(statistic, result);
-            return result;
+            return new(average, result);
         }
     }
 }

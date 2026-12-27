@@ -242,6 +242,11 @@ namespace Noumenon
                 }
             }
             var rows = GetPlayerStatistics(data, statistic);
+            if (rows == null)
+            {
+                ImGui.TextDisabled("Updating statistics...");
+                return;
+            }
             if (rows.Count == 0)
             {
                 DrawEmptyResults("No players in this group match your filters.");

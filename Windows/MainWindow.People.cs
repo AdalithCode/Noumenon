@@ -15,6 +15,7 @@ namespace Noumenon
         {
             public required DutyRecord Record { get; init; }
             public required PartyMemberSnapshot Player { get; init; }
+            public (string Name, string World)? Identity { get; init; }
         }
 
         private sealed class PeopleTableRow
@@ -47,14 +48,12 @@ namespace Noumenon
         {
             var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
             var encounters = new List<PlayerEncounter>();
-            var seenByRecord = new Dictionary<DutyRecord, HashSet<(string Name, string World)>>();
+            var seen = new HashSet<(string Name, string World)>();
+            var visited = new HashSet<DutyRecord>(ReferenceEqualityComparer.Instance);
             foreach (var record in records)
             {
-                if (!seenByRecord.TryGetValue(record, out var seen))
-                {
-                    seen = new HashSet<(string Name, string World)>(record.Party.Count);
-                    seenByRecord.Add(record, seen);
-                }
+                if (!visited.Add(record)) continue;
+                seen.Clear();
                 foreach (var player in record.Party)
                 {
                     if ((!IncludeSelfInView && IsRecordingPlayer(record, player, localPlayerName)) ||
@@ -62,19 +61,20 @@ namespace Noumenon
                         continue;
                     var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
                     if (seen.Add(identity))
-                        encounters.Add(new PlayerEncounter { Record = record, Player = player });
+                        encounters.Add(new PlayerEncounter { Record = record, Player = player, Identity = identity });
                 }
             }
             if (minimumEncounters <= 1)
                 return encounters;
 
-            var qualifiedPlayers = encounters
-                .GroupBy(encounter => PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World))
-                .Where(group => group.Select(encounter => encounter.Record)
-                    .Distinct(ReferenceEqualityComparer.Instance).Count() >= minimumEncounters)
-                .Select(group => group.Key).ToHashSet();
-            return encounters.Where(encounter =>
-                qualifiedPlayers.Contains(PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World))).ToList();
+            var counts = new Dictionary<(string, string), int>();
+            foreach (var encounter in encounters)
+            {
+                var identity = StatisticsIdentity(encounter);
+                counts[identity] = counts.GetValueOrDefault(identity) + 1;
+            }
+            encounters.RemoveAll(entry => counts[StatisticsIdentity(entry)] < minimumEncounters);
+            return encounters;
         }
 
         private string GetPlayerRace(IEnumerable<PlayerEncounter> encounters)
@@ -96,7 +96,7 @@ namespace Noumenon
                 return data.People;
 
             var people = data.Encounters
-                .GroupBy(x => PlayerIdentityLinks.Resolve(config, x.Player.Name, x.Player.World))
+                .GroupBy(StatisticsIdentity)
                 .Select(group =>
                 {
                     int knownDeaths = 0, totalDeaths = 0, deathless = 0;

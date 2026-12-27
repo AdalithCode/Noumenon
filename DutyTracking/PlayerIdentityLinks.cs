@@ -5,6 +5,7 @@ internal static class PlayerIdentityLinks
     internal static (string Name, string World) Resolve(Configuration config, string name, string world)
     {
         var original = (Name: name, World: world);
+        if (config.PlayerTrackAliases.Count == 0) return original;
         var key = PlayerTrackLinkImport.Key(name, world);
         if (!config.PlayerTrackAliases.ContainsKey(key))
             return original;

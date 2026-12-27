@@ -8,11 +8,6 @@ public partial class MainWindow
 {
     private readonly record struct PvpSampleCounts(int Damage, int Kills, int Assists, int Results, int Healing, int Deaths)
     {
-        public static PvpSampleCounts ForPlayers(List<PvpStatistics> players) => new(
-            players.Count(p => p.DamagePerMinute.HasValue), players.Count(p => p.KillsPerMinute.HasValue),
-            players.Count(p => p.AssistsPerMinute.HasValue), players.Count(p => p.WinRate.HasValue),
-            players.Count(p => p.HealingPerMinute.HasValue), players.Count(p => p.DeathsPerMinute.HasValue));
-
         public int ForColumn(int index) => index switch
         {
             0 => Damage, 1 => Kills, 2 => Assists, 5 => Results, 13 => Healing, 17 => Deaths, _ => 0
@@ -54,45 +49,85 @@ public partial class MainWindow
         private static double? Percentage(int count, int total) => total == 0 ? null : 100d * count / total;
     }
 
-    private static bool HasPvpResult(PlayerEncounter encounter) => encounter.Record.DutyType == "PvP" &&
-        PvpMatchResult.IsValidPlacement(DutyClassification.Mode(encounter.Record), encounter.Player.PvPPlacement);
-
-    private static PvpStatistics BuildPvpStatistics(IEnumerable<PlayerEncounter> encounters, bool countSamples = false)
+    private struct ScoreTotal
     {
-        var pvp = encounters.Where(encounter => encounter.Record.DutyType == "PvP").ToList();
-        var results = pvp.Where(HasPvpResult).ToList();
-        var frontline = results.Where(encounter => DutyClassification.Mode(encounter.Record) == PvpMode.Frontline).ToList();
-        int Samples(Func<PartyMemberSnapshot, long?> score) =>
-            pvp.Count(e => e.Record.TimeInDuty > TimeSpan.Zero && score(e.Player) is >= 0);
+        private long total;
+        private int count;
+        private double timedScore;
+        private double minutes;
+        public int Samples { get; private set; }
+        public readonly long? Total => count > 0 ? total : null;
+        public readonly double? Average => count > 0 ? (double)total / count : null;
+        public readonly double? Rate => minutes > 0 ? timedScore / minutes : null;
+
+        public void Add(long? score, double duration)
+        {
+            if (score is not long value) return;
+            total = checked(total + value);
+            count++;
+            if (duration <= 0 || value < 0) return;
+            timedScore += value;
+            minutes += duration;
+            Samples++;
+        }
+    }
+
+    private sealed record MatchScore(double Minutes, PvpMode Mode, int? PvPPlacement,
+        long? PvPDamageDealt, long? PvPDamageTaken, long? PvPHealingDone,
+        int? PvPKills, int? PvPScoreboardDeaths, int? PvPAssists);
+
+    private static MatchScore? CopyMatchScore(PlayerEncounter entry)
+    {
+        if (entry.Record.DutyType != "PvP") return null;
+        var p = entry.Player;
+        return new(entry.Record.TimeInDuty.TotalMinutes, DutyClassification.Mode(entry.Record),
+            p.PvPPlacement, p.PvPDamageDealt, p.PvPDamageTaken, p.PvPHealingDone,
+            p.PvPKills, p.PvPScoreboardDeaths, p.PvPAssists);
+    }
+
+    private static PvpStatistics BuildPvpStatistics(IEnumerable<PlayerEncounter> encounters, bool countSamples = false) =>
+        SummarizeScores(encounters.Select(CopyMatchScore), countSamples);
+
+    private static PvpStatistics SummarizeScores(IEnumerable<MatchScore?> scores, bool countSamples)
+    {
+        ScoreTotal damage = default, taken = default, healing = default;
+        ScoreTotal kills = default, deaths = default, assists = default;
+        int results = 0, wins = 0, frontline = 0, first = 0, second = 0, third = 0;
+        foreach (var player in scores)
+        {
+            if (player == null) continue;
+            var minutes = player.Minutes;
+            damage.Add(player.PvPDamageDealt, minutes);
+            taken.Add(player.PvPDamageTaken, minutes);
+            healing.Add(player.PvPHealingDone, minutes);
+            kills.Add(player.PvPKills, minutes);
+            deaths.Add(player.PvPScoreboardDeaths, minutes);
+            assists.Add(player.PvPAssists, minutes);
+
+            var mode = player.Mode;
+            if (!PvpMatchResult.IsValidPlacement(mode, player.PvPPlacement)) continue;
+            results++;
+            if (player.PvPPlacement == 1) wins++;
+            if (mode != PvpMode.Frontline) continue;
+            frontline++;
+            switch (player.PvPPlacement)
+            {
+                case 1: first++; break;
+                case 2: second++; break;
+                case 3: third++; break;
+            }
+        }
         return new PvpStatistics
         {
-            Samples = countSamples ? new(Samples(p => p.PvPDamageDealt), Samples(p => p.PvPKills),
-                Samples(p => p.PvPAssists), results.Count, Samples(p => p.PvPHealingDone),
-                Samples(p => p.PvPScoreboardDeaths)) : default,
-            Damage = SumPvpScores(pvp.Select(encounter => encounter.Player.PvPDamageDealt)),
-            DamagePerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPDamageDealt),
-            DamageTakenPerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPDamageTaken),
-            HealingPerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPHealingDone),
-            KillsPerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPKills),
-            AssistsPerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPAssists),
-            DeathsPerMinute = CombinedPvpRatePerMinute(pvp, player => player.PvPScoreboardDeaths),
-            DamageTaken = SumPvpScores(pvp.Select(encounter => encounter.Player.PvPDamageTaken)),
-            HealingDone = SumPvpScores(pvp.Select(encounter => encounter.Player.PvPHealingDone)),
-            Deaths = SumPvpScores(pvp.Select(encounter => (long?)encounter.Player.PvPScoreboardDeaths)),
-            Kills = SumPvpScores(pvp.Select(encounter => (long?)encounter.Player.PvPKills)),
-            Assists = SumPvpScores(pvp.Select(encounter => (long?)encounter.Player.PvPAssists)),
-            AverageDamage = pvp.Average(encounter => (double?)encounter.Player.PvPDamageDealt),
-            AverageDamageTaken = pvp.Average(encounter => (double?)encounter.Player.PvPDamageTaken),
-            AverageHealingDone = pvp.Average(encounter => (double?)encounter.Player.PvPHealingDone),
-            AverageKills = pvp.Average(encounter => (double?)encounter.Player.PvPKills),
-            AverageAssists = pvp.Average(encounter => (double?)encounter.Player.PvPAssists),
-            KnownResults = results.Count,
-            Wins = results.Count(encounter => encounter.Player.PvPPlacement == 1),
-            Losses = results.Count(encounter => encounter.Player.PvPPlacement > 1),
-            FrontlineResults = frontline.Count,
-            First = frontline.Count(encounter => encounter.Player.PvPPlacement == 1),
-            Second = frontline.Count(encounter => encounter.Player.PvPPlacement == 2),
-            Third = frontline.Count(encounter => encounter.Player.PvPPlacement == 3)
+            Samples = countSamples ? new(damage.Samples, kills.Samples, assists.Samples, results, healing.Samples, deaths.Samples) : default,
+            Damage = damage.Total, DamagePerMinute = damage.Rate, AverageDamage = damage.Average,
+            DamageTaken = taken.Total, DamageTakenPerMinute = taken.Rate, AverageDamageTaken = taken.Average,
+            HealingDone = healing.Total, HealingPerMinute = healing.Rate, AverageHealingDone = healing.Average,
+            Kills = kills.Total, KillsPerMinute = kills.Rate, AverageKills = kills.Average,
+            Assists = assists.Total, AssistsPerMinute = assists.Rate, AverageAssists = assists.Average,
+            Deaths = deaths.Total, DeathsPerMinute = deaths.Rate,
+            KnownResults = results, Wins = wins, Losses = results - wins,
+            FrontlineResults = frontline, First = first, Second = second, Third = third
         };
     }
 

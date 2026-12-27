@@ -193,13 +193,13 @@ namespace Noumenon
         {
             var search = globalPlayerSearchText.Trim();
 
+            if (string.IsNullOrEmpty(search)) return true;
             if (config.AnonymousMode)
-                return string.IsNullOrEmpty(search) || DisplayPlayerIdentity(player.Name, player.World, player.Job)
+                return DisplayPlayerIdentity(player.Name, player.World, player.Job)
                     .Contains(search, StringComparison.OrdinalIgnoreCase);
 
             var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-            return string.IsNullOrEmpty(search) ||
-                $"{identity.Name}@{identity.World}".Contains(search, StringComparison.OrdinalIgnoreCase) ||
+            return $"{identity.Name}@{identity.World}".Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 player.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 player.World.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 $"{player.Name}@{player.World}".Contains(

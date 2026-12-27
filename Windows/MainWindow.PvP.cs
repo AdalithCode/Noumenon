@@ -15,12 +15,6 @@ public partial class MainWindow
         record.DutyType == "PvP" && record.TimeInDuty > TimeSpan.Zero && score is >= 0
             ? score.Value / record.TimeInDuty.TotalMinutes : null;
 
-    private static long? SumPvpScores(IEnumerable<long?> scores)
-    {
-        var known = scores.Where(score => score.HasValue).ToArray();
-        return known.Length == 0 ? null : known.Sum(score => score!.Value);
-    }
-
     private static string PvpPlacementLabel(int? placement) => placement switch
     {
         1 => "1st", 2 => "2nd", 3 => "3rd", _ => "Unknown"
