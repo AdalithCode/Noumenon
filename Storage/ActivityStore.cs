@@ -175,6 +175,7 @@ internal sealed partial class ActivityStore : IDisposable
                     Add("$received", reward.Received);
                 }
                 command.ExecuteNonQuery();
+                CheckBackup(db);
                 if (write.Reward is { } saved)
                     received[(saved.DutyUtc, stay.Character)] = saved.Received;
             }
