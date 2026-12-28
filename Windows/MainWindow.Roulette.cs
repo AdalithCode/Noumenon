@@ -6,13 +6,51 @@ namespace Noumenon;
 public partial class MainWindow
 {
     private sealed record RouletteRow(string Name, int Runs, int Backfills, string Average);
-    private sealed record RouletteReport(bool Types, bool LeastFirst, int Count, RouletteRow[] Rows);
+    private sealed record RouletteReport(bool Types, bool LeastFirst, int Day, int Period, int Count, RouletteRow[] Rows);
+    private static readonly string[] RouletteDays = ["All days", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    private static readonly string[] RoulettePeriods = ["All hours", "12 AM – 4 AM", "4 AM – 8 AM", "8 AM – Noon", "Noon – 4 PM", "4 PM – 8 PM", "8 PM – Midnight"];
+    private int rouletteDay;
+    private int roulettePeriod;
+
+    private bool InRouletteWindow(DutyRecord run)
+    {
+        if (rouletteDay == 0 && roulettePeriod == 0) return true;
+        if (run.QueueWaitSeconds is not int wait || wait < 0 || run.Timestamp.Ticks < TimeSpan.FromSeconds(wait).Ticks)
+            return false;
+        var start = run.Timestamp.AddSeconds(-wait);
+        return (rouletteDay == 0 || (int)start.DayOfWeek == rouletteDay % 7) &&
+            (roulettePeriod == 0 || start.Hour / 4 + 1 == roulettePeriod);
+    }
+
+    private void DrawRouletteWindow()
+    {
+        var em = ImGui.GetFontSize();
+        var wide = ImGui.GetContentRegionAvail().X > 30 * em;
+        ImGui.SetNextItemWidth(wide ? 10 * em : -1);
+        ImGui.Combo("##RollDay", ref rouletteDay, RouletteDays, RouletteDays.Length);
+        if (wide) ImGui.SameLine();
+        ImGui.SetNextItemWidth(wide ? 13 * em : -1);
+        ImGui.Combo("##RollPeriod", ref roulettePeriod, RoulettePeriods, RoulettePeriods.Length);
+        if (wide) ImGui.SameLine();
+        if (ImGui.Button("Now"))
+        {
+            var now = DateTime.Now;
+            rouletteDay = now.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)now.DayOfWeek;
+            roulettePeriod = now.Hour / 4 + 1;
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Use the current weekday and four-hour window.");
+        if (rouletteDay == 0 && roulettePeriod == 0) return;
+        if (ImGui.GetContentRegionAvail().X > 36 * em) ImGui.SameLine();
+        if (ImGui.Button("Reset time")) rouletteDay = roulettePeriod = 0;
+        ImGui.TextWrapped("Estimated queue start = local entry time minus wait. Runs without a wait are skipped.");
+    }
+
     private bool rouletteTypes;
     private bool rouletteLeastFirst;
 
     private RouletteReport BuildRouletteReport(List<DutyRecord> runs)
     {
-        var rows = runs.GroupBy(run => rouletteTypes ? ActivityDutyType(run) : run.DutyName)
+        var rows = runs.Where(InRouletteWindow).GroupBy(run => rouletteTypes ? ActivityDutyType(run) : run.DutyName)
             .Select(group =>
             {
                 var full = group.Where(run => run.Completed && !run.JoinedInProgress && run.TimeInDuty > TimeSpan.Zero)
@@ -22,20 +60,28 @@ public partial class MainWindow
             })
             .OrderBy(row => rouletteLeastFirst ? row.Runs : -row.Runs)
             .ThenBy(row => row.Name).ToArray();
-        return new(rouletteTypes, rouletteLeastFirst, runs.Count, rows);
+        return new(rouletteTypes, rouletteLeastFirst, rouletteDay, roulettePeriod, rows.Sum(row => row.Runs), rows);
     }
 
     private void DrawRouletteResults(DutyAnalysisData data)
     {
         DrawSectionHeading("Roulette Results");
+        DrawRouletteWindow();
         ImGui.Checkbox("Group by duty type", ref rouletteTypes);
         if (ImGui.GetContentRegionAvail().X > 27 * ImGui.GetFontSize()) ImGui.SameLine();
         ImGui.Checkbox("Least common first", ref rouletteLeastFirst);
         var report = data.Roulette;
-        if (report == null || report.Types != rouletteTypes || report.LeastFirst != rouletteLeastFirst)
+        if (report == null || report.Types != rouletteTypes || report.LeastFirst != rouletteLeastFirst ||
+            report.Day != rouletteDay || report.Period != roulettePeriod)
             data.Roulette = report = BuildRouletteReport(data.AllRuns);
 
-        ImGui.TextWrapped($"{report.Count:N0} recorded entries, including unfinished runs. Clear times only count full clears.");
+        if (report.Count == 0)
+        {
+            ImGui.TextWrapped("No matching queues. Try another time or reset the time filters.");
+            return;
+        }
+        ImGui.TextWrapped($"{report.Count:N0} recorded {(report.Count == 1 ? "entry" : "entries")}, including unfinished runs. Times use full clears.");
+        if (report.Count < 10) ImGui.TextDisabled("Small sample. Shares can change quickly.");
         var em = ImGui.GetFontSize();
         var width = ImGui.GetContentRegionAvail().X;
         if (!ImGui.BeginTable("RouletteResults", 4, ImGuiTableFlags.ScrollY | ImGuiTableFlags.ScrollX |
