@@ -6,13 +6,14 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private enum Activity { All, Roulettes, HighEnd, Standard, Pvp, Deep, Variant }
+    private enum Activity { All, Roulettes, HighEnd, Standard, Npc, Pvp, Deep, Variant }
     private static readonly string[] ActivityNames =
-        ["All Activities", "Roulettes", "High-End Content", "Standard PvE", "PvP", "Deep Dungeons", "V&C Dungeons"];
+        ["All Activities", "Roulettes", "High-End Content", "Standard PvE", "Trust & Duty Support", "PvP", "Deep Dungeons", "V&C Dungeons"];
     private static readonly string[] HighEndTypes =
         ["Extreme Trials", "Unreal Trials", "Savage Raids", "Ultimate Raids", "Chaotic Alliance Raid", "Criterion Savage"];
     private static readonly string[] StandardTypes =
         ["Dungeons", "Trials", "Raids", "Alliance Raids", "Guildhests"];
+    private bool includeNpcRuns;
     private bool PvpOnly => activity == Activity.Pvp;
     private bool PveOnly => activity is not (Activity.All or Activity.Pvp);
     private Activity activity;
@@ -45,11 +46,14 @@ public partial class MainWindow
         _ => Activity.All
     };
 
-    private static bool IsRouletteRun(DutyRecord run) => run.QueueRouletteId is > 0 && run.DutyType != "PvP";
+    private static bool IsRouletteRun(DutyRecord run) => run.HasNpcHelpers != true && run.QueueRouletteId is > 0 && run.DutyType != "PvP";
 
     private bool MatchesActivity(DutyRecord run)
     {
         if (activity == Activity.All) return true;
+        if (activity == Activity.Npc)
+            return run.HasNpcHelpers == true && (activityDetail == null || run.IsTrust == (activityDetail == "Trust"));
+        if (activity == Activity.Standard && !includeNpcRuns && run.HasNpcHelpers == true) return false;
         if (activity == Activity.Roulettes)
             return IsRouletteRun(run) && (activityDetail == null || activityDetail == run.QueueRouletteId.ToString());
         var type = ActivityDutyType(run);
@@ -80,6 +84,7 @@ public partial class MainWindow
             Activity.Roulettes => byte.TryParse(detail, out var id) && id > 0 && id.ToString() == detail,
             Activity.Pvp => PvpModeOptions.Any(option => option.Mode.ToString() == detail),
             Activity.HighEnd => HighEndTypes.Contains(detail),
+            Activity.Npc => detail is "Trust" or "Duty Support",
             Activity.Standard => StandardTypes.Contains(detail),
             _ => false
         };
@@ -88,6 +93,7 @@ public partial class MainWindow
 
     private string AllDetailLabel => activity switch
     {
+        Activity.Npc => "All NPC Runs",
         Activity.Pvp => "All PvP Modes",
         Activity.Roulettes => "All Roulettes",
         _ => "All Duty Types"
@@ -125,6 +131,7 @@ public partial class MainWindow
         statisticsCategory = config.DashboardCategories.GetValueOrDefault("Statistics") ?? statisticsCategory;
         dutyAnalysisCategory = config.DashboardCategories.GetValueOrDefault("DutyAnalysis") ?? dutyAnalysisCategory;
         summaryCategory = config.DashboardCategories.GetValueOrDefault("Summary") ?? summaryCategory;
+        if (activity != next) includeNpcRuns = false;
         activity = next;
         activityDetail = detail;
         partyFilter = null;
@@ -166,7 +173,7 @@ public partial class MainWindow
         foreach (var run in history.Records)
         {
             var type = ActivityDutyType(run);
-            var group = ActivityFor(type);
+            var group = run.HasNpcHelpers == true ? Activity.Npc : ActivityFor(type);
             if (type == "Criterion Savage") Count(Activity.Variant, run);
             Count(Activity.All, run);
             if (group != Activity.All) Count(group, run);
@@ -233,7 +240,7 @@ public partial class MainWindow
         }
     }
 
-    private bool HasActivityDetail => activity is Activity.HighEnd or Activity.Standard or Activity.Pvp or Activity.Roulettes;
+    private bool HasActivityDetail => activity is Activity.HighEnd or Activity.Standard or Activity.Pvp or Activity.Roulettes or Activity.Npc;
 
     private void DrawActivityDetail()
     {
@@ -255,6 +262,11 @@ public partial class MainWindow
             {
                 foreach (var (key, name) in rouletteNames.OrderBy(p => p.Value)) Option(key, name);
                 if (rouletteNames.Count == 0) ImGui.TextDisabled("No recorded roulette sources yet.");
+            }
+            else if (activity == Activity.Npc)
+            {
+                Option("Trust", "Trust");
+                Option("Duty Support", "Duty Support");
             }
             else if (activity == Activity.Pvp)
                 foreach (var (mode, label) in PvpModeOptions) Option(mode.ToString(), label);

@@ -83,13 +83,13 @@ namespace Noumenon
             gendersKey = new(), statusesKey = new(), jobsKey = new(), worldsKey = new();
 
         private readonly record struct DutyFilterKey(
-            Activity Activity, string? Detail, string[] DutyTypes, PvP.PvpMode[] Modes, string[] OwnJobs,
+            Activity Activity, string? Detail, bool IncludeNpcRuns, string[] DutyTypes, PvP.PvpMode[] Modes, string[] OwnJobs,
             string Search, int Period, DateTime Start, DateTime End, bool Favorites, bool Notes,
             string Queue, string? Party, string TargetRace, string TargetGender,
             bool Anonymous, bool UseJobs, bool HideWorlds);
 
         private DutyFilterKey GetDutyFilterKey() => new(
-            activity, activityDetail, dutyTypesKey.Snapshot(selectedDutyTypes), modesKey.Snapshot(selectedPvpModes),
+            activity, activityDetail, includeNpcRuns, dutyTypesKey.Snapshot(selectedDutyTypes), modesKey.Snapshot(selectedPvpModes),
             ownJobsKey.Snapshot(selectedOwnJobs), globalDutySearchText, selectedTimeRange, customStartDate.Date,
             customEndDate.Date, favoritesOnly, dutiesWithNotesOnly, queueFilter, partyFilter, EncounterTargetRace,
             EncounterTargetGender, config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds);

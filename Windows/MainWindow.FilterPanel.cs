@@ -118,6 +118,7 @@ namespace Noumenon
 
         private void ClearFilters()
         {
+            includeNpcRuns = false;
             dateInputs.Clear();
             globalPlayerSearchText = string.Empty;
             playersWithNotesOnly = false;
@@ -170,7 +171,7 @@ namespace Noumenon
         private int CountActiveFilters(bool players, bool encounters, bool counting)
         {
             static int Active(bool enabled) => enabled ? 1 : 0;
-            var count = Active(selectedTimeRange != 0) + Active(selectedOwnJobs.Count > 0) +
+            var count = Active(includeNpcRuns) + Active(selectedTimeRange != 0) + Active(selectedOwnJobs.Count > 0) +
                 Active(queueFilter != AllQueues) + Active(partyFilter != null) +
                 Active(selectedDutyTypes.Count > 0 || selectedPvpModes.Count > 0) +
                 Active(!string.IsNullOrWhiteSpace(globalDutySearchText)) + Active(favoritesOnly) +
@@ -305,6 +306,7 @@ namespace Noumenon
                 selectedTimeRange = 0;
                 dateInputs.Clear();
             }
+            if (includeNpcRuns && Remove("Include NPC runs")) includeNpcRuns = false;
             Choices("Your job", selectedOwnJobs);
             if (queueFilter != AllQueues && Remove("Queue: " + queueFilter))
             {
@@ -441,7 +443,8 @@ namespace Noumenon
             ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100);
             ImGui.Spacing();
 
-            if (activity == Activity.Roulettes || activityDetail == null &&
+            if (activity == Activity.Standard) ImGui.Checkbox("Include NPC runs", ref includeNpcRuns);
+            if (activity is Activity.Roulettes or Activity.Npc || activityDetail == null &&
                 activity is Activity.All or Activity.Standard or Activity.HighEnd or Activity.Pvp)
                 DrawDutyTypeFilter();
             ImGui.Checkbox("Favorites only", ref favoritesOnly);

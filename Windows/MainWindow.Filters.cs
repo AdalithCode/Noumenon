@@ -8,11 +8,11 @@ namespace Noumenon
         private static readonly string[] PlayerStatusOrder =
             ["Mentor", "Party Member", "Returner", "Sprout", "Trade Mentor"];
         private string[] statusFilterOptions = Array.Empty<string>();
-        private (long Version, int Count, Activity Activity, string? Detail)? statusOptionsKey;
+        private (long Version, int Count, Activity Activity, string? Detail, bool IncludeNpcRuns)? statusOptionsKey;
 
         private IEnumerable<string> GetStatusFilterOptions()
         {
-            var key = (config.History.ChangeVersion, config.History.Records.Count, activity, activityDetail);
+            var key = (config.History.ChangeVersion, config.History.Records.Count, activity, activityDetail, includeNpcRuns);
             if (statusOptionsKey != key)
             {
                 statusFilterOptions = PlayerStatusOrder

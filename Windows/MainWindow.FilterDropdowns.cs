@@ -5,14 +5,14 @@ namespace Noumenon;
 public partial class MainWindow
 {
     private (string Name, string[] Options)[]? worldFilterGroups;
-    private (long Version, int RecordCount, Activity Activity, string? Detail)? recordedFilterOptionsKey;
+    private (long Version, int RecordCount, Activity Activity, string? Detail, bool IncludeNpcRuns)? recordedFilterOptionsKey;
     private string[] recordedJobOptions = [];
     private string[] recordedWorldOptions = [];
 
     private void RefreshRecordedFilterOptions()
     {
         var history = config.History;
-        var key = (history.ChangeVersion, history.Records.Count, activity, activityDetail);
+        var key = (history.ChangeVersion, history.Records.Count, activity, activityDetail, includeNpcRuns);
         if (recordedFilterOptionsKey == key)
             return;
 

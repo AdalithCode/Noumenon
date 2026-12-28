@@ -71,14 +71,14 @@ public partial class MainWindow
         return selected!;
     }
 
-    private (long Version, int Count, Activity Group, string? Detail)? emptyScopeKey;
+    private (long Version, int Count, Activity Group, string? Detail, bool IncludeNpcRuns)? emptyScopeKey;
     private bool hasCompletedInScope;
     private bool hasIncompleteInScope;
 
     private void DrawEmptyHistory(bool? completed)
     {
         var history = config.History;
-        var key = (history.ChangeVersion, history.Records.Count, activity, activityDetail);
+        var key = (history.ChangeVersion, history.Records.Count, activity, activityDetail, includeNpcRuns);
         if (emptyScopeKey != key)
         {
             hasCompletedInScope = hasIncompleteInScope = false;

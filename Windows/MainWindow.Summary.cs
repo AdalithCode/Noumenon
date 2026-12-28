@@ -111,7 +111,7 @@ namespace Noumenon
             Activity.Roulettes => RouletteCards,
             Activity.Pvp => MatchCards,
             Activity.HighEnd => HighEndCards,
-            Activity.Standard => StandardCards,
+            Activity.Standard or Activity.Npc => StandardCards,
             Activity.Deep or Activity.Variant => DungeonCards,
             _ => GeneralCards
         };
