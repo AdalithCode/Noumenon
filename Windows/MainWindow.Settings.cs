@@ -27,7 +27,7 @@ namespace Noumenon
             ("Tracking", "Party player info", "party overview player information include new familiar players chat notification auto open roster detailed default view new players pvp columns duty types"),
             ("Tracking", "Duty timer", "show timer display visibility show duty types dungeons trials raids pvp"),
             ("Display", "Appearance", "theme colors colours colorblind friendly custom background opacity transparency performance statistics sample size colorblind accessible orange pink dark white"),
-            ("Manage", "Privacy", "anonymous mode anonymize hide home worlds names screenshots"),
+            ("Manage", "Privacy", "personal activity playtime anonymous mode anonymize hide home worlds names screenshots"),
             ("Manage", "Integrations", "opponents enemies opposing members plugins pvp tracker pvpstats playertrack player track import name changes home world links repository"),
             ("Manage", "History & exports", "data database create restore backup folder export csv anonymize clear delete all records"),
             ("Manage", "Help", "introduction tutorial repository github issues bugs reset all settings defaults restore defaults")

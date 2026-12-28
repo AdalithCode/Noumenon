@@ -19,6 +19,7 @@ namespace Noumenon
         private readonly WindowSystem windowSystem = new("Noumenon");
         private readonly DutyTrackerService tracker;
         private readonly MainWindow mainWindow;
+        private readonly ActivityTracker? personal;
         private readonly DutyTimerWindow dutyTimerWindow;
         private readonly PvpMatchService pvpMatchService;
         private readonly PreviousPlayerNotifications? previousPlayerNotifications;
@@ -44,7 +45,8 @@ namespace Noumenon
             IContextMenu contextMenu,
             ITextureProvider textureProvider,
             IGameGui gameGui,
-            IAgentLifecycle agents)
+            IAgentLifecycle agents,
+            IPlayerState playerState)
         {
             this.pluginInterface = pluginInterface;
             this.commandManager = commandManager;
@@ -92,6 +94,9 @@ namespace Noumenon
                     exportDir,
                     objectTable,
                     pluginInterface.UiBuilder.FontAtlas);
+                personal = new ActivityTracker(config, framework, clientState, condition, playerState,
+                    objectTable, tracker, log, exportDir);
+                mainWindow.Personal = personal;
                 mainWindow.PlayerTrackImporter = new PlayerTrackLinkImport(pluginInterface, dataManager, config, log);
                 windowSystem.AddWindow(mainWindow);
                 if (!config.StorageAvailable)
@@ -232,6 +237,7 @@ namespace Noumenon
             Cleanup(windowSystem.RemoveAllWindows, "windows");
             Cleanup(() => pvpMatchService?.Dispose(), "PvP tracking");
             Cleanup(() => mainWindow?.Dispose(), "main window");
+            Cleanup(() => personal?.Dispose(), "personal activity");
             Cleanup(() => tracker?.Dispose(), "duty tracking");
             Cleanup(config.DisposeHistory, "history storage; check the recovery file if saving failed");
         }

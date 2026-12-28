@@ -7,6 +7,7 @@ namespace Noumenon.DutyTracking;
 public partial class DutyTrackerService
 {
     private ContentsFinderQueueState lastQueueState;
+    internal bool WaitingInQueue => !queueTraceFailed && lastQueueState == ContentsFinderQueueState.Queued;
     private byte observedRoulette;
     private byte? acceptedRoulette;
     private long acceptedUntil;

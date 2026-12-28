@@ -1,0 +1,147 @@
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Plugin.Services;
+using Noumenon.Storage;
+
+namespace Noumenon.DutyTracking;
+
+internal sealed class ActivityTracker : IDisposable
+{
+    private readonly Configuration config;
+    private readonly IFramework framework;
+    private readonly IClientState client;
+    private readonly ICondition flags;
+    private readonly IPlayerState player;
+    private readonly IObjectTable objects;
+    private readonly DutyTrackerService duties;
+    private readonly IPluginLog log;
+    private readonly string folder;
+    private readonly CommendationObserver rewards = new();
+    private ActivityStore? store;
+    private string? name;
+    private uint home;
+    private long next;
+    private bool jumping;
+    public ActivityClock? Clock { get; private set; }
+    public bool Failed { get; private set; }
+
+    public ActivityTracker(Configuration config, IFramework framework, IClientState client, ICondition flags,
+        IPlayerState player, IObjectTable objects, DutyTrackerService duties, IPluginLog log, string folder)
+    {
+        this.config = config;
+        this.framework = framework;
+        this.client = client;
+        this.flags = flags;
+        this.player = player;
+        this.objects = objects;
+        this.duties = duties;
+        this.log = log;
+        this.folder = folder;
+        flags.ConditionChange += OnCondition;
+        framework.Update += Update;
+    }
+
+    private void OnCondition(ConditionFlag flag, bool value)
+    {
+        if (flag is not (ConditionFlag.Jumping or ConditionFlag.Jumping61) || Clock == null ||
+            Failed || !config.TrackPersonalActivity) return;
+        try
+        {
+            if (value && !jumping) Clock.Jump();
+            jumping = value || flags[ConditionFlag.Jumping] || flags[ConditionFlag.Jumping61];
+        }
+        catch (Exception ex) { Fail(ex); }
+    }
+
+    private void End(string reason)
+    {
+        var old = Clock;
+        Clock = null;
+        name = null;
+        jumping = false;
+        rewards.Reset();
+        old?.Finish(reason);
+    }
+
+    private void Fail(Exception ex)
+    {
+        Failed = true;
+        Clock = null;
+        log.Error(ex, "Personal tracking stopped. Duty tracking is unaffected.");
+    }
+
+    private void Update(IFramework _)
+    {
+        if (Failed) return;
+        try
+        {
+            if (store?.Failure is { } error) { Fail(error); return; }
+            if (!config.TrackPersonalActivity || !config.StorageAvailable)
+            {
+                if (Clock != null) End("disabled");
+                return;
+            }
+            var now = Environment.TickCount64;
+            if (now < next) return;
+            next = now + 1000;
+            var utc = DateTime.UtcNow.Ticks;
+            if (!client.IsLoggedIn || flags[ConditionFlag.LoggingOut])
+            {
+                End("logout");
+                return;
+            }
+            if (flags[ConditionFlag.BetweenAreas] || flags[ConditionFlag.BetweenAreas51])
+            {
+                Clock?.Sample(now, utc, default, default);
+                return;
+            }
+            if (!player.IsLoaded || objects.LocalPlayer is not { } local)
+            {
+                End("unavailable");
+                return;
+            }
+            var world = player.CurrentWorld.RowId;
+            var job = local.ClassJob.RowId;
+            var territory = client.TerritoryType;
+            var origin = player.HomeWorld.RowId;
+            if (territory == 0 || job == 0 || world == 0 || origin == 0) return;
+            var character = player.CharacterName;
+            if (string.IsNullOrWhiteSpace(character)) return;
+            if (name != character || home != origin)
+            {
+                End("character");
+                name = character;
+                home = origin;
+                store ??= new ActivityStore(folder);
+                Clock = new ActivityClock(store, character, origin);
+            }
+
+            var inDuty = flags[ConditionFlag.BoundByDuty] || flags[ConditionFlag.BoundByDuty56] ||
+                flags[ConditionFlag.BoundByDuty95] || duties.ActiveDuty != null;
+            var place = new ActivityPlace(territory, world, job, inDuty);
+            var sprint = false;
+            foreach (var status in local.StatusList)
+                if (status?.StatusId == 50) { sprint = true; break; }
+            var state = new ActivityState(player.IsAwayFromKeyboard, flags[ConditionFlag.InCombat],
+                flags[ConditionFlag.Crafting], flags[ConditionFlag.Gathering], flags[ConditionFlag.Fishing],
+                flags[ConditionFlag.Mounted], flags[ConditionFlag.InFlight], duties.WaitingInQueue,
+                flags[ConditionFlag.WatchingCutscene] || flags[ConditionFlag.WatchingCutscene78],
+                flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position);
+            var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);
+            if (reward != null) log.Debug($"Observed {reward.Value.Received} commendations for a duty.");
+            Clock!.Sample(now, utc, place, state, reward);
+        }
+        catch (Exception ex) { Fail(ex); }
+    }
+
+    public void Dispose()
+    {
+        framework.Update -= Update;
+        flags.ConditionChange -= OnCondition;
+        try { End("unload"); }
+        finally
+        {
+            store?.Dispose();
+            if (!Failed && store?.Failure is { } error) Fail(error);
+        }
+    }
+}

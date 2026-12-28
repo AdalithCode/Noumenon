@@ -5,6 +5,7 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
+    internal ActivityTracker? Personal { get; set; }
     private readonly PlayerAnonymizer playerAnonymizer = new();
     private long privacyHistoryVersion = -1;
     private long privacyReplacementVersion = -1;
@@ -53,6 +54,14 @@ public partial class MainWindow
 
     private void DrawPrivacySettings()
     {
+        var enabled = config.TrackPersonalActivity;
+        if (ImGui.Checkbox("Track personal activity", ref enabled))
+        {
+            config.TrackPersonalActivity = enabled;
+            config.Save();
+        }
+        ImGui.TextWrapped("Save your character name, worlds, zones, jobs, times, movement totals and commendations locally in activity.sqlite. This runs even when duty recording is paused. Turning it off keeps existing data.");
+        ImGui.Separator();
         var anonymous = config.AnonymousMode;
         if (ImGui.Checkbox("Anonymous mode", ref anonymous))
         {
