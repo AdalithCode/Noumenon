@@ -191,8 +191,13 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         else totals.OnFootDistance += distance;
     }
 
+    private Stay Snapshot(string? reason) =>
+        new(session, number, character, home, place, start, end, segment.Snapshot(), reason);
+
+    public Task<PersonalHistory> ReadHistory() => store.ReadHistory(Snapshot(null));
+
     private void Write(string? reason, CommendationSample? reward) =>
-        store.Save(new(session, number, character, home, place, start, end, segment.Snapshot(), reason), reward);
+        store.Save(Snapshot(reason), reward);
 
     public void Finish(string reason)
     {

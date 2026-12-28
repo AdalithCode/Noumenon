@@ -41,7 +41,7 @@ internal struct ActivityTotals
 internal readonly record struct Stay(Guid Session, int Segment, string Character, uint Home,
     ActivityPlace Place, long StartUtc, long EndUtc, ActivityTotals Totals, string? EndReason);
 
-internal sealed class ActivityStore : IDisposable
+internal sealed partial class ActivityStore : IDisposable
 {
     private readonly record struct Write(Stay Stay, CommendationSample? Reward);
     private readonly Channel<Write> pending = Channel.CreateBounded<Write>(128);
