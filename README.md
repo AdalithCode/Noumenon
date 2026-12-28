@@ -81,7 +81,10 @@ Older runs with no recorded queue source still show up by duty type.
 
 In **Roulettes → Duty Analysis**, open **Roulette Results** to see what you
 got, including unfinished runs. Pick a roulette up top or leave it on All
-Roulettes. **Now** shows your history for this weekday and four-hour block.
+Roulettes. Choose **Compare times** for two weekday or time windows, or
+**Repeats & droughts** to see consecutive repeats and runs since each duty
+appeared. Each roulette uses its own sequence within the main filters.
+**Now** shows your history for this weekday and four-hour block.
 Queue starts use the recorded queue time. Older runs use entry time minus the wait when available.
 **Queue Times** shares those time filters. Its total averages the wait plus
 time in duty for full clears with a recorded wait.

@@ -33,6 +33,8 @@ namespace Noumenon
             public double? PveCompletion { get; init; }
             public QueueTimeReport? QueueTimes { get; set; }
             public SpawnReport[]? Spawns { get; set; }
+            public RepeatReport? Repeats { get; set; }
+            public TimeComparison? Comparison { get; set; }
             public RouletteReport? Roulette { get; set; }
             public List<NpcComparison>? NpcTimes { get; set; }
             public QueueBreakdown? Queues { get; set; }

@@ -12,7 +12,9 @@ public partial class MainWindow
     private int rouletteDay;
     private int roulettePeriod;
 
-    private bool InRouletteWindow(DutyRecord run)
+    private bool InRouletteWindow(DutyRecord run) => InWindow(run, rouletteDay, roulettePeriod);
+
+    private static bool InWindow(DutyRecord run, int rouletteDay, int roulettePeriod)
     {
         if (rouletteDay == 0 && roulettePeriod == 0) return true;
         DateTime start;
@@ -69,9 +71,12 @@ public partial class MainWindow
 
     private void DrawRouletteResults(DutyAnalysisData data)
     {
-        DrawSectionHeading("Roulette Results");
+        ImGui.SetNextItemWidth(-1);
+        ImGui.Combo("##RouletteView", ref rouletteView, RouletteViews, RouletteViews.Length);
+        if (rouletteView == 2) { DrawRepeats(data); return; }
         DrawRouletteWindow();
         ImGui.Checkbox("Group by duty type", ref rouletteTypes);
+        if (rouletteView == 1) { DrawTimeComparison(data); return; }
         if (ImGui.GetContentRegionAvail().X > 27 * ImGui.GetFontSize()) ImGui.SameLine();
         ImGui.Checkbox("Least common first", ref rouletteLeastFirst);
         var report = data.Roulette;
