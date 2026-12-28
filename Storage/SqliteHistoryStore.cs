@@ -4,7 +4,7 @@ namespace Noumenon.Storage
 {
     public sealed partial class SqliteHistoryStore
     {
-        public const int CurrentSchemaVersion = 26;
+        public const int CurrentSchemaVersion = 27;
         private const int ApplicationId = 0x44555459;
 
         public string DatabasePath { get; }
@@ -279,6 +279,17 @@ namespace Noumenon.Storage
                     migration.ExecuteNonQuery();
                 }
 
+                if (version is >= 6 and <= 26)
+                {
+                    using var migration = connection.CreateCommand();
+                    migration.Transaction = transaction;
+                    migration.CommandText = """
+                        ALTER TABLE duty_runs ADD COLUMN queue_start_unix INTEGER CHECK (queue_start_unix > 0);
+                        PRAGMA user_version = 27;
+                        """;
+                    migration.ExecuteNonQuery();
+                }
+
                 var tableCount = ReadInteger(connection, transaction, """
                     SELECT COUNT(*) FROM sqlite_master
                     WHERE type='table' AND name IN ('duty_runs','duty_players','history_state','player_notes');
@@ -335,6 +346,7 @@ namespace Noumenon.Storage
                 premade_count INTEGER CHECK (premade_count >= 0),
                 queue_roulette_id INTEGER CHECK (queue_roulette_id BETWEEN 0 AND 255),
                 queued_job_id INTEGER CHECK (queued_job_id BETWEEN 1 AND 4294967295),
+                queue_start_unix INTEGER CHECK (queue_start_unix > 0),
                 queue_wait_seconds INTEGER CHECK (queue_wait_seconds >= 0),
                 in_progress_start_unix INTEGER CHECK (in_progress_start_unix > 0),
                 queue_options INTEGER CHECK (queue_options BETWEEN 0 AND 31),

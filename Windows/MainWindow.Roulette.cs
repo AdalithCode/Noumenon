@@ -15,9 +15,13 @@ public partial class MainWindow
     private bool InRouletteWindow(DutyRecord run)
     {
         if (rouletteDay == 0 && roulettePeriod == 0) return true;
-        if (run.QueueWaitSeconds is not int wait || wait < 0 || run.Timestamp.Ticks < TimeSpan.FromSeconds(wait).Ticks)
+        DateTime start;
+        if (run.QueueStartUnix is > 0 and <= 253402300799)
+            start = DateTimeOffset.FromUnixTimeSeconds(run.QueueStartUnix.Value).LocalDateTime;
+        else if (run.QueueWaitSeconds is int wait && wait >= 0 && run.Timestamp.Ticks >= TimeSpan.FromSeconds(wait).Ticks)
+            start = run.Timestamp.AddSeconds(-wait);
+        else
             return false;
-        var start = run.Timestamp.AddSeconds(-wait);
         return (rouletteDay == 0 || (int)start.DayOfWeek == rouletteDay % 7) &&
             (roulettePeriod == 0 || start.Hour / 4 + 1 == roulettePeriod);
     }
@@ -42,7 +46,7 @@ public partial class MainWindow
         if (rouletteDay == 0 && roulettePeriod == 0) return;
         if (!wide || ImGui.GetContentRegionAvail().X > 36 * em) ImGui.SameLine();
         if (ImGui.Button("Reset time")) rouletteDay = roulettePeriod = 0;
-        ImGui.TextWrapped("Estimated queue start = local entry time minus wait. Runs without a wait are skipped.");
+        ImGui.TextWrapped("Uses local queue start time. Older runs use entry time minus wait when available.");
     }
 
     private bool rouletteTypes;

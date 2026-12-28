@@ -17,6 +17,7 @@ public partial class DutyTrackerService
 
     private readonly record struct QueueDetails(bool Regular, uint? Job, int? WaitSeconds)
     {
+        public long? StartUnix { get; init; }
         public bool? InProgress { get; init; }
         public long? PartyStart { get; init; }
         public DutyOptions? Options { get; init; }
@@ -46,13 +47,17 @@ public partial class DutyTrackerService
             // A stale pop timestamp can survive a requeue. Only trust a recent, ordered pair.
             int? wait = entered > 0 && ready >= entered && Math.Abs(now - ready) <= 120
                 ? ready - entered : null;
-            return new(regular || previous.Regular, job > 0 ? job : previous.Job, wait);
+            return new QueueDetails(regular || previous.Regular, job > 0 ? job : previous.Job, wait)
+            {
+                StartUnix = wait.HasValue ? entered : null
+            };
         }
 
         public void Apply(DutyRecord run, byte roulette)
         {
             run.QueueRouletteId = roulette > 0 || Regular ? roulette : null;
             run.QueuedJobId = Job;
+            run.QueueStartUnix = StartUnix;
             run.QueueWaitSeconds = WaitSeconds;
             if (InProgress is bool joined) run.JoinedInProgress = joined;
             run.InProgressStartUnix = PartyStart;

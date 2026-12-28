@@ -22,6 +22,7 @@ namespace Noumenon.DutyTracking
         // Zero means a confirmed regular registration. Null means the source wasn't observed.
         public byte? QueueRouletteId { get; set; }
         public uint? QueuedJobId { get; set; }
+        public long? QueueStartUnix { get; set; }
         public int? QueueWaitSeconds { get; set; }
         public DutyOptions? QueueOptions { get; set; }
         public byte? QueueLootRule { get; set; }
