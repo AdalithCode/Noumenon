@@ -31,6 +31,7 @@ namespace Noumenon
             public PvpStatistics? PvpBaseline { get; set; }
             public double? PveWipes { get; init; }
             public double? PveCompletion { get; init; }
+            public List<NpcComparison>? NpcTimes { get; set; }
             public QueueBreakdown? Queues { get; set; }
             public int ExcludedPlayers { get; init; }
             public List<DutyRecord> AllRuns { get; init; } = [];
@@ -131,7 +132,10 @@ namespace Noumenon
         private bool SingleDutyType => activity == Activity.Deep ||
             (activityDetail != null && activity is Activity.Pvp or Activity.Standard or Activity.HighEnd);
 
-        private string[] AnalysisPages => PvpOnly
+        private static readonly string[] NpcAnalysisPages = DutyAnalysisCategories
+            .Select(page => page == "Queue Groups" ? "NPC vs. Players" : page).ToArray();
+
+        private string[] AnalysisPages => activity == Activity.Npc ? NpcAnalysisPages : PvpOnly
             ? SingleDutyType ? SingleModeAnalysis : PvpAnalysisCategories
             : SingleDutyType ? SingleTypeAnalysis : DutyAnalysisCategories;
 
@@ -211,6 +215,7 @@ namespace Noumenon
                     }
                     switch (title)
                     {
+                        case "NPC vs. Players": DrawNpcTimes(data); break;
                         case "Overview": DrawCommonDuties(data); break;
                         case "Calendar": DrawActivityCalendar(data.Calendar); break;
                         case "Activity":

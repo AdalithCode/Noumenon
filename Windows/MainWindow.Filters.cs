@@ -97,8 +97,8 @@ namespace Noumenon
             _ => "Unknown"
         };
 
-        private bool MatchesDutyCategoryFilters(DutyRecord record) =>
-            MatchesActivity(record) &&
+        private bool MatchesDutyCategoryFilters(DutyRecord record, bool acrossActivities = false) =>
+            (acrossActivities || MatchesActivity(record)) &&
             (queueFilter == AllQueues || queueFilter == QueueLabel(record)) && MatchesPartyChoice(record) &&
             (selectedOwnJobs.Count == 0 || selectedOwnJobs.Contains(RecordedJob(record))) &&
             (!favoritesOnly || record.IsFavorite) &&
@@ -107,9 +107,9 @@ namespace Noumenon
             (record.DutyType != "PvP" || selectedPvpModes.Count == 0 || selectedPvpModes.Contains(DutyClassification.Mode(record))) &&
             MatchesGlobalDutySearch(record);
 
-        private bool MatchesDutyFilters(DutyRecord record, DateTime now)
+        private bool MatchesDutyFilters(DutyRecord record, DateTime now, bool acrossActivities = false)
         {
-            if (!MatchesDutyCategoryFilters(record))
+            if (!MatchesDutyCategoryFilters(record, acrossActivities))
                 return false;
             if (RollingDateCutoff(now) is { } cutoff)
                 return record.Timestamp >= cutoff;
