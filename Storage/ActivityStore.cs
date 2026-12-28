@@ -21,6 +21,7 @@ internal sealed class ActivityStore : IDisposable
 {
     private readonly record struct Write(Stay Stay, CommendationSample? Reward);
     private readonly Channel<Write> pending = Channel.CreateBounded<Write>(128);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(long Stamp, string Name), int> received = new();
     private readonly Task worker;
     private readonly string path;
     private static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
@@ -32,6 +33,9 @@ internal sealed class ActivityStore : IDisposable
         path = Path.Combine(folder, "activity.sqlite");
         worker = Task.Run(Drain);
     }
+
+    public int? Received(long stamp, string name) =>
+        received.TryGetValue((stamp, name), out var count) && count > 0 ? count : null;
 
     public void Save(Stay stay, CommendationSample? reward = null)
     {
@@ -73,6 +77,11 @@ internal sealed class ActivityStore : IDisposable
             if (version > 1 || Convert.ToInt32(command.ExecuteScalar()) != 1313822029)
                 throw new InvalidDataException("Unrecognized activity database.");
 
+            command.CommandText = "SELECT duty_utc, character, received FROM commendations";
+            using (var reader = command.ExecuteReader())
+                while (reader.Read())
+                    received[(reader.GetInt64(0), reader.GetString(1))] = reader.GetInt32(2);
+
             await foreach (var write in pending.Reader.ReadAllAsync().ConfigureAwait(false))
             {
                 var stay = write.Stay;
@@ -105,6 +114,8 @@ internal sealed class ActivityStore : IDisposable
                     Add("$received", reward.Received);
                 }
                 command.ExecuteNonQuery();
+                if (write.Reward is { } saved)
+                    received[(saved.DutyUtc, stay.Character)] = saved.Received;
             }
         }
         catch (Exception ex)

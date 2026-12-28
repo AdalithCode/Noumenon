@@ -679,6 +679,11 @@ namespace Noumenon
             DrawSectionHeading("Entry");
             ImGui.TextWrapped(r.JoinedInProgress ? "Joined in progress" : "From the start");
             if (r.WorqorSpawn() is { } spawn) ImGui.TextUnformatted($"Starting spawn: {spawn}");
+            if (config.TrackPersonalActivity && !config.AnonymousMode && Personal?.Received(r) is int received)
+            {
+                ImGui.TextUnformatted($"Commendations observed: {received}");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Experimental. Based on increases during the duty and up to two minutes after completion.");
+            }
             if (r.TimeBeforeJoining() is { } before)
             {
                 ImGui.TextUnformatted($"Before you joined: {FormatDuration(before)}");

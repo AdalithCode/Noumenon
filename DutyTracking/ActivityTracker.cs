@@ -56,6 +56,9 @@ internal sealed class ActivityTracker : IDisposable
         catch (Exception ex) { Fail(ex); }
     }
 
+    public int? Received(DutyRecord run) =>
+        store?.Received(run.Timestamp.ToUniversalTime().Ticks, run.RecorderName);
+
     private void End(string reason)
     {
         var old = Clock;
