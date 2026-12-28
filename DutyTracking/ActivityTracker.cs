@@ -150,7 +150,7 @@ internal sealed class ActivityTracker : IDisposable
             try
             {
                 old?.Dispose();
-                if (old?.Failure is { } failure) throw failure;
+                if (restore == null && old?.Failure is { } failure) throw failure;
                 ActivityStore.Maintain(folder, restore);
                 BackupMessage = restore == null ? "Personal backup saved in activity-backups." : "Personal activity restored.";
                 Failed = false;

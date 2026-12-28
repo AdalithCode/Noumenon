@@ -108,6 +108,7 @@ internal sealed partial class ActivityStore : IDisposable
     {
         try
         {
+            using var lease = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
             using var db = new SqliteConnection(new SqliteConnectionStringBuilder
             {
                 DataSource = path, Pooling = false, DefaultTimeout = 2

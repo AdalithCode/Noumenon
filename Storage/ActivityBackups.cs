@@ -63,15 +63,16 @@ internal sealed partial class ActivityStore
             cmd.CommandText = sql;
             return cmd.ExecuteScalar()?.ToString() ?? "";
         }
-        if (Read("PRAGMA application_id") != "1313822029" || Read("PRAGMA user_version") != "1" ||
-            Read("PRAGMA integrity_check") != "ok" ||
+        if (Read("PRAGMA application_id") != "1313822029" || Read("PRAGMA user_version") != "1")
+            throw new InvalidDataException("Unrecognized activity database.");
+        if (Read("PRAGMA integrity_check") != "ok" ||
             Read("SELECT count(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'") != "2" ||
             Read("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('stays','commendations')") != "2" ||
             Read("SELECT group_concat(name) FROM pragma_table_info('stays')") !=
                 "session,segment,character,home,territory,world,job,in_duty,start_utc,end_utc,counters,end_reason" ||
             Read("SELECT group_concat(name) FROM pragma_table_info('commendations')") != "character,home,duty_utc,received" ||
             Read("SELECT count(*) FROM stays WHERE json_valid(counters) IS NOT 1") != "0")
-            throw new InvalidDataException("Invalid personal activity database.");
+            throw new DamagedActivityException();
     }
 
     private static void Copy(SqliteConnection source, string file)
@@ -89,6 +90,33 @@ internal sealed partial class ActivityStore
         finally { File.Delete(temp); }
     }
 
+    private sealed class DamagedActivityException : IOException { }
+
+    private static void ReplaceDamaged(SqliteConnection source, string live, string archive)
+    {
+        var staged = live + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        Copy(source, staged);
+        var moved = new List<string>();
+        try
+        {
+            // Keep the damaged file and its journals together, outside the restore picker.
+            using (File.Open(live, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
+            {
+                if (!File.Exists(live + suffix)) continue;
+                File.Move(live + suffix, archive + suffix);
+                moved.Add(suffix);
+            }
+            File.Replace(staged, live, archive);
+        }
+        catch
+        {
+            foreach (var suffix in moved) File.Move(archive + suffix, live + suffix);
+            throw;
+        }
+        finally { File.Delete(staged); }
+    }
+
     public static void Maintain(string folder, string? restore)
     {
         var live = Path.Combine(folder, "activity.sqlite");
@@ -103,12 +131,23 @@ internal sealed partial class ActivityStore
         if (!ListBackups(folder).Contains(restore, StringComparer.Ordinal))
             throw new InvalidDataException("Unknown backup.");
         using var source = OpenActivity(Path.Combine(dir.FullName, restore), SqliteOpenMode.ReadOnly);
+        using var lease = new FileStream(live + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         if (!File.Exists(live))
         {
+            if (File.Exists(live + "-wal") || File.Exists(live + "-shm") || File.Exists(live + "-journal"))
+                throw new IOException("Orphaned activity journals require recovery.");
             Copy(source, live);
             return;
         }
-        using var destination = OpenActivity(live, SqliteOpenMode.ReadWrite);
+        SqliteConnection currentDb;
+        try { currentDb = OpenActivity(live, SqliteOpenMode.ReadWrite); }
+        catch (Exception ex) when (ex is DamagedActivityException or SqliteException { SqliteErrorCode: 11 or 26 }
+            || ex is InvalidDataException && new FileInfo(live).Length == 0)
+        {
+            ReplaceDamaged(source, live, Path.Combine(dir.FullName, "damaged-" + suffix + ".bak"));
+            return;
+        }
+        using var destination = currentDb;
         Copy(destination, Path.Combine(dir.FullName, "before-restore-" + suffix));
         source.BackupDatabase(destination);
     }
