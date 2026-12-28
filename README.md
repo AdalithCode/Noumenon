@@ -10,7 +10,9 @@ let me know what happened.
 
 Turn this on in **Settings → Privacy**. Open **Personal Statistics** on Home
 to check your current session. It starts when tracking starts, including after a
-reload. Away time follows the game's AFK flag. Loading screens don't count
+reload. Noumenon counts you as AFK when the game marks you away or after
+five minutes without detected input. The first five minutes stay active.
+Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 
 Open **Mounts & Minions** in Personal Statistics for usage by character.

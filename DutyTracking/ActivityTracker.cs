@@ -21,6 +21,25 @@ internal sealed class ActivityTracker : IDisposable
     private uint home;
     private long next;
     private bool jumping;
+    private IdleDetector idle;
+    private bool timerFailed;
+    public long? InactiveMs => idle.Available ? idle.InactiveMs : null;
+
+    private unsafe float ReadInputTimer()
+    {
+        if (timerFailed) return float.NaN;
+        try
+        {
+            var timers = FFXIVClientStructs.FFXIV.Client.UI.Misc.InputTimerModule.Instance();
+            return timers == null ? float.NaN : timers->InputTimer;
+        }
+        catch (Exception ex)
+        {
+            timerFailed = true;
+            log.Warning(ex, "Input timer unavailable. Using the game's AFK status.");
+            return float.NaN;
+        }
+    }
     public ActivityClock? Clock { get; private set; }
     public int Samples { get; private set; }
     public double TotalMs { get; private set; }
@@ -65,6 +84,7 @@ internal sealed class ActivityTracker : IDisposable
         Clock = null;
         name = null;
         jumping = false;
+        idle = default;
         rewards.Reset();
         old?.Finish(reason);
     }
@@ -98,6 +118,7 @@ internal sealed class ActivityTracker : IDisposable
             }
             if (flags[ConditionFlag.BetweenAreas] || flags[ConditionFlag.BetweenAreas51])
             {
+                idle = default;
                 Clock?.Sample(now, utc, default, default);
                 return;
             }
@@ -130,10 +151,12 @@ internal sealed class ActivityTracker : IDisposable
             var sprint = false;
             foreach (var status in local.StatusList)
                 if (status?.StatusId == 50) { sprint = true; break; }
-            var state = new ActivityState(player.IsAwayFromKeyboard, flags[ConditionFlag.InCombat],
+            var cutscene = flags[ConditionFlag.WatchingCutscene] || flags[ConditionFlag.WatchingCutscene78];
+            var away = idle.Sample(now, ReadInputTimer(), player.IsAwayFromKeyboard, cutscene);
+            var state = new ActivityState(away, flags[ConditionFlag.InCombat],
                 flags[ConditionFlag.Crafting], flags[ConditionFlag.Gathering], flags[ConditionFlag.Fishing],
                 flags[ConditionFlag.Mounted], flags[ConditionFlag.InFlight], duties.WaitingInQueue,
-                flags[ConditionFlag.WatchingCutscene] || flags[ConditionFlag.WatchingCutscene78],
+                cutscene,
                 flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position,
                 local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0);
             var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);

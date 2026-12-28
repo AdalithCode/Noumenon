@@ -34,7 +34,9 @@ public partial class MainWindow
             static string Time(long ms) => FormatMilestoneDuration(TimeSpan.FromMilliseconds(ms));
             previewSummary = $"This session  ·  {Time(t.Play)} played  ·  {Time(t.Play - t.Away)} active  ·  {Time(t.Away)} AFK\n" +
                 $"Most time spent  ·  {zone ?? "—"}  ·  {job ?? "—"}";
-            previewDetails = $"In combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
+            var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
+            previewDetails = $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" +
+                $"In combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
                 $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer bell {Time(t.Bell)}\n" +
                 $"Mounted {Time(t.Mounted)}  ·  Flying {Time(t.Flying)}  ·  Outside duty deaths {t.Deaths}\n" +
                 $"Experimental  ·  Jumps {t.Jumps}  ·  Mounts {t.Mounts}  ·  Sprints {t.Sprints}  ·  Commendations {clock.Commendations}\n" +
