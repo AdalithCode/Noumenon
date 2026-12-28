@@ -82,60 +82,55 @@ public partial class MainWindow
 
     private void DrawPersonalHistory(ActivityClock clock)
     {
-        if (!ImGui.TreeNode("Personal History")) return;
+        if (!config.TrackHousingWards && personalView == PersonalViews.Length - 1) personalView = 0;
+        ImGui.SetNextItemWidth(-1);
+        ImGui.Combo("##PersonalHistoryView", ref personalView, PersonalViews, PersonalViews.Length - (config.TrackHousingWards ? 0 : 1));
+        var refresh = ImGui.SmallButton("Refresh");
+        if (personalQuery == null || personalQuery.IsCompleted && refresh)
+        {
+            personalAsOf = $"This character · {DateTime.Now:g}";
+            personalQuery = clock.ReadHistory();
+            renderedPersonalView = -1;
+        }
+        if (!personalQuery.IsCompleted) { ImGui.TextDisabled("Reading activity history..."); return; }
+        if (!personalQuery.IsCompletedSuccessfully) { ImGui.TextWrapped("Couldn't read activity history. Try Refresh."); return; }
+        if (ImGui.GetContentRegionAvail().X > 23 * ImGui.GetFontSize()) ImGui.SameLine();
+        ImGui.TextWrapped(personalAsOf);
+        if (personalView != renderedPersonalView) BuildPersonalRows(personalQuery.Result);
+        ImGui.TextWrapped(personalSummary);
+        if (personalView == 7) ImGui.TextWrapped("Activities can overlap.");
+        if (personalView == 8) ImGui.TextWrapped("Action counts and distances are estimates.");
+        if (personalRows.Length == 0) { ImGui.TextDisabled("No time recorded yet."); return; }
+        var zones = personalView == 0;
+        if (!ImGui.BeginTable("PersonalHistory" + personalView, zones ? 4 : 2,
+            ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable,
+            new System.Numerics.Vector2(0, Math.Min(12, personalRows.Length + 1) * ImGui.GetFrameHeight() + 15))) return;
         try
         {
-            if (!config.TrackHousingWards && personalView == PersonalViews.Length - 1) personalView = 0;
-            ImGui.SetNextItemWidth(-1);
-            ImGui.Combo("##PersonalHistoryView", ref personalView, PersonalViews, PersonalViews.Length - (config.TrackHousingWards ? 0 : 1));
-            var refresh = ImGui.SmallButton("Refresh");
-            if (personalQuery == null || personalQuery.IsCompleted && refresh)
-            {
-                personalAsOf = $"This character · {DateTime.Now:g}";
-                personalQuery = clock.ReadHistory();
-                renderedPersonalView = -1;
-            }
-            if (!personalQuery.IsCompleted) { ImGui.TextDisabled("Reading activity history..."); return; }
-            if (!personalQuery.IsCompletedSuccessfully) { ImGui.TextWrapped("Couldn't read activity history. Try Refresh."); return; }
-            if (ImGui.GetContentRegionAvail().X > 23 * ImGui.GetFontSize()) ImGui.SameLine();
-            ImGui.TextWrapped(personalAsOf);
-            if (personalView != renderedPersonalView) BuildPersonalRows(personalQuery.Result);
-            ImGui.TextWrapped(personalSummary);
-            if (personalView == 7) ImGui.TextWrapped("Activities can overlap.");
-            if (personalView == 8) ImGui.TextWrapped("Action counts and distances are estimates.");
-            if (personalRows.Length == 0) { ImGui.TextDisabled("No time recorded yet."); return; }
-            var zones = personalView == 0;
-            if (!ImGui.BeginTable("PersonalHistory" + personalView, zones ? 4 : 2,
-                ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable,
-                new System.Numerics.Vector2(0, Math.Min(12, personalRows.Length + 1) * ImGui.GetFrameHeight() + 15))) return;
+            ImGui.TableSetupColumn(PersonalViews[personalView]);
+            ImGui.TableSetupColumn(personalView == 8 ? "Total" : "Time");
+            if (zones) { ImGui.TableSetupColumn("Visits"); ImGui.TableSetupColumn("Longest stay"); }
+            ImGui.TableSetupScrollFreeze(0, 1);
+            ImGui.TableHeadersRow();
+            var clipper = ImGui.ImGuiListClipper();
             try
             {
-                ImGui.TableSetupColumn(PersonalViews[personalView]);
-                ImGui.TableSetupColumn(personalView == 8 ? "Total" : "Time");
-                if (zones) { ImGui.TableSetupColumn("Visits"); ImGui.TableSetupColumn("Longest stay"); }
-                ImGui.TableSetupScrollFreeze(0, 1);
-                ImGui.TableHeadersRow();
-                var clipper = ImGui.ImGuiListClipper();
-                try
-                {
-                    clipper.Begin(personalRows.Length);
-                    while (clipper.Step())
-                        for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
-                        {
-                            var row = personalRows[i];
-                            ImGui.TableNextRow();
-                            ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Label);
-                            if (ImGui.IsItemHovered()) ImGui.SetTooltip(row.Label);
-                            ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Value);
-                            if (!zones) continue;
-                            ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Visits);
-                            ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Longest);
-                        }
-                }
-                finally { clipper.Destroy(); }
+                clipper.Begin(personalRows.Length);
+                while (clipper.Step())
+                    for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                    {
+                        var row = personalRows[i];
+                        ImGui.TableNextRow();
+                        ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Label);
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip(row.Label);
+                        ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Value);
+                        if (!zones) continue;
+                        ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Visits);
+                        ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Longest);
+                    }
             }
-            finally { ImGui.EndTable(); }
+            finally { clipper.Destroy(); }
         }
-        finally { ImGui.TreePop(); }
+        finally { ImGui.EndTable(); }
     }
 }

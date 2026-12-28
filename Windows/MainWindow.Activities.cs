@@ -6,9 +6,9 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private enum Activity { All, Roulettes, HighEnd, Standard, Npc, Pvp, Deep, Variant }
+    private enum Activity { All, Roulettes, HighEnd, Standard, Npc, Pvp, Deep, Variant, Personal }
     private static readonly string[] ActivityNames =
-        ["All Activities", "Roulettes", "High-End Content", "Standard PvE", "Trust & Duty Support", "PvP", "Deep Dungeons", "V&C Dungeons"];
+        ["All Activities", "Roulettes", "High-End Content", "Standard PvE", "Trust & Duty Support", "PvP", "Deep Dungeons", "V&C Dungeons", "Personal Statistics"];
     private static readonly string[] HighEndTypes =
         ["Extreme Trials", "Unreal Trials", "Savage Raids", "Ultimate Raids", "Chaotic Alliance Raid", "Criterion Savage"];
     private static readonly string[] StandardTypes =
@@ -215,7 +215,8 @@ public partial class MainWindow
             if (ImGui.Button("Home")) showActivityHome = true;
             ImGui.SameLine();
             var filterWidth = ImGui.CalcTextSize("Filters (00)").X + 2 * style.FramePadding.X;
-            var filtersX = settingsX - gap - filterWidth;
+            var personal = activity == Activity.Personal;
+            var filtersX = personal ? settingsX : settingsX - gap - filterWidth;
             var width = filtersX - gap - ImGui.GetCursorPosX();
             var inline = HasActivityDetail && width > ImGui.GetFontSize() * 24;
             var selected = (int)activity;
@@ -229,8 +230,11 @@ public partial class MainWindow
                 ImGui.SetNextItemWidth(filtersX - gap - ImGui.GetCursorPosX());
                 DrawActivityDetail();
             }
-            ImGui.SameLine(filtersX);
-            DrawFilterToggle(filterWidth);
+            if (!personal)
+            {
+                ImGui.SameLine(filtersX);
+                DrawFilterToggle(filterWidth);
+            }
         }
         ImGui.SameLine(settingsX);
         if (ImGui.Button("Settings")) OpenSettings();
@@ -342,7 +346,6 @@ public partial class MainWindow
             var columns = Math.Clamp((int)(available / (16 * em)), 1, 3);
             var gap = ImGui.GetStyle().ItemSpacing.X;
             var width = MathF.Floor((available - gap * (columns - 1)) / columns);
-            DrawPersonalPreview();
             DrawActivityCard(Activity.All, available, false);
             var index = 0;
             for (var pass = 0; pass < 2; pass++)
@@ -400,16 +403,25 @@ public partial class MainWindow
         var time = activityTime[index];
         var duration = time.TotalHours >= 1 ? $"{(long)time.TotalHours:N0}h {time.Minutes}m" : FormatDuration(time);
         var full = time <= TimeSpan.Zero ? runs : $"{runs}  ·  {duration}";
+        var personal = group == Activity.Personal;
+        if (personal)
+        {
+            runs = config.AnonymousMode ? "Hidden in anonymous mode" :
+                !config.TrackPersonalActivity ? "Tracking off" :
+                Personal?.Failed == true ? "Tracking stopped" :
+                Personal?.Clock is { } clock ? $"{PersonalTime(clock.Total.Play)} this session" : "Waiting for character";
+            full = runs;
+        }
         var left = min.X + em;
         var room = width - 2 * em;
         var top = min.Y + (size.Y - em * 2.5f) / 2;
         draw.PushClipRect(min, max, true);
         try
         {
-            draw.AddText(new Vector2(left, top), count == 0 && !hovered ? muted : primary, title);
+            draw.AddText(new Vector2(left, top), count == 0 && !personal && !hovered ? muted : primary, title);
             if (favorite && room > ImGui.CalcTextSize(title).X + em * 1.5f)
                 draw.AddCircleFilled(new Vector2(max.X - em, top + .5f * em), .22f * em, accent);
-            draw.AddText(new Vector2(left, top + 1.5f * em), count == 0 ? muted : accent,
+            draw.AddText(new Vector2(left, top + 1.5f * em), count == 0 && !personal ? muted : accent,
                 ImGui.CalcTextSize(full).X <= room ? full : runs);
             if (all && count > 0 && room > 29 * em)
             {
@@ -420,7 +432,7 @@ public partial class MainWindow
         finally { draw.PopClipRect(); }
         if (hovered)
         {
-            var info = count == 0 ? "No runs yet" : $"{full}\nLast played {lastPlayed[index]:MMM d, yyyy · h:mm tt}";
+            var info = personal ? full : count == 0 ? "No runs yet" : $"{full}\nLast played {lastPlayed[index]:MMM d, yyyy · h:mm tt}";
             ImGui.SetTooltip($"{title}{(favorite ? " (Favorite)" : "")}\n{info}");
         }
     }

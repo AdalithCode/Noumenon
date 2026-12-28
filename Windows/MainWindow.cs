@@ -272,7 +272,11 @@ namespace Noumenon
                 return;
             }
 
-            if (openDutyHistory) showActivityHome = false;
+            if (openDutyHistory)
+            {
+                showActivityHome = false;
+                if (activity == Activity.Personal) SelectActivity(Activity.All, remember: false);
+            }
             if (showSettings)
                 DrawSettingsTab();
             else
@@ -280,6 +284,8 @@ namespace Noumenon
                 DrawActivityBar();
                 if (showActivityHome)
                     DrawActivityHome();
+                else if (activity == Activity.Personal)
+                    DrawPersonalPreview();
                 else
                     DrawActivityTabs();
             }

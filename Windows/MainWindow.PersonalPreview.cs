@@ -8,23 +8,87 @@ public partial class MainWindow
 {
     private ActivityClock? previewClock;
     private long previewTime = -1;
-    private string previewSummary = "";
+    private DashboardCard[] personalCards = [];
+    private string personalHighlights = "";
+    private string inDuties = "", outsideDuties = "";
+    private string[] personalValues = [];
+    private static readonly string[] PersonalLabels =
+        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World visits"];
+    private static readonly string[] PersonalTabs = ["Overview", "History", "Mounts & Minions", "Session Details"];
+
+    private static string PersonalTime(long ms)
+    {
+        var time = TimeSpan.FromMilliseconds(ms);
+        return time.TotalHours >= 1 ? $"{(long)time.TotalHours:N0}h {time.Minutes}m" : FormatMilestoneDuration(time);
+    }
     private string previewDetails = "";
 
     private void DrawPersonalPreview()
     {
-        if (!config.TrackPersonalActivity || config.AnonymousMode || Personal == null) return;
+        if (config.AnonymousMode || !config.TrackPersonalActivity)
+        {
+            ImGui.Spacing();
+            DrawSectionHeading("Personal Statistics");
+            ImGui.TextWrapped(config.AnonymousMode ? "Personal statistics are hidden in anonymous mode." :
+                "Personal tracking is off. Turn it on to see where you spend time, which jobs you play, and which mounts and minions you use. Your history stays on this computer.");
+            if (ImGui.Button("Open Privacy settings"))
+            {
+                ClearSettingsSearch();
+                settingsCategory = "Privacy";
+                OpenSettings();
+            }
+            return;
+        }
+        if (Personal == null) { ImGui.TextWrapped("Personal tracking is unavailable."); return; }
         if (Personal.Failed)
         {
             ImGui.TextWrapped("Personal tracking stopped. Check /xllog and reload Noumenon. Duty recording is separate.");
             return;
         }
-        if (Personal.Clock is not { } clock || !ImGui.CollapsingHeader("Personal Statistics")) return;
-        var t = clock.Total;
-        if (previewClock != clock || previewTime != t.Play + t.Loading)
+        if (Personal.Clock is not { } clock)
         {
-            if (previewClock != clock) personalQuery = null;
-            previewClock = clock;
+            ImGui.TextWrapped("Waiting for your character to load.");
+            return;
+        }
+        if (!ImGui.BeginTabBar("PersonalPages", ImGuiTabBarFlags.FittingPolicyScroll)) return;
+        try
+        {
+            for (var i = 0; i < PersonalTabs.Length; i++)
+            {
+                if (!ImGui.BeginTabItem(PersonalTabs[i])) continue;
+                try
+                {
+                    if (previewClock != clock)
+                    {
+                        personalQuery = null;
+                        previewClock = clock;
+                        previewTime = -1;
+                    }
+                    var visible = ImGui.BeginChild("PersonalPage", System.Numerics.Vector2.Zero, false);
+                    try
+                    {
+                        if (!visible) continue;
+                        switch (i)
+                        {
+                            case 1: DrawPersonalHistory(clock); break;
+                            case 2: DrawCompanions(clock); break;
+                            default: DrawPersonalSession(clock, i == 3); break;
+                        }
+                    }
+                    finally { ImGui.EndChild(); }
+                }
+                finally { ImGui.EndTabItem(); }
+            }
+        }
+        finally { ImGui.EndTabBar(); }
+    }
+
+    private void DrawPersonalSession(ActivityClock clock, bool details)
+    {
+        if (Personal == null) return;
+        var t = clock.Total;
+        if (previewTime != t.Play + t.Loading)
+        {
             previewTime = t.Play + t.Loading;
             var zone = clock.TopTerritory != 0 && GameData != null &&
                 GameData.GetExcelSheet<TerritoryType>().TryGetRow(clock.TopTerritory, out var area)
@@ -33,8 +97,14 @@ public partial class MainWindow
                 GameData.GetExcelSheet<ClassJob>().TryGetRow(clock.TopJob, out var role)
                     ? role.Abbreviation.ExtractText() : null;
             static string Time(long ms) => FormatMilestoneDuration(TimeSpan.FromMilliseconds(ms));
-            previewSummary = $"This session  ·  {Time(t.Play)} played  ·  {Time(t.Play - t.Away)} active  ·  {Time(t.Away)} AFK\n" +
-                $"Most time spent  ·  {zone ?? "—"}  ·  {job ?? "—"}";
+            personalCards = [new("Playtime", PersonalTime(t.Play), "Excludes loading screens."),
+                new("Active", PersonalTime(t.Play - t.Away)), new("AFK", PersonalTime(t.Away), "Estimated from inactivity and in-game AFK status."),
+                new("Loading", PersonalTime(t.Loading), "Time spent on loading screens.")];
+            personalHighlights = $"Top location   {zone ?? "—"}     ·     Top job   {job ?? "—"}";
+            inDuties = $"In duties   {PersonalTime(t.InDuty)}";
+            outsideDuties = $"Outside duties   {PersonalTime(t.Play - t.InDuty)}";
+            personalValues = [PersonalTime(t.Combat), PersonalTime(t.Queue), PersonalTime(t.Craft), PersonalTime(t.Gather),
+                PersonalTime(t.Fish), PersonalTime(t.Mounted), PersonalTime(t.Cutscene), PersonalTime(t.Visiting)];
             var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
             previewDetails = $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" +
                 $"In duties {Time(t.InDuty)}  ·  Outside duties {Time(t.Play - t.InDuty)}  ·  Visiting other worlds {Time(t.Visiting)}  ·  Job changes {t.JobChanges}\n" +
@@ -47,21 +117,48 @@ public partial class MainWindow
                 $"Estimated  ·  Teleports {t.Teleports}  ·  Returns {t.Returns}  ·  Meals {t.Meals}\n" +
                 $"Approx. distance  ·  On foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y (flying {t.FlightDistance:N0}y)";
         }
-        ImGui.TextWrapped(previewSummary);
-        if (ImGui.TreeNode("Session details"))
+        if (details)
+        {
+            ImGui.TextWrapped(previewDetails);
+            if (config.TrackHousingWards && clock.CurrentPlace is { Ward: > 0 } place)
+                ImGui.TextUnformatted($"Current ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main division")}");
+            if (Personal.Samples > 0)
+                ImGui.TextWrapped($"Sampling since load ({Personal.Samples:N0})  ·  {Personal.TotalMs / Personal.Samples:F4} ms avg  ·  {Personal.PeakMs:F3} ms peak  ·  {Personal.Allocated / Personal.Samples:N0} bytes/sample");
+            return;
+        }
+
+        DrawSectionHeading("This Session");
+        DrawDashboardCards("PersonalTime", personalCards, ImGui.GetContentRegionAvail().X < 36 * ImGui.GetFontSize());
+        ImGui.TextWrapped(personalHighlights);
+        ImGui.Spacing();
+        var available = ImGui.GetContentRegionAvail().X;
+        ImGui.TextUnformatted(inDuties);
+        var offset = available - ImGui.CalcTextSize(outsideDuties).X;
+        if (offset > ImGui.CalcTextSize(inDuties).X + ImGui.GetStyle().ItemSpacing.X)
+            ImGui.SameLine(ImGui.GetWindowContentRegionMin().X + offset);
+        ImGui.TextUnformatted(outsideDuties);
+        ImGui.PushStyleColor(ImGuiCol.PlotHistogram, WindowAppearance.Accent);
+        ImGui.ProgressBar(t.Play > 0 ? (float)t.InDuty / t.Play : 0, new(-1, ImGui.GetFontSize() * .55f), "");
+        ImGui.PopStyleColor();
+        ImGui.Spacing();
+        DrawSectionHeading("Time by Activity");
+        var pairs = ImGui.GetContentRegionAvail().X >= 27 * ImGui.GetFontSize() ? 2 : 1;
+        if (ImGui.BeginTable("PersonalTimes", pairs * 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame))
         {
             try
             {
-                ImGui.TextWrapped(previewDetails);
-                if (config.TrackHousingWards && clock.CurrentPlace is { Ward: > 0 } place)
-                    ImGui.TextUnformatted($"Current ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main division")}");
-                if (Personal.Samples > 0)
-                    ImGui.TextWrapped($"Sampling since load ({Personal.Samples:N0})  ·  {Personal.TotalMs / Personal.Samples:F4} ms avg  ·  {Personal.PeakMs:F3} ms peak  ·  {Personal.Allocated / Personal.Samples:N0} bytes/sample");
+                for (var i = 0; i < PersonalLabels.Length; i++)
+                {
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted(PersonalLabels[i]);
+                    ImGui.TableNextColumn();
+                    ImGui.TextColored(WindowAppearance.Accent, personalValues[i]);
+                }
             }
-            finally { ImGui.TreePop(); }
+            finally { ImGui.EndTable(); }
         }
-        DrawPersonalHistory(clock);
-        DrawCompanions(clock);
-        ImGui.Spacing();
+        ImGui.PushTextWrapPos();
+        try { ImGui.TextDisabled("Activities can overlap. Playtime excludes loading screens."); }
+        finally { ImGui.PopTextWrapPos(); }
     }
 }

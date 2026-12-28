@@ -17,14 +17,14 @@ recorded team can fill in a missing position. Your saved coordinates stay intact
 
 ## Personal activity (experimental)
 
-Turn this on in **Settings → Privacy**. Open **Personal Statistics** on Home
+Turn this on in **Settings → Privacy**. Choose **Home → Personal Statistics → Overview**
 to check your current session. It starts when tracking starts, including after a
 reload. Noumenon counts you as AFK when the game marks you away or after
 five minutes without detected input. The first five minutes stay active.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 
-Open **Personal History** for places, worlds, jobs, activity totals and playtime
+Open **History** in Personal Statistics for places, worlds, jobs, activity totals and playtime
 by local day or hour. Use **Refresh** to include your latest activity. Job
 changes in one zone don't split a visit. Turning on residential wards in
 **Settings → Privacy** adds outdoor wards and subdivisions. No plots or room
