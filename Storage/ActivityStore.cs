@@ -174,7 +174,19 @@ internal sealed partial class ActivityStore : IDisposable
                     Add("$stamp", reward.DutyUtc);
                     Add("$received", reward.Received);
                 }
-                command.ExecuteNonQuery();
+                // A history reader can briefly block a checkpoint. Both upserts are safe to replay.
+                for (var attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        command.ExecuteNonQuery();
+                        break;
+                    }
+                    catch (SqliteException ex) when (ex.SqliteErrorCode is 5 or 6 && attempt < 2)
+                    {
+                        await Task.Delay(100).ConfigureAwait(false);
+                    }
+                }
                 CheckBackup(db);
                 if (write.Reward is { } saved)
                     received[(saved.DutyUtc, stay.Character)] = saved.Received;

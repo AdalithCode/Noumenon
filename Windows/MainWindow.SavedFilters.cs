@@ -139,7 +139,11 @@ public partial class MainWindow
                 ImGui.CloseCurrentPopup();
             }
             ImGui.EndDisabled();
-            if (index < 0) return;
+            if (index < 0)
+            {
+                ImGui.TextDisabled("Saved locally, including player searches.");
+                return;
+            }
             ImGui.SameLine();
             if (ImGui.Button("Overwrite")) confirmFilterAction = "Overwrite";
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Replace this preset with your current activity and filters.");
