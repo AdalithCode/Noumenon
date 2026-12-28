@@ -27,6 +27,7 @@ public partial class MainWindow
 
         public void Add(DutyRecord run)
         {
+            if (run.JoinedInProgress) return;
             Entries++;
             if (!run.Completed || run.PvPPlacement is not (1 or 2 or 3)) { MissingResult++; return; }
             var side = Map.StartingSide(run);
@@ -59,7 +60,7 @@ public partial class MainWindow
         var report = reports[0];
         foreach (var candidate in reports)
             if (candidate.Map.Id == selectedFrontlineMap && candidate.Entries > 0) report = candidate;
-        if (report.Entries == 0) { ImGui.TextWrapped("No Frontline matches in this selection."); return; }
+        if (report.Entries == 0) { ImGui.TextWrapped("No Frontline matches from the start in this selection."); return; }
         ImGui.SetNextItemWidth(-1);
         if (ImGui.BeginCombo("##FrontlineMap", report.Map.Name))
         {
@@ -79,7 +80,7 @@ public partial class MainWindow
         if (report.FromTeam > 0) ImGui.TextWrapped($"{report.FromTeam:N0} starting sides inferred from your recorded team.");
         if (n == 0) ImGui.TextWrapped("Play a full match from the start to record a spawn and placement.");
         DrawSpawnDiagram(report);
-        ImGui.TextWrapped("Win rate (matches). Only first place counts as a win. Solo and premade rates skip unknown parties.");
+        ImGui.TextWrapped("First place counts as a win. Late joins are excluded. Colors compare against 33.3% after 10 matches. Solo and premade rates skip unknown parties.");
         var em = ImGui.GetFontSize();
         if (!ImGui.BeginTable("SpawnRates", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollX |
             ImGuiTableFlags.Resizable, new Vector2(0, ImGui.GetTextLineHeightWithSpacing() * 5 + 25))) return;
@@ -125,8 +126,15 @@ public partial class MainWindow
             var s = report.Sides[i];
             var point = center + new Vector2(spot.X, spot.Z) * scale;
             var rate = SpawnRate(s.First, s.Matches);
-            var color = s.Matches == 0 ? muted : ImGui.ColorConvertFloat4ToU32(
-                Vector4.Lerp(LowOutcome, HighOutcome, (float)s.First / s.Matches));
+            var color = muted;
+            if (s.Matches >= 10)
+            {
+                var delta = 3f * s.First / s.Matches - 1f;
+                var neutral = ImGui.ColorConvertU32ToFloat4(muted);
+                color = ImGui.ColorConvertFloat4ToU32(delta < 0
+                    ? Vector4.Lerp(neutral, LowOutcome, -delta)
+                    : Vector4.Lerp(neutral, HighOutcome, delta / 2f));
+            }
             draw.AddRectFilled(point - extent, point + extent, ImGui.GetColorU32(ImGuiCol.FrameBg) | 0xff000000u, 5);
             draw.AddRect(point - extent, point + extent, color, 5);
             draw.AddText(point - new Vector2(ImGui.CalcTextSize(spot.Name).X / 2, em), ImGui.GetColorU32(ImGuiCol.Text), spot.Name);

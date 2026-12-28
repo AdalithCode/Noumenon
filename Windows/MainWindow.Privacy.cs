@@ -62,7 +62,8 @@ public partial class MainWindow
             config.Save();
         }
         ImGui.EndDisabled();
-        ImGui.TextWrapped("Save your character name, worlds, zones, jobs, times, movement totals and commendations locally in activity.sqlite. This runs even when duty recording is paused. Weekly backups include the same details. Turning it off keeps existing data.");
+        ImGui.TextWrapped("Personal tracking runs even when duty recording is paused. Turning it off hides Personal Statistics and keeps your history.");
+        ImGui.TextWrapped("Your local activity file and backups include your character name, worlds, zones, jobs, duty and roulette IDs, playtime, AFK time, movement, mounts, minions, meals, teleports and commendations.");
         if (enabled)
         {
             var wards = config.TrackHousingWards;

@@ -400,7 +400,7 @@ namespace Noumenon
             }
             if (!ImGui.IsPopupOpen(title))
                 return;
-            const string message = "Reset settings, colors, columns, and active filters? Saved filters, records, and notes stay saved.";
+            const string message = "Reset settings, colors, columns, and active filters? Personal tracking will turn off. Saved filters, records, notes, and personal history stay saved.";
             var style = ImGui.GetStyle();
             var width = ImGui.GetFontSize() * 28;
             var textHeight = ImGui.CalcTextSize(message, false, width - style.WindowPadding.X * 2).Y;

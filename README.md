@@ -9,8 +9,9 @@ let me know what happened.
 ## Frontline spawns
 
 Pick **PvP → Duty Analysis → Frontline Spawns** to compare starting sides on each
-map. The diagrams face north. Rates count first place among finished matches with
+map. The diagrams face north. Rates count first place among finished matches played from the start with
 a known result and spawn. The numbers in parentheses are sample sizes.
+Colors compare against a one-in-three win rate and stay neutral below ten matches.
 We use the closest starting area within 50 yalms. On Worqor Chirteh only, the
 recorded team can fill in a missing position. Your saved coordinates stay intact.
 
@@ -53,8 +54,8 @@ and saves a copy of the current database first. Manual and pre-restore
 copies stay until you delete them. These files contain real character names.
 
 Clearing duty records leaves personal activity alone. To remove personal data,
-turn off tracking, unload Noumenon and delete `activity.sqlite` and the
-`activity-backups` folder from the plugin configuration folder.
+turn off tracking, unload Noumenon and delete `activity.sqlite`, any matching `activity.sqlite-wal` and `activity.sqlite-shm` files,
+and the `activity-backups` folder from the plugin configuration folder.
 
 ## Install
 
