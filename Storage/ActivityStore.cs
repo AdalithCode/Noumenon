@@ -1,0 +1,122 @@
+using System.Text.Json;
+using System.Threading.Channels;
+using Microsoft.Data.Sqlite;
+using Noumenon.DutyTracking;
+
+namespace Noumenon.Storage;
+
+internal readonly record struct ActivityPlace(uint Territory, uint World, uint Job, bool InDuty);
+internal struct ActivityTotals
+{
+    public long Play, Loading, Away, Combat, Craft, Gather, Fish, Mounted, Flying, Queue;
+    public long Cutscene, Bell, QueueCombat, QueueCraft, QueueGather, QueueFish;
+    public int Deaths, Jumps, Mounts, Sprints;
+    public double OnFootDistance, MountedDistance;
+}
+
+internal readonly record struct Stay(Guid Session, int Segment, string Character, uint Home,
+    ActivityPlace Place, long StartUtc, long EndUtc, ActivityTotals Totals, string? EndReason);
+
+internal sealed class ActivityStore : IDisposable
+{
+    private readonly record struct Write(Stay Stay, CommendationSample? Reward);
+    private readonly Channel<Write> pending = Channel.CreateBounded<Write>(128);
+    private readonly Task worker;
+    private readonly string path;
+    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
+    private volatile Exception? failure;
+    public Exception? Failure => failure;
+
+    public ActivityStore(string folder)
+    {
+        path = Path.Combine(folder, "activity.sqlite");
+        worker = Task.Run(Drain);
+    }
+
+    public void Save(Stay stay, CommendationSample? reward = null)
+    {
+        if (!pending.Writer.TryWrite(new(stay, reward)))
+            throw new InvalidOperationException("Activity writer unavailable.", failure);
+    }
+
+    private async Task Drain()
+    {
+        try
+        {
+            using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path, Pooling = false, DefaultTimeout = 2
+            }.ToString());
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = "PRAGMA user_version";
+            var version = Convert.ToInt32(command.ExecuteScalar());
+            if (version == 0)
+            {
+                command.CommandText = """
+                    BEGIN;
+                    CREATE TABLE stays (
+                        session TEXT, segment INTEGER, character TEXT, home INTEGER,
+                        territory INTEGER, world INTEGER, job INTEGER, in_duty INTEGER,
+                        start_utc INTEGER, end_utc INTEGER, counters TEXT, end_reason TEXT,
+                        PRIMARY KEY(session,segment)) WITHOUT ROWID;
+                    CREATE TABLE commendations (
+                        character TEXT, home INTEGER, duty_utc INTEGER, received INTEGER,
+                        PRIMARY KEY(character,home,duty_utc)) WITHOUT ROWID;
+                    PRAGMA application_id=1313822029;
+                    PRAGMA user_version=1;
+                    COMMIT;
+                    """;
+                command.ExecuteNonQuery();
+            }
+            command.CommandText = "PRAGMA application_id";
+            if (version > 1 || Convert.ToInt32(command.ExecuteScalar()) != 1313822029)
+                throw new InvalidDataException("Unrecognized activity database.");
+
+            await foreach (var write in pending.Reader.ReadAllAsync().ConfigureAwait(false))
+            {
+                var stay = write.Stay;
+                command.Parameters.Clear();
+                command.CommandText = """
+                    INSERT INTO stays VALUES ($session,$segment,$name,$home,$zone,$world,$job,$duty,$start,$end,$data,$reason)
+                    ON CONFLICT(session,segment) DO UPDATE SET
+                        end_utc=excluded.end_utc, counters=excluded.counters, end_reason=excluded.end_reason;
+                    """;
+                void Add(string key, object? value) => command.Parameters.AddWithValue(key, value ?? DBNull.Value);
+                Add("$session", stay.Session);
+                Add("$segment", stay.Segment);
+                Add("$name", stay.Character);
+                Add("$home", stay.Home);
+                Add("$zone", stay.Place.Territory);
+                Add("$world", stay.Place.World);
+                Add("$job", stay.Place.Job);
+                Add("$duty", stay.Place.InDuty);
+                Add("$start", stay.StartUtc);
+                Add("$end", stay.EndUtc);
+                Add("$data", JsonSerializer.Serialize(stay.Totals, Options));
+                Add("$reason", stay.EndReason);
+                if (write.Reward is { } reward)
+                {
+                    command.CommandText += """
+                        INSERT INTO commendations VALUES ($name,$home,$stamp,$received)
+                        ON CONFLICT(character,home,duty_utc) DO UPDATE SET received=excluded.received;
+                        """;
+                    Add("$stamp", reward.DutyUtc);
+                    Add("$received", reward.Received);
+                }
+                command.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+            pending.Writer.TryComplete();
+        }
+    }
+
+    public void Dispose()
+    {
+        pending.Writer.TryComplete();
+        worker.GetAwaiter().GetResult();
+    }
+}
