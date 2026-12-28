@@ -6,6 +6,21 @@ through your stats.
 Still a beta I'm sharing with friends, so expect bugs. If something looks wrong,
 let me know what happened.
 
+## Personal activity (experimental)
+
+Turn this on in **Settings → Privacy**. Open **Personal Statistics** on Home
+to check your current session. It starts when tracking starts, including after a
+reload. Away time follows the game's AFK flag. Loading screens don't count
+toward playtime, and timers like crafting and queueing can overlap.
+
+Your character name, home world, visits, jobs, session times and counters stay
+in `activity.sqlite` alongside duty history. No routes or other players' locations
+are stored. The tracker saves about once a minute and when you change areas
+or jobs. Crashes can lose time since the last successful save.
+Duty recording, backups, restores and Clear Records are separate. To remove
+personal data, disable tracking, unload Noumenon and delete only
+`activity.sqlite` from the plugin configuration folder.
+
 ## Install
 
 1. Open `/xlsettings` and go to **Experimental**.

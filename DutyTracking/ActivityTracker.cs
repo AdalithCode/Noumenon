@@ -22,6 +22,10 @@ internal sealed class ActivityTracker : IDisposable
     private long next;
     private bool jumping;
     public ActivityClock? Clock { get; private set; }
+    public int Samples { get; private set; }
+    public double TotalMs { get; private set; }
+    public double PeakMs { get; private set; }
+    public long Allocated { get; private set; }
     public bool Failed { get; private set; }
 
     public ActivityTracker(Configuration config, IFramework framework, IClientState client, ICondition flags,
@@ -99,6 +103,8 @@ internal sealed class ActivityTracker : IDisposable
                 End("unavailable");
                 return;
             }
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var before = GC.GetAllocatedBytesForCurrentThread();
             var world = player.CurrentWorld.RowId;
             var job = local.ClassJob.RowId;
             var territory = client.TerritoryType;
@@ -129,6 +135,11 @@ internal sealed class ActivityTracker : IDisposable
             var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);
             if (reward != null) log.Debug($"Observed {reward.Value.Received} commendations for a duty.");
             Clock!.Sample(now, utc, place, state, reward);
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            Samples++;
+            Allocated += GC.GetAllocatedBytesForCurrentThread() - before;
+            TotalMs += elapsed;
+            PeakMs = Math.Max(PeakMs, elapsed);
         }
         catch (Exception ex) { Fail(ex); }
     }

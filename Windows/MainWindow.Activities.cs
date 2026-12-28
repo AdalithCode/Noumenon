@@ -342,6 +342,7 @@ public partial class MainWindow
             var columns = Math.Clamp((int)(available / (16 * em)), 1, 3);
             var gap = ImGui.GetStyle().ItemSpacing.X;
             var width = MathF.Floor((available - gap * (columns - 1)) / columns);
+            DrawPersonalPreview();
             DrawActivityCard(Activity.All, available, false);
             var index = 0;
             for (var pass = 0; pass < 2; pass++)
