@@ -4,7 +4,8 @@ using Noumenon.Storage;
 namespace Noumenon.DutyTracking;
 
 internal readonly record struct ActivityState(bool Away, bool Combat, bool Craft, bool Gather, bool Fish,
-    bool Mounted, bool Flying, bool Queue, bool Cutscene, bool Bell, bool Dead, bool Sprint, Vector3 Position);
+    bool Mounted, bool Flying, bool Queue, bool Cutscene, bool Bell, bool Dead, bool Sprint, Vector3 Position,
+    uint Mount = 0, uint Minion = 0);
 
 internal sealed class ActivityClock(ActivityStore store, string character, uint home)
 {
@@ -14,6 +15,48 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     private ActivityPlace place;
     private ActivityTotals segment;
     private ActivityState last;
+    private uint knownMount, knownMinion;
+    private int minionAbsent;
+    private bool started;
+
+    private static void TrackUsage(ref Dictionary<uint, CompanionUsage>? usage, uint id,
+        long utc, long ms = 0, bool flying = false, double distance = 0, bool summon = false)
+    {
+        if (id == 0) return;
+        usage ??= [];
+        var entry = usage.GetValueOrDefault(id);
+        entry.Milliseconds += ms;
+        entry.LastSeenUtc = utc;
+        if (flying) entry.FlyingMs += ms;
+        entry.Distance += distance;
+        if (summon) entry.Summons++;
+        usage[id] = entry;
+    }
+
+    private void ObserveCompanions(ActivityState state, long utc, bool boundary)
+    {
+        // Loading, reloads and a briefly missing minion aren't new summons.
+        if (boundary) minionAbsent = 0;
+        if (state.Mount != 0)
+        {
+            var summoned = started && !boundary && state.Mount != knownMount;
+            TrackUsage(ref segment.MountUsage, state.Mount, utc, summon: summoned);
+            TrackUsage(ref Total.MountUsage, state.Mount, utc, summon: summoned);
+            knownMount = state.Mount;
+        }
+        else if (!state.Mounted && !boundary) knownMount = 0;
+
+        if (state.Minion != 0)
+        {
+            var summoned = started && !boundary && state.Minion != knownMinion;
+            TrackUsage(ref segment.MinionUsage, state.Minion, utc, summon: summoned);
+            TrackUsage(ref Total.MinionUsage, state.Minion, utc, summon: summoned);
+            knownMinion = state.Minion;
+            minionAbsent = 0;
+        }
+        else if (!state.Mounted && !boundary && ++minionAbsent >= 3) knownMinion = 0;
+        started = true;
+    }
     private int number;
     private long start, end, previous, checkpoint;
     private bool open;
@@ -39,6 +82,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     public void Sample(long now, long utc, ActivityPlace next, ActivityState state, CommendationSample? reward = null)
     {
         var elapsed = now - previous;
+        var boundary = !open || elapsed > 2500 || next.Territory != place.Territory || next.World != place.World;
         if (open && elapsed is > 0 and <= 2500)
         {
             end = utc;
@@ -61,6 +105,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             checkpoint = now;
             start = end = utc;
         }
+        if (next.Territory != 0) ObserveCompanions(state, utc, boundary);
         last = state;
         previous = now;
         if (reward is { } observed)
@@ -96,18 +141,22 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             if (last.Gather) totals.QueueGather += ms;
             if (last.Fish) totals.QueueFish += ms;
         }
+        var distance = continuous && last.Mounted == current.Mounted
+            ? Vector3.Distance(last.Position, current.Position) : 0;
+        if (!(distance > 0 && distance <= ms * 0.035)) distance = 0;
+        TrackUsage(ref totals.MinionUsage, last.Minion, end, ms);
+        if (last.Mounted)
+            TrackUsage(ref totals.MountUsage, last.Mount, end, ms, last.Flying, distance);
         if (!continuous) return;
         if (!place.InDuty && !last.Dead && current.Dead) totals.Deaths++;
         if (!last.Mounted && current.Mounted) totals.Mounts++;
         if (!last.Sprint && current.Sprint) totals.Sprints++;
-        var distance = Vector3.Distance(last.Position, current.Position);
-        if (last.Mounted != current.Mounted || !(distance > 0 && distance <= ms * 0.035)) return;
         if (last.Mounted) totals.MountedDistance += distance;
         else totals.OnFootDistance += distance;
     }
 
     private void Write(string? reason, CommendationSample? reward) =>
-        store.Save(new(session, number, character, home, place, start, end, segment, reason), reward);
+        store.Save(new(session, number, character, home, place, start, end, segment.Snapshot(), reason), reward);
 
     public void Finish(string reason)
     {

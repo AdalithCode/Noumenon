@@ -134,7 +134,8 @@ internal sealed class ActivityTracker : IDisposable
                 flags[ConditionFlag.Crafting], flags[ConditionFlag.Gathering], flags[ConditionFlag.Fishing],
                 flags[ConditionFlag.Mounted], flags[ConditionFlag.InFlight], duties.WaitingInQueue,
                 flags[ConditionFlag.WatchingCutscene] || flags[ConditionFlag.WatchingCutscene78],
-                flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position);
+                flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position,
+                local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0);
             var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);
             if (reward != null) log.Debug($"Observed {reward.Value.Received} commendations for a duty.");
             Clock!.Sample(now, utc, place, state, reward);

@@ -6,11 +6,28 @@ using Noumenon.DutyTracking;
 namespace Noumenon.Storage;
 
 internal readonly record struct ActivityPlace(uint Territory, uint World, uint Job, bool InDuty);
+internal struct CompanionUsage
+{
+    public long Milliseconds, FlyingMs, LastSeenUtc;
+    public int Summons;
+    public double Distance;
+}
+
 internal struct ActivityTotals
 {
     public long Play, Loading, Away, Combat, Craft, Gather, Fish, Mounted, Flying, Queue;
     public long Cutscene, Bell, QueueCombat, QueueCraft, QueueGather, QueueFish;
     public int Deaths, Jumps, Mounts, Sprints;
+    public Dictionary<uint, CompanionUsage>? MountUsage, MinionUsage;
+
+    public readonly ActivityTotals Snapshot()
+    {
+        var copy = this;
+        if (MountUsage != null) copy.MountUsage = new(MountUsage);
+        if (MinionUsage != null) copy.MinionUsage = new(MinionUsage);
+        return copy;
+    }
+
     public double OnFootDistance, MountedDistance;
 }
 
