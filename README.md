@@ -30,6 +30,9 @@ Summons are estimates. Starting a session with a minion already out adds time
 without counting a new summon. Short changes between samples can be missed.
 Distance is approximate. Earlier sessions without these counters won't count.
 
+Time blocks also keep the recorded duty ID or the roulette you were waiting
+for when available. Waiting time can include queues you canceled.
+
 Your character name, home world, visits, jobs, session times and counters stay
 in `activity.sqlite` alongside duty history. No routes or other players' locations
 are stored. The tracker saves about once a minute and when you change areas

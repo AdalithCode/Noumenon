@@ -5,7 +5,8 @@ using Noumenon.DutyTracking;
 
 namespace Noumenon.Storage;
 
-internal readonly record struct ActivityPlace(uint Territory, uint World, uint Job, bool InDuty, int Ward = 0, int Division = 0, bool Indoors = false);
+internal readonly record struct ActivityPlace(uint Territory, uint World, uint Job, bool InDuty, int Ward = 0, int Division = 0, bool Indoors = false,
+    uint? DutyId = null, byte? QueuedRoulette = null);
 internal struct CompanionUsage
 {
     public long Milliseconds, FlyingMs, LastSeenUtc;
@@ -20,6 +21,8 @@ internal struct ActivityTotals
     public long Play, Loading, Away, Combat, Craft, Gather, Fish, Mounted, Flying, Queue;
     public long Cutscene, Bell, QueueCombat, QueueCraft, QueueGather, QueueFish;
     public int Ward, Division;
+    public uint? DutyId;
+    public byte? QueuedRoulette;
     public long HousingInterior;
     public int Teleports, Returns, Meals, JobChanges;
     public long InDuty, Visiting;

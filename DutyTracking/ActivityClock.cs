@@ -112,7 +112,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         if (open && elapsed is > 0 and <= 2500)
         {
             end = utc;
-            var continuous = next == place;
+            var continuous = !boundary && next.Job == place.Job && next.InDuty == place.InDuty;
             Add(ref segment, elapsed, continuous, state);
             Add(ref Total, elapsed, continuous, state);
             if (place.Territory != 0)
@@ -127,7 +127,11 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             number++;
             open = true;
             place = next;
-            segment = new ActivityTotals { Ward = next.Ward, Division = next.Division };
+            segment = new ActivityTotals
+            {
+                Ward = next.Ward, Division = next.Division,
+                DutyId = next.DutyId, QueuedRoulette = next.QueuedRoulette
+            };
             checkpoint = now;
             start = end = utc;
         }

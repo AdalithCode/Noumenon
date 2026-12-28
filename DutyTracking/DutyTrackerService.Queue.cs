@@ -8,6 +8,7 @@ public partial class DutyTrackerService
 {
     private ContentsFinderQueueState lastQueueState;
     internal bool WaitingInQueue => !queueTraceFailed && lastQueueState == ContentsFinderQueueState.Queued;
+    internal byte? QueuedRoulette => WaitingInQueue && observedRoulette > 0 ? observedRoulette : null;
     private byte observedRoulette;
     private byte? acceptedRoulette;
     private long acceptedUntil;

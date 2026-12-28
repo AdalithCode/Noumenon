@@ -172,7 +172,8 @@ internal sealed class ActivityTracker : IDisposable
 
             var inDuty = flags[ConditionFlag.BoundByDuty] || flags[ConditionFlag.BoundByDuty56] ||
                 flags[ConditionFlag.BoundByDuty95] || duties.ActiveDuty != null;
-            var place = WithHousing(new ActivityPlace(territory, world, job, inDuty));
+            var place = WithHousing(new ActivityPlace(territory, world, job, inDuty,
+                DutyId: duties.ActiveDuty?.ContentFinderConditionId, QueuedRoulette: duties.QueuedRoulette));
             var sprint = false;
             var food = 0f;
             foreach (var status in local.StatusList)
