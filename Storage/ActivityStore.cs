@@ -19,6 +19,9 @@ internal struct ActivityTotals
 {
     public long Play, Loading, Away, Combat, Craft, Gather, Fish, Mounted, Flying, Queue;
     public long Cutscene, Bell, QueueCombat, QueueCraft, QueueGather, QueueFish;
+    public int Teleports, Returns, Meals, JobChanges;
+    public long InDuty, Visiting;
+    public double FlightDistance;
     public int Deaths, Jumps, Mounts, Sprints;
     public Dictionary<uint, CompanionUsage>? MountUsage, MinionUsage;
 

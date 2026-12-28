@@ -36,11 +36,14 @@ public partial class MainWindow
                 $"Most time spent  ·  {zone ?? "—"}  ·  {job ?? "—"}";
             var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
             previewDetails = $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" +
+                $"In duties {Time(t.InDuty)}  ·  Outside duties {Time(t.Play - t.InDuty)}  ·  Visiting other worlds {Time(t.Visiting)}  ·  Job changes {t.JobChanges}\n" +
                 $"In combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
                 $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer bell {Time(t.Bell)}\n" +
+                $"While queued  ·  Combat {Time(t.QueueCombat)}  ·  Crafting {Time(t.QueueCraft)}  ·  Gathering {Time(t.QueueGather)}  ·  Fishing {Time(t.QueueFish)}\n" +
                 $"Mounted {Time(t.Mounted)}  ·  Flying {Time(t.Flying)}  ·  Outside duty deaths {t.Deaths}\n" +
                 $"Experimental  ·  Jumps {t.Jumps}  ·  Mounts {t.Mounts}  ·  Sprints {t.Sprints}  ·  Commendations {clock.Commendations}\n" +
-                $"Approx. distance  ·  On foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y";
+                $"Estimated  ·  Teleports {t.Teleports}  ·  Returns {t.Returns}  ·  Meals {t.Meals}\n" +
+                $"Approx. distance  ·  On foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y (flying {t.FlightDistance:N0}y)";
         }
         ImGui.TextWrapped(previewSummary);
         if (ImGui.TreeNode("Session details"))

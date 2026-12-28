@@ -5,7 +5,7 @@ namespace Noumenon.DutyTracking;
 
 internal readonly record struct ActivityState(bool Away, bool Combat, bool Craft, bool Gather, bool Fish,
     bool Mounted, bool Flying, bool Queue, bool Cutscene, bool Bell, bool Dead, bool Sprint, Vector3 Position,
-    uint Mount = 0, uint Minion = 0);
+    uint Mount = 0, uint Minion = 0, float FoodSeconds = 0, int Travel = 0);
 
 internal sealed class ActivityClock(ActivityStore store, string character, uint home)
 {
@@ -18,6 +18,26 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     private uint knownMount, knownMinion;
     private int minionAbsent;
     private bool started;
+    private int pendingTravel;
+    private long travelAt;
+    private uint previousJob;
+
+    private void ObserveTravel(long now, ActivityPlace next, ActivityState state)
+    {
+        if (pendingTravel != 0 && (now - travelAt > 2200 || now - previous > 2500))
+            pendingTravel = 0;
+        if (pendingTravel != 0 && (next.Territory != place.Territory || next.World != place.World))
+        {
+            if (pendingTravel == 5) { segment.Teleports++; Total.Teleports++; }
+            else { segment.Returns++; Total.Returns++; }
+            pendingTravel = 0;
+        }
+        if (state.Travel != 0)
+        {
+            pendingTravel = state.Travel;
+            travelAt = now;
+        }
+    }
 
     private static void TrackUsage(ref Dictionary<uint, CompanionUsage>? usage, uint id,
         long utc, long ms = 0, bool flying = false, double distance = 0, bool summon = false)
@@ -85,6 +105,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
 
     public void Sample(long now, long utc, ActivityPlace next, ActivityState state, CommendationSample? reward = null)
     {
+        ObserveTravel(now, next, state);
         var elapsed = now - previous;
         var boundary = !open || elapsed > 2500 || next.Territory != place.Territory || next.World != place.World;
         if (open && elapsed is > 0 and <= 2500)
@@ -109,7 +130,12 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             checkpoint = now;
             start = end = utc;
         }
-        if (next.Territory != 0) ObserveCompanions(state, utc, boundary);
+        if (next.Territory != 0)
+        {
+            if (previousJob != 0 && previousJob != next.Job) { segment.JobChanges++; Total.JobChanges++; }
+            previousJob = next.Job;
+            ObserveCompanions(state, utc, boundary);
+        }
         last = state;
         previous = now;
         if (reward is { } observed)
@@ -128,6 +154,9 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     {
         if (place.Territory == 0) { totals.Loading += ms; return; }
         totals.Play += ms;
+        if (place.InDuty) totals.InDuty += ms;
+        if (place.World != home) totals.Visiting += ms;
+        if (continuous && current.FoodSeconds > last.FoodSeconds + 5) totals.Meals++;
         if (last.Away) totals.Away += ms;
         if (last.Combat) totals.Combat += ms;
         if (last.Craft) totals.Craft += ms;
@@ -155,6 +184,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         if (!place.InDuty && !last.Dead && current.Dead) totals.Deaths++;
         if (!last.Mounted && current.Mounted) totals.Mounts++;
         if (!last.Sprint && current.Sprint) totals.Sprints++;
+        if (last.Flying) totals.FlightDistance += distance;
         if (last.Mounted) totals.MountedDistance += distance;
         else totals.OnFootDistance += distance;
     }

@@ -149,8 +149,18 @@ internal sealed class ActivityTracker : IDisposable
                 flags[ConditionFlag.BoundByDuty95] || duties.ActiveDuty != null;
             var place = new ActivityPlace(territory, world, job, inDuty);
             var sprint = false;
+            var food = 0f;
             foreach (var status in local.StatusList)
-                if (status?.StatusId == 50) { sprint = true; break; }
+            {
+                if (status?.StatusId == 50) sprint = true;
+                if (status?.StatusId == 48) food = Math.Max(food, status.RemainingTime);
+            }
+            var travel = local.IsCasting ? (local.CastActionType, local.CastActionId) switch
+            {
+                (1, 5) or (5, 7) => 5, // Teleport
+                (1, 6) or (5, 8) => 6, // Return
+                _ => 0
+            } : 0;
             var cutscene = flags[ConditionFlag.WatchingCutscene] || flags[ConditionFlag.WatchingCutscene78];
             var away = idle.Sample(now, ReadInputTimer(), player.IsAwayFromKeyboard, cutscene);
             var state = new ActivityState(away, flags[ConditionFlag.InCombat],
@@ -158,7 +168,7 @@ internal sealed class ActivityTracker : IDisposable
                 flags[ConditionFlag.Mounted], flags[ConditionFlag.InFlight], duties.WaitingInQueue,
                 cutscene,
                 flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position,
-                local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0);
+                local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0, food, travel);
             var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);
             if (reward != null) log.Debug($"Observed {reward.Value.Received} commendations for a duty.");
             Clock!.Sample(now, utc, place, state, reward);
