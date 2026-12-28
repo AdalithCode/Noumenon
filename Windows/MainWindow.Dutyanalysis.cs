@@ -32,6 +32,7 @@ namespace Noumenon
             public double? PveWipes { get; init; }
             public double? PveCompletion { get; init; }
             public QueueTimeReport? QueueTimes { get; set; }
+            public SpawnReport[]? Spawns { get; set; }
             public RouletteReport? Roulette { get; set; }
             public List<NpcComparison>? NpcTimes { get; set; }
             public QueueBreakdown? Queues { get; set; }
@@ -139,9 +140,12 @@ namespace Noumenon
 
         private static readonly string[] RouletteAnalysisPages = ["Overview", "Roulette Results", "Queue Times", .. DutyAnalysisCategories[1..]];
 
+        private static readonly string[] AllPvpPages = ["Overview", "Frontline Spawns", .. PvpAnalysisCategories[1..]];
+        private static readonly string[] FrontlinePages = ["Overview", "Frontline Spawns", .. SingleModeAnalysis[1..]];
+
         private string[] AnalysisPages => activity == Activity.Roulettes ? RouletteAnalysisPages :
             activity == Activity.Npc ? NpcAnalysisPages : PvpOnly
-            ? SingleDutyType ? SingleModeAnalysis : PvpAnalysisCategories
+            ? activityDetail == nameof(PvpMode.Frontline) ? FrontlinePages : SingleDutyType ? SingleModeAnalysis : AllPvpPages
             : SingleDutyType ? SingleTypeAnalysis : DutyAnalysisCategories;
 
         private string AnalysisLabel(string page) => page switch
@@ -193,6 +197,11 @@ namespace Noumenon
                 ImGui.Spacing();
                 dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", AnalysisPages, dutyAnalysisCategory, title =>
                 {
+                    if (title == "Frontline Spawns")
+                    {
+                        DrawFrontlineSpawns(data);
+                        return;
+                    }
                     if (title == "Queue Times")
                     {
                         DrawQueueTimes(data);

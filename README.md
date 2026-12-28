@@ -6,6 +6,14 @@ through your stats.
 Still a beta I'm sharing with friends, so expect bugs. If something looks wrong,
 let me know what happened.
 
+## Frontline spawns
+
+Pick **PvP → Duty Analysis → Frontline Spawns** to compare starting sides on each
+map. The diagrams face north. Rates count first place among finished matches with
+a known result and spawn. The numbers in parentheses are sample sizes.
+We use the closest starting area within 50 yalms. On Worqor Chirteh only, the
+recorded team can fill in a missing position. Your saved coordinates stay intact.
+
 ## Personal activity (experimental)
 
 Turn this on in **Settings → Privacy**. Open **Personal Statistics** on Home
