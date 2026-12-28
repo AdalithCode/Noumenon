@@ -17,6 +17,7 @@ namespace MentorRouletteTracker
         public string? LastActivityDetail { get; set; }
         public HashSet<string> FavoriteActivities { get; set; } = new();
         public HashSet<string> HiddenActivities { get; set; } = new();
+        public bool TrackHousingWards { get; set; }
         public bool TrackPersonalActivity { get; set; }
         public bool RecordDuties { get; set; } = true;
         [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]

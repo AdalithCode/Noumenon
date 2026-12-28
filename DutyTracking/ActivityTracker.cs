@@ -21,6 +21,31 @@ internal sealed class ActivityTracker : IDisposable
     private uint home;
     private long next;
     private bool jumping;
+    private bool housingFailed;
+
+    private unsafe ActivityPlace WithHousing(ActivityPlace place)
+    {
+        if (housingFailed || place.InDuty) return place;
+        try
+        {
+            var manager = FFXIVClientStructs.FFXIV.Client.Game.HousingManager.Instance();
+            if (manager == null || manager->CurrentTerritory == null) return place;
+            if ((void*)manager->CurrentTerritory == manager->IndoorTerritory)
+                return place with { Indoors = true };
+            if (!config.TrackHousingWards || (void*)manager->CurrentTerritory != manager->OutdoorTerritory)
+                return place;
+            var ward = manager->GetCurrentWard();
+            var division = manager->GetCurrentDivision();
+            if (ward >= 0 && division is 1 or 2)
+                return place with { Ward = ward + 1, Division = division };
+        }
+        catch (Exception ex)
+        {
+            housingFailed = true;
+            log.Warning(ex, "Housing details unavailable. Continuing personal tracking.");
+        }
+        return place;
+    }
     private IdleDetector idle;
     private bool timerFailed;
     public long? InactiveMs => idle.Available ? idle.InactiveMs : null;
@@ -147,7 +172,7 @@ internal sealed class ActivityTracker : IDisposable
 
             var inDuty = flags[ConditionFlag.BoundByDuty] || flags[ConditionFlag.BoundByDuty56] ||
                 flags[ConditionFlag.BoundByDuty95] || duties.ActiveDuty != null;
-            var place = new ActivityPlace(territory, world, job, inDuty);
+            var place = WithHousing(new ActivityPlace(territory, world, job, inDuty));
             var sprint = false;
             var food = 0f;
             foreach (var status in local.StatusList)

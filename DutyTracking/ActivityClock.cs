@@ -81,6 +81,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     private long start, end, previous, checkpoint;
     private bool open;
     public ActivityTotals Total;
+    public ActivityPlace CurrentPlace => place;
     public int Commendations { get; private set; }
     public uint TopTerritory { get; private set; }
     public uint TopJob { get; private set; }
@@ -126,7 +127,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             number++;
             open = true;
             place = next;
-            segment = default;
+            segment = new ActivityTotals { Ward = next.Ward, Division = next.Division };
             checkpoint = now;
             start = end = utc;
         }
@@ -154,6 +155,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     {
         if (place.Territory == 0) { totals.Loading += ms; return; }
         totals.Play += ms;
+        if (place.Indoors) totals.HousingInterior += ms;
         if (place.InDuty) totals.InDuty += ms;
         if (place.World != home) totals.Visiting += ms;
         if (continuous && current.FoodSeconds > last.FoodSeconds + 5) totals.Meals++;

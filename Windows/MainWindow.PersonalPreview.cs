@@ -37,6 +37,7 @@ public partial class MainWindow
             var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
             previewDetails = $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" +
                 $"In duties {Time(t.InDuty)}  ·  Outside duties {Time(t.Play - t.InDuty)}  ·  Visiting other worlds {Time(t.Visiting)}  ·  Job changes {t.JobChanges}\n" +
+                $"Inside housing {Time(t.HousingInterior)}\n" +
                 $"In combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
                 $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer bell {Time(t.Bell)}\n" +
                 $"While queued  ·  Combat {Time(t.QueueCombat)}  ·  Crafting {Time(t.QueueCraft)}  ·  Gathering {Time(t.QueueGather)}  ·  Fishing {Time(t.QueueFish)}\n" +
@@ -51,6 +52,8 @@ public partial class MainWindow
             try
             {
                 ImGui.TextWrapped(previewDetails);
+                if (config.TrackHousingWards && clock.CurrentPlace is { Ward: > 0 } place)
+                    ImGui.TextUnformatted($"Current ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main division")}");
                 if (Personal.Samples > 0)
                     ImGui.TextWrapped($"Sampling since load ({Personal.Samples:N0})  ·  {Personal.TotalMs / Personal.Samples:F4} ms avg  ·  {Personal.PeakMs:F3} ms peak  ·  {Personal.Allocated / Personal.Samples:N0} bytes/sample");
             }

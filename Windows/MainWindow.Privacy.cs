@@ -61,6 +61,16 @@ public partial class MainWindow
             config.Save();
         }
         ImGui.TextWrapped("Save your character name, worlds, zones, jobs, times, movement totals and commendations locally in activity.sqlite. This runs even when duty recording is paused. Turning it off keeps existing data.");
+        if (enabled)
+        {
+            var wards = config.TrackHousingWards;
+            if (ImGui.Checkbox("Remember residential wards and subdivisions", ref wards))
+            {
+                config.TrackHousingWards = wards;
+                config.Save();
+            }
+            ImGui.TextWrapped("Outdoor wards only. No plots, addresses or room numbers.");
+        }
         ImGui.Separator();
         var anonymous = config.AnonymousMode;
         if (ImGui.Checkbox("Anonymous mode", ref anonymous))
