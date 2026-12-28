@@ -237,9 +237,10 @@ namespace Noumenon
             Cleanup(windowSystem.RemoveAllWindows, "windows");
             Cleanup(() => pvpMatchService?.Dispose(), "PvP tracking");
             Cleanup(() => mainWindow?.Dispose(), "main window");
-            Cleanup(() => personal?.Dispose(), "personal activity");
+            Cleanup(() => personal?.StopSampling(), "personal sampling");
             Cleanup(() => tracker?.Dispose(), "duty tracking");
             Cleanup(config.DisposeHistory, "history storage; check the recovery file if saving failed");
+            Cleanup(() => personal?.Dispose(), "personal activity");
         }
 
         private void Cleanup(Action action, string resource)

@@ -5,7 +5,7 @@ namespace Noumenon.DutyTracking;
 
 internal readonly record struct ActivityState(bool Away, bool Combat, bool Craft, bool Gather, bool Fish,
     bool Mounted, bool Flying, bool Queue, bool Cutscene, bool Bell, bool Dead, bool Sprint, Vector3 Position,
-    uint Mount = 0, uint Minion = 0, float FoodSeconds = 0, int Travel = 0);
+    uint Mount = 0, uint Minion = 0, float FoodSeconds = 0, int Travel = 0, bool Passenger = false);
 
 internal sealed class ActivityClock(ActivityStore store, string character, uint home)
 {
@@ -24,7 +24,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
 
     private void ObserveTravel(long now, ActivityPlace next, ActivityState state)
     {
-        if (pendingTravel != 0 && (now - travelAt > 2200 || now - previous > 2500))
+        if (pendingTravel != 0 && (now - travelAt > 5000 || now - previous > 2500))
             pendingTravel = 0;
         if (pendingTravel != 0 && (next.Territory != place.Territory || next.World != place.World))
         {
@@ -180,7 +180,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             if (last.Gather) totals.QueueGather += ms;
             if (last.Fish) totals.QueueFish += ms;
         }
-        var distance = continuous && last.Mounted == current.Mounted
+        var distance = continuous && !last.Passenger && !current.Passenger && last.Mounted == current.Mounted
             ? Vector3.Distance(last.Position, current.Position) : 0;
         if (!(distance > 0 && distance <= ms * 0.035)) distance = 0;
         TrackUsage(ref totals.MinionUsage, last.Minion, end, ms);

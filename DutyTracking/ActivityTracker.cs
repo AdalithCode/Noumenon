@@ -103,8 +103,18 @@ internal sealed class ActivityTracker : IDisposable
     public int? Received(DutyRecord run) =>
         store?.Received(run.Timestamp.ToUniversalTime().Ticks, run.RecorderName);
 
+    private long? missingSince;
+
+    private void MissingPlayer(long now)
+    {
+        if (Clock == null) return;
+        missingSince ??= now;
+        if (now - missingSince >= 5000) End("unavailable");
+    }
+
     private void End(string reason)
     {
+        missingSince = null;
         var old = Clock;
         Clock = null;
         name = null;
@@ -180,20 +190,21 @@ internal sealed class ActivityTracker : IDisposable
             if (now < next) return;
             next = now + 1000;
             var utc = DateTime.UtcNow.Ticks;
-            if (!client.IsLoggedIn || flags[ConditionFlag.LoggingOut])
+            if (!client.IsLoggedIn)
             {
                 End("logout");
                 return;
             }
             if (flags[ConditionFlag.BetweenAreas] || flags[ConditionFlag.BetweenAreas51])
             {
+                missingSince = null;
                 idle = default;
                 Clock?.Sample(now, utc, default, default);
                 return;
             }
             if (!player.IsLoaded || objects.LocalPlayer is not { } local)
             {
-                End("unavailable");
+                MissingPlayer(now);
                 return;
             }
             var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -202,9 +213,13 @@ internal sealed class ActivityTracker : IDisposable
             var job = local.ClassJob.RowId;
             var territory = client.TerritoryType;
             var origin = player.HomeWorld.RowId;
-            if (territory == 0 || job == 0 || world == 0 || origin == 0) return;
             var character = player.CharacterName;
-            if (string.IsNullOrWhiteSpace(character)) return;
+            if (territory == 0 || job == 0 || world == 0 || origin == 0 || string.IsNullOrWhiteSpace(character))
+            {
+                MissingPlayer(now);
+                return;
+            }
+            missingSince = null;
             if (name != character || home != origin)
             {
                 End("character");
@@ -238,7 +253,8 @@ internal sealed class ActivityTracker : IDisposable
                 flags[ConditionFlag.Mounted], flags[ConditionFlag.InFlight], duties.WaitingInQueue,
                 cutscene,
                 flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position,
-                local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0, food, travel);
+                local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0, food, travel,
+                flags[ConditionFlag.RidingPillion] || flags[ConditionFlag.UsingChocoboTaxi]);
             var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);
             if (reward != null) log.Debug($"Observed {reward.Value.Received} commendations for a duty.");
             Clock!.Sample(now, utc, place, state, reward);
@@ -251,11 +267,19 @@ internal sealed class ActivityTracker : IDisposable
         catch (Exception ex) { Fail(ex); }
     }
 
-    public void Dispose()
+    private bool stopped;
+    public void StopSampling()
     {
+        if (stopped) return;
+        stopped = true;
         framework.Update -= Update;
         flags.ConditionChange -= OnCondition;
-        try { End("unload"); }
+        End("unload");
+    }
+
+    public void Dispose()
+    {
+        try { StopSampling(); }
         finally
         {
             maintenance?.GetAwaiter().GetResult();
