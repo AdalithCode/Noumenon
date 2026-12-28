@@ -83,6 +83,11 @@ internal sealed partial class ActivityStore
             using (var target = OpenActivity(temp, SqliteOpenMode.ReadWriteCreate))
             {
                 source.BackupDatabase(target);
+                // Keep exported snapshots self-contained even when the live database uses WAL.
+                using var journal = target.CreateCommand();
+                journal.CommandText = "PRAGMA journal_mode=DELETE";
+                if (!string.Equals(journal.ExecuteScalar()?.ToString(), "delete", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Could not finalize the activity backup.");
                 ValidateActivity(target);
             }
             File.Move(temp, file);

@@ -51,7 +51,11 @@ internal sealed partial class ActivityStore : IDisposable
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(long Stamp, string Name), int> received = new();
     private readonly Task worker;
     private readonly string path;
-    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        IncludeFields = true,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault
+    };
     private volatile Exception? failure;
     public Exception? Failure => failure;
 
@@ -80,8 +84,8 @@ internal sealed partial class ActivityStore : IDisposable
         using var query = db.CreateCommand();
         query.CommandText = """
             SELECT kind.key, CAST(item.key AS INTEGER),
-                SUM(item.value ->> 'Milliseconds'), SUM(item.value ->> 'Summons'),
-                MAX(item.value ->> 'LastSeenUtc'), SUM(item.value ->> 'FlyingMs'), SUM(item.value ->> 'Distance')
+                COALESCE(SUM(item.value ->> 'Milliseconds'), 0), COALESCE(SUM(item.value ->> 'Summons'), 0),
+                COALESCE(MAX(item.value ->> 'LastSeenUtc'), 0), COALESCE(SUM(item.value ->> 'FlyingMs'), 0), COALESCE(SUM(item.value ->> 'Distance'), 0)
             FROM stays, json_each(stays.counters) AS kind, json_each(kind.value) AS item
             WHERE character=$name AND home=$home AND session<>$current
                 AND kind.key IN ('MountUsage','MinionUsage') AND kind.type='object'
@@ -139,6 +143,8 @@ internal sealed partial class ActivityStore : IDisposable
             if (version > 1 || Convert.ToInt32(command.ExecuteScalar()) != 1313822029)
                 throw new InvalidDataException("Unrecognized activity database.");
 
+            command.CommandText = "PRAGMA journal_mode=WAL";
+            command.ExecuteScalar();
             command.CommandText = "SELECT duty_utc, character, received FROM commendations";
             using (var reader = command.ExecuteReader())
                 while (reader.Read())
