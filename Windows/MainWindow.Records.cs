@@ -678,6 +678,7 @@ namespace Noumenon
             ImGui.Spacing();
             DrawSectionHeading("Entry");
             ImGui.TextWrapped(r.JoinedInProgress ? "Joined in progress" : "From the start");
+            if (r.WorqorSpawn() is { } spawn) ImGui.TextUnformatted($"Starting spawn: {spawn}");
             if (r.TimeBeforeJoining() is { } before)
             {
                 ImGui.TextUnformatted($"Before you joined: {FormatDuration(before)}");

@@ -30,6 +30,31 @@ namespace Noumenon.DutyTracking
         public bool? IsTrust { get; set; }
         public long? InProgressStartUnix { get; set; }
 
+        internal string? WorqorSpawn()
+        {
+            if (!MatchesDuty(1080, "Worqor Chirteh (Triumph)") ||
+                string.IsNullOrWhiteSpace(RecorderName) || string.IsNullOrWhiteSpace(RecorderWorld))
+                return null;
+
+            // Only this map has a confirmed fixed layout. Keep the measured position separate.
+            string? team = null;
+            foreach (var player in Party)
+            {
+                if (player.Name != RecorderName || player.World != RecorderWorld || string.IsNullOrEmpty(player.PvPTeam))
+                    continue;
+                if (team != null && team != player.PvPTeam) return null;
+                team = player.PvPTeam;
+            }
+
+            return team switch
+            {
+                "Maelstrom" => "Northwest",
+                "Adders" => "Northeast",
+                "Flames" => "South",
+                _ => null
+            };
+        }
+
         internal TimeSpan? TimeBeforeJoining()
         {
             if (!JoinedInProgress || InProgressStartUnix is not > 0) return null;
