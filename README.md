@@ -45,9 +45,16 @@ Your character name, home world, visits, jobs, session times and counters stay
 in `activity.sqlite` alongside duty history. No routes or other players' locations
 are stored. The tracker saves about once a minute and when you change areas
 or jobs. Crashes can lose time since the last successful save.
-Duty recording, backups, restores and Clear Records are separate. To remove
-personal data, disable tracking, unload Noumenon and delete only
-`activity.sqlite` from the plugin configuration folder.
+Personal activity has its own backups in `activity-backups`. The first save each
+week creates a copy. The last three weekly copies are kept. Turn off personal
+tracking under **Privacy** before making or restoring a manual backup in
+**History & Exports**. A restore replaces activity for all your characters
+and saves a copy of the current database first. Manual and pre-restore
+copies stay until you delete them. These files contain real character names.
+
+Clearing duty records leaves personal activity alone. To remove personal data,
+turn off tracking, unload Noumenon and delete `activity.sqlite` and the
+`activity-backups` folder from the plugin configuration folder.
 
 ## Install
 

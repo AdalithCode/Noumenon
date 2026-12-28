@@ -55,12 +55,14 @@ public partial class MainWindow
     private void DrawPrivacySettings()
     {
         var enabled = config.TrackPersonalActivity;
+        ImGui.BeginDisabled(Personal?.Busy == true);
         if (ImGui.Checkbox("Track personal activity", ref enabled))
         {
             config.TrackPersonalActivity = enabled;
             config.Save();
         }
-        ImGui.TextWrapped("Save your character name, worlds, zones, jobs, times, movement totals and commendations locally in activity.sqlite. This runs even when duty recording is paused. Turning it off keeps existing data.");
+        ImGui.EndDisabled();
+        ImGui.TextWrapped("Save your character name, worlds, zones, jobs, times, movement totals and commendations locally in activity.sqlite. This runs even when duty recording is paused. Weekly backups include the same details. Turning it off keeps existing data.");
         if (enabled)
         {
             var wards = config.TrackHousingWards;

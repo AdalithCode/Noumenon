@@ -497,6 +497,7 @@ namespace Noumenon
                 }
             }
             ImGui.Spacing();
+            DrawPersonalBackups();
             DrawSettingsGroupHeading("CSV Export");
             ImGui.TextWrapped("Exports include all records, even those hidden by filters.");
             var anonymousCsv = config.AnonymousMode || config.AnonymizeCsvExports;

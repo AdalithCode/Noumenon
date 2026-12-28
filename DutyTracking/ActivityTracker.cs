@@ -121,8 +121,52 @@ internal sealed class ActivityTracker : IDisposable
         log.Error(ex, "Personal tracking stopped. Duty tracking is unaffected.");
     }
 
+    private Task? maintenance;
+    public bool Busy => maintenance != null;
+    public string? BackupMessage { get; private set; }
+    public bool WeeklyFailed => store?.BackupError != null;
+
+    public string[] AvailableBackups()
+    {
+        try { return ActivityStore.ListBackups(folder); }
+        catch (Exception ex)
+        {
+            log.Error(ex, "Could not list personal backups.");
+            BackupMessage = "Couldn't list personal backups. Check /xllog.";
+            return [];
+        }
+    }
+
+    public void StartBackup(string? restore = null)
+    {
+        if (Busy || config.TrackPersonalActivity || !config.StorageAvailable) return;
+        try { End("disabled"); }
+        catch (Exception ex) { Fail(ex); return; }
+        var old = store;
+        store = null;
+        BackupMessage = null;
+        maintenance = Task.Run(() =>
+        {
+            try
+            {
+                old?.Dispose();
+                if (old?.Failure is { } failure) throw failure;
+                ActivityStore.Maintain(folder, restore);
+                BackupMessage = restore == null ? "Personal backup saved in activity-backups." : "Personal activity restored.";
+                Failed = false;
+            }
+            catch (Exception ex)
+            {
+                log.Error(ex, "Personal backup or restore failed.");
+                BackupMessage = "Couldn't finish. Check that personal activity has been saved and see /xllog.";
+            }
+        });
+    }
+
     private void Update(IFramework _)
     {
+        if (maintenance is { IsCompleted: false }) return;
+        maintenance = null;
         if (Failed) return;
         try
         {
@@ -214,6 +258,7 @@ internal sealed class ActivityTracker : IDisposable
         try { End("unload"); }
         finally
         {
+            maintenance?.GetAwaiter().GetResult();
             store?.Dispose();
             if (!Failed && store?.Failure is { } error) Fail(error);
         }

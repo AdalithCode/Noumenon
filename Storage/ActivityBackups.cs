@@ -5,7 +5,8 @@ namespace Noumenon.Storage;
 internal sealed partial class ActivityStore
 {
     private DateTime nextBackupCheck;
-    public Exception? BackupError { get; private set; }
+    private volatile Exception? backupError;
+    public Exception? BackupError => backupError;
 
     private void CheckBackup(SqliteConnection db)
     {
@@ -15,9 +16,9 @@ internal sealed partial class ActivityStore
         try
         {
             WeeklyBackup(db, Path.GetDirectoryName(path)!, today);
-            BackupError = null;
+            backupError = null;
         }
-        catch (Exception ex) { BackupError = ex; }
+        catch (Exception ex) { backupError = ex; }
     }
 
     private static string BackupFolder(string folder) => Path.Combine(folder, "activity-backups");
