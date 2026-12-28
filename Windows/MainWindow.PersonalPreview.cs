@@ -23,6 +23,7 @@ public partial class MainWindow
         var t = clock.Total;
         if (previewClock != clock || previewTime != t.Play + t.Loading)
         {
+            if (previewClock != clock) personalQuery = null;
             previewClock = clock;
             previewTime = t.Play + t.Loading;
             var zone = clock.TopTerritory != 0 && GameData != null &&
@@ -59,6 +60,7 @@ public partial class MainWindow
             }
             finally { ImGui.TreePop(); }
         }
+        DrawPersonalHistory(clock);
         DrawCompanions(clock);
         ImGui.Spacing();
     }

@@ -15,6 +15,16 @@ five minutes without detected input. The first five minutes stay active.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 
+Open **Personal History** for places, worlds, jobs, activity totals and playtime
+by local day or hour. Use **Refresh** to include your latest activity. Job
+changes in one zone don't split a visit. Turning on residential wards in
+**Settings → Privacy** adds outdoor wards and subdivisions. No plots or room
+numbers are recorded.
+
+Teleport and Return need a detected cast followed by a zone transition.
+Meals count when Well Fed appears or its timer increases. These estimates
+start with this update. Previous sessions don't have those counters.
+
 Open **Mounts & Minions** in Personal Statistics for usage by character.
 Summons are estimates. Starting a session with a minion already out adds time
 without counting a new summon. Short changes between samples can be missed.
