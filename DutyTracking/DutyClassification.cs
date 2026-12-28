@@ -17,11 +17,6 @@ internal static class DutyClassification
         (37, "Chaotic Alliance Raid")
     };
 
-    private static readonly HashSet<string> FrontlineMaps = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "The Borderland Ruins (Secure)", "Seal Rock (Seize)", "The Fields of Glory (Shatter)",
-        "Onsal Hakair (Danshig Naadam)", "Worqor Chirteh (Triumph)"
-    };
     private static readonly HashSet<string> RivalWingsMaps = new(StringComparer.OrdinalIgnoreCase)
     {
         "Astragalos", "Hidden Gorge"
@@ -50,7 +45,7 @@ internal static class DutyClassification
         if (record.DutyType != "PvP")
             return PvpMode.Unknown;
         var name = record.DutyName.Trim();
-        if (FrontlineMaps.Contains(name))
+        if (FrontlineMap.Find(record) != null)
             return PvpMode.Frontline;
         if (RivalWingsMaps.Contains(name))
             return PvpMode.RivalWings;

@@ -678,7 +678,13 @@ namespace Noumenon
             ImGui.Spacing();
             DrawSectionHeading("Entry");
             ImGui.TextWrapped(r.JoinedInProgress ? "Joined in progress" : "From the start");
-            if (r.WorqorSpawn() is { } spawn) ImGui.TextUnformatted($"Starting spawn: {spawn}");
+            if (FrontlineMap.Find(r) is { } map)
+            {
+                var side = map.StartingSide(r);
+                ImGui.TextUnformatted($"Starting spawn: {side ?? "Unknown"}");
+                if (side != null && ImGui.IsItemHovered())
+                    ImGui.SetTooltip(r.Spawn == null ? "Based on your recorded team." : "Based on your starting position.");
+            }
             if (config.TrackPersonalActivity && !config.AnonymousMode && Personal?.Received(r) is int received)
             {
                 ImGui.TextUnformatted($"Commendations observed: {received}");
