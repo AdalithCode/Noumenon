@@ -12,6 +12,7 @@ namespace MentorRouletteTracker
     {
         public int Version { get; set; } = 1;
         public bool HasSeenIntroduction { get; set; }
+        public List<Noumenon.SavedFilter> SavedFilters { get; set; } = [];
         public string? LastActivity { get; set; }
         public string? LastActivityDetail { get; set; }
         public HashSet<string> FavoriteActivities { get; set; } = new();
@@ -107,12 +108,14 @@ namespace MentorRouletteTracker
         {
             var hasSeenIntroduction = HasSeenIntroduction;
             var playerTrackAliases = PlayerTrackAliases;
+            var filters = SavedFilters;
             var defaults = new Configuration();
             foreach (var property in typeof(Configuration).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
                 if (property.CanRead && property.CanWrite)
                     property.SetValue(this, property.GetValue(defaults));
             HasSeenIntroduction = hasSeenIntroduction;
             PlayerTrackAliases = playerTrackAliases;
+            SavedFilters = filters;
             Save();
         }
 

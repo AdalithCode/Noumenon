@@ -79,17 +79,18 @@ public partial class MainWindow
         activityDetail = null;
         var detail = config.LastActivityDetail;
         if (detail == null) return;
-        var valid = saved switch
-        {
-            Activity.Roulettes => byte.TryParse(detail, out var id) && id > 0 && id.ToString() == detail,
-            Activity.Pvp => PvpModeOptions.Any(option => option.Mode.ToString() == detail),
-            Activity.HighEnd => HighEndTypes.Contains(detail),
-            Activity.Npc => detail is "Trust" or "Duty Support",
-            Activity.Standard => StandardTypes.Contains(detail),
-            _ => false
-        };
-        if (valid) activityDetail = detail;
+        if (ValidDetail(saved, detail)) activityDetail = detail;
     }
+
+    private static bool ValidDetail(Activity saved, string detail) => saved switch
+    {
+        Activity.Roulettes => byte.TryParse(detail, out var id) && id > 0 && id.ToString() == detail,
+        Activity.Pvp => PvpModeOptions.Any(option => option.Mode.ToString() == detail),
+        Activity.HighEnd => HighEndTypes.Contains(detail),
+        Activity.Npc => detail is "Trust" or "Duty Support",
+        Activity.Standard => StandardTypes.Contains(detail),
+        _ => false
+    };
 
     private string AllDetailLabel => activity switch
     {

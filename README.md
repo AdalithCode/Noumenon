@@ -36,6 +36,12 @@ it shows up under both Roulettes and High-End Content, and counts once in All
 Activities. Criterion Savage shows up in both High-End Content and V&C Dungeons.
 Older runs with no recorded queue source still show up by duty type.
 
+**Trust & Duty Support** has its own spot on Home. Pick **All NPC Runs** to
+include runs where we couldn't tell which menu you used. To see those runs
+alongside regular duties, check **Include NPC runs** in Standard PvE.
+Under **Duty Analysis → NPC vs. Players**, compare full clears of the same
+duty against recorded player queues, including roulettes and premades.
+
 Changing activities affects the five tabs below. Recording, the timer, exports,
 and your settings still cover your whole history.
 
@@ -79,6 +85,12 @@ Open **Filters** next to **Settings**. The number shows how many filter
 groups apply to this tab. Close the drawer to keep your selections, click an
 active filter to remove it, or use **Clear all** to reset filters across tabs.
 Your current activity stays selected.
+
+Use **Saved filters → Save current filters** to name a setup. Pick its name
+to bring back the activity and filters, or **Edit** to rename, overwrite or
+delete it. Last 7 Days keeps moving. Custom dates stay fixed. Your Count players
+preset stays separate. Anonymous mode hides the menu since names and searches
+can include player details.
 
 Recent performance compares completed
 runs entered from the start, using those same filters. Overall includes the recent

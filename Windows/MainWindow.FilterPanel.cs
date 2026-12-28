@@ -245,6 +245,7 @@ namespace Noumenon
                 try
                 {
                     if (!ImGui.BeginChild("FilterOptions", Vector2.Zero, false)) return;
+                    DrawSavedFilters();
                     if (ImGui.CollapsingHeader($"Active filters ({activeFilterCount})###ActiveSelections"))
                     {
                         if (activeFilterCount == 0) ImGui.TextDisabled("No filters applied.");
