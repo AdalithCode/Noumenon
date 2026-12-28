@@ -51,6 +51,7 @@ public partial class MainWindow
             }
             finally { ImGui.TreePop(); }
         }
+        DrawCompanions(clock);
         ImGui.Spacing();
     }
 }

@@ -13,6 +13,11 @@ to check your current session. It starts when tracking starts, including after a
 reload. Away time follows the game's AFK flag. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 
+Open **Mounts & Minions** in Personal Statistics for usage by character.
+Summons are estimates. Starting a session with a minion already out adds time
+without counting a new summon. Short changes between samples can be missed.
+Distance is approximate. Earlier sessions without these counters won't count.
+
 Your character name, home world, visits, jobs, session times and counters stay
 in `activity.sqlite` alongside duty history. No routes or other players' locations
 are stored. The tracker saves about once a minute and when you change areas

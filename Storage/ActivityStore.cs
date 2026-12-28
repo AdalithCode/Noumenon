@@ -13,6 +13,8 @@ internal struct CompanionUsage
     public double Distance;
 }
 
+internal sealed record CompanionHistory(Dictionary<uint, CompanionUsage> Mounts, Dictionary<uint, CompanionUsage> Minions);
+
 internal struct ActivityTotals
 {
     public long Play, Loading, Away, Combat, Craft, Gather, Fish, Mounted, Flying, Queue;
@@ -59,6 +61,40 @@ internal sealed class ActivityStore : IDisposable
         if (!pending.Writer.TryWrite(new(stay, reward)))
             throw new InvalidOperationException("Activity writer unavailable.", failure);
     }
+
+    public Task<CompanionHistory> ReadCompanions(string character, uint home, Guid session) => Task.Run(() =>
+    {
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false, DefaultTimeout = 2
+        }.ToString());
+        db.Open();
+        using var query = db.CreateCommand();
+        query.CommandText = """
+            SELECT kind.key, CAST(item.key AS INTEGER),
+                SUM(item.value ->> 'Milliseconds'), SUM(item.value ->> 'Summons'),
+                MAX(item.value ->> 'LastSeenUtc'), SUM(item.value ->> 'FlyingMs'), SUM(item.value ->> 'Distance')
+            FROM stays, json_each(stays.counters) AS kind, json_each(kind.value) AS item
+            WHERE character=$name AND home=$home AND session<>$current
+                AND kind.key IN ('MountUsage','MinionUsage') AND kind.type='object'
+            GROUP BY kind.key, item.key
+            """;
+        query.Parameters.AddWithValue("$name", character);
+        query.Parameters.AddWithValue("$home", home);
+        query.Parameters.AddWithValue("$current", session);
+        var result = new CompanionHistory([], []);
+        using var reader = query.ExecuteReader();
+        while (reader.Read())
+        {
+            var usage = reader.GetString(0) == "MountUsage" ? result.Mounts : result.Minions;
+            usage[(uint)reader.GetInt64(1)] = new CompanionUsage
+            {
+                Milliseconds = reader.GetInt64(2), Summons = reader.GetInt32(3),
+                LastSeenUtc = reader.GetInt64(4), FlyingMs = reader.GetInt64(5), Distance = reader.GetDouble(6)
+            };
+        }
+        return result;
+    });
 
     private async Task Drain()
     {

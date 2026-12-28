@@ -72,6 +72,10 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         return times[id] > times.GetValueOrDefault(best) ? id : best;
     }
 
+    private Task<CompanionHistory>? history;
+    public Task<CompanionHistory> CompanionTotals() => history ??= store.ReadCompanions(character, home, session);
+    public void RetryHistory() => history = null;
+
     public void Jump()
     {
         if (!open || place.Territory == 0) return;
