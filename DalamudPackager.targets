@@ -1,0 +1,16 @@
+<Project>
+  <Target Name="PackageNoumenon" AfterTargets="Build">
+    <PropertyGroup>
+      <MakeReleaseZip>false</MakeReleaseZip>
+      <MakeReleaseZip Condition="'$(Configuration)' == 'Release'">true</MakeReleaseZip>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginFile Include="$(AssemblyName).dll;$(AssemblyName).json;$(AssemblyName).deps.json" />
+      <PluginFile Include="LiteDB.dll;Microsoft.Data.Sqlite.dll;SQLitePCLRaw.batteries_v2.dll;SQLitePCLRaw.core.dll;SQLitePCLRaw.provider.e_sqlite3.dll" />
+      <PluginFile Include="runtimes\win-x64\native\e_sqlite3.dll" />
+      <PluginFile Include="LICENSE;README.md;THIRD_PARTY_NOTICES.md;Storage\README.md" />
+    </ItemGroup>
+    <DalamudPackager ProjectDir="$(ProjectDir)" OutputPath="$(OutputPath)" AssemblyName="$(AssemblyName)"
+                     MakeZip="$(MakeReleaseZip)" Include="@(PluginFile)" />
+  </Target>
+</Project>

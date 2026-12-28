@@ -21,6 +21,13 @@
 	<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PathMap>$(MSBuildProjectDirectory)=/_/Noumenon</PathMap>
+    <EnableSourceLink>false</EnableSourceLink>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
   <!-- Use DALAMUD_HOME if set; otherwise use XIVLauncher's dev folder. -->
   <PropertyGroup>
     <DalamudLibPath>$(DALAMUD_HOME)\</DalamudLibPath>
