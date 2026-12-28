@@ -46,7 +46,7 @@ internal readonly record struct Stay(Guid Session, int Segment, string Character
 
 internal sealed partial class ActivityStore : IDisposable
 {
-    private readonly record struct Write(Stay Stay, CommendationSample? Reward);
+    private readonly record struct Write(Stay Stay, CommendationSample? Reward, TaskCompletionSource? ReadReady = null);
     private readonly Channel<Write> pending = Channel.CreateBounded<Write>(128);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(long Stamp, string Name), int> received = new();
     private readonly Task worker;
@@ -152,6 +152,11 @@ internal sealed partial class ActivityStore : IDisposable
 
             await foreach (var write in pending.Reader.ReadAllAsync().ConfigureAwait(false))
             {
+                if (write.ReadReady is { } ready)
+                {
+                    ready.TrySetResult();
+                    continue;
+                }
                 var stay = write.Stay;
                 command.Parameters.Clear();
                 command.CommandText = """
@@ -203,6 +208,7 @@ internal sealed partial class ActivityStore : IDisposable
         {
             failure = ex;
             pending.Writer.TryComplete();
+            while (pending.Reader.TryRead(out var item)) item.ReadReady?.TrySetException(ex);
         }
     }
 

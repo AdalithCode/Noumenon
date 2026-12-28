@@ -18,8 +18,12 @@ recorded team can fill in a missing position. Your saved coordinates stay intact
 ## Personal activity (experimental)
 
 Turn this on in **Settings → Privacy**. Choose **Home → Personal Statistics → Overview**
-to check your current session. It starts when tracking starts, including after a
-reload. Noumenon counts you as AFK when the game marks you away or after
+to see **Lifetime** totals for your character and home world. They include
+everything recorded since you enabled tracking. Use **Refresh** for the latest
+totals or **This Session** for live numbers. A reload starts a new session and
+keeps the old ones. See **History → Sessions** for dates and playtime.
+
+Noumenon counts you as AFK when the game marks you away or after
 five minutes without detected input. The first five minutes stay active.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.

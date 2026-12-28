@@ -8,11 +8,12 @@ namespace Noumenon;
 public partial class MainWindow
 {
     private static readonly string[] PersonalViews =
-        ["Locations", "Worlds", "Datacenters", "Jobs", "By day", "By weekday", "By hour", "Activities", "Counters", "Area types", "Residential wards"];
+        ["Locations", "Worlds", "Datacenters", "Jobs", "By day", "By weekday", "By hour", "Activities", "Counters", "Area types", "Sessions", "Residential wards"];
     private int personalView, renderedPersonalView = -1;
     private Task<PersonalHistory>? personalQuery;
     private string personalSummary = "";
     private string personalAsOf = "";
+    private long snapshotStarted, lastSnapshotDraw;
     private sealed record PersonalRow(string Label, string Value, string Visits = "", string Longest = "");
     private PersonalRow[] personalRows = [];
 
@@ -65,7 +66,7 @@ public partial class MainWindow
                 ("Loading (outside playtime)", t.Loading)
             }.Select(p => new PersonalRow(p.Label, Played(p.Ms))).ToArray(),
             8 => [
-                new("Job changes", $"{t.JobChanges:N0}"), new("Teleports", $"{t.Teleports:N0}"), new("Returns", $"{t.Returns:N0}"),
+                new("Commendations", $"{history.Commendations:N0}"), new("Job changes", $"{t.JobChanges:N0}"), new("Teleports", $"{t.Teleports:N0}"), new("Returns", $"{t.Returns:N0}"),
                 new("Meals", $"{t.Meals:N0}"), new("Deaths outside duties", $"{t.Deaths:N0}"), new("Jumps", $"{t.Jumps:N0}"),
                 new("Sprints", $"{t.Sprints:N0}"), new("Mounts", $"{t.Mounts:N0}"), new("On foot", $"{t.OnFootDistance:N0}y"),
                 new("Mounted distance", $"{t.MountedDistance:N0}y"), new("Flying distance", $"{t.FlightDistance:N0}y")
@@ -73,6 +74,9 @@ public partial class MainWindow
             9 => history.Zones.GroupBy(p => AreaType(p.Key))
                 .Select(g => (g.Key, Time: g.Sum(p => p.Value))).OrderByDescending(p => p.Time)
                 .Select(p => new PersonalRow(p.Key, Played(p.Time))).ToArray(),
+            10 => history.Sessions.OrderByDescending(p => history.SessionStarts[p.Key])
+                .Select(p => new PersonalRow(new DateTime(history.SessionStarts[p.Key], DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy · h:mm tt"),
+                    Played(p.Value))).ToArray(),
             _ => history.Wards.OrderByDescending(p => p.Value).Select(p =>
                 new PersonalRow($"{WorldName(p.Key.World)} · {Zone(p.Key.Territory)} · Ward {p.Key.Number} {(p.Key.Division == 2 ? "(subdivision)" : "")}",
                     Played(p.Value))).ToArray()
@@ -85,18 +89,33 @@ public partial class MainWindow
         if (!config.TrackHousingWards && personalView == PersonalViews.Length - 1) personalView = 0;
         ImGui.SetNextItemWidth(-1);
         ImGui.Combo("##PersonalHistoryView", ref personalView, PersonalViews, PersonalViews.Length - (config.TrackHousingWards ? 0 : 1));
+        if (DrawLifetimeSnapshot(clock) is not { } history) return;
+        if (personalView != renderedPersonalView) BuildPersonalRows(history);
+        DrawHistoryTable();
+    }
+
+    private PersonalHistory? DrawLifetimeSnapshot(ActivityClock clock)
+    {
         var refresh = ImGui.SmallButton("Refresh");
-        if (personalQuery == null || personalQuery.IsCompleted && refresh)
+        var now = Environment.TickCount64;
+        var returning = now - lastSnapshotDraw > 2000 && now - snapshotStarted > 60_000;
+        lastSnapshotDraw = now;
+        if (personalQuery == null || personalQuery.IsCompleted && (refresh || returning))
         {
-            personalAsOf = $"This character · {DateTime.Now:g}";
+            snapshotStarted = now;
+            personalAsOf = $"This character · As of {DateTime.Now:g}";
             personalQuery = clock.ReadHistory();
             renderedPersonalView = -1;
         }
-        if (!personalQuery.IsCompleted) { ImGui.TextDisabled("Reading activity history..."); return; }
-        if (!personalQuery.IsCompletedSuccessfully) { ImGui.TextWrapped("Couldn't read activity history. Try Refresh."); return; }
+        if (!personalQuery.IsCompleted) { ImGui.TextDisabled("Reading activity history..."); return null; }
+        if (!personalQuery.IsCompletedSuccessfully) { ImGui.TextWrapped("Couldn't read activity history. Try Refresh."); return null; }
         if (ImGui.GetContentRegionAvail().X > 23 * ImGui.GetFontSize()) ImGui.SameLine();
         ImGui.TextWrapped(personalAsOf);
-        if (personalView != renderedPersonalView) BuildPersonalRows(personalQuery.Result);
+        return personalQuery.Result;
+    }
+
+    private void DrawHistoryTable()
+    {
         ImGui.TextWrapped(personalSummary);
         if (personalView == 7) ImGui.TextWrapped("Activities can overlap.");
         if (personalView == 8) ImGui.TextWrapped("Action counts and distances are estimates.");

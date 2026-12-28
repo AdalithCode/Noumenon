@@ -14,6 +14,8 @@ internal sealed class PersonalHistory
     public readonly Dictionary<DayOfWeek, long> Weekdays = [];
     public readonly Dictionary<int, long> Hours = [];
     public readonly Dictionary<Guid, long> Sessions = [];
+    public readonly Dictionary<Guid, long> SessionStarts = [];
+    public long Commendations;
     public ActivityTotals Total;
     private (Guid Session, uint Territory, uint World) previous;
     private long visitTime;
@@ -56,6 +58,7 @@ internal sealed class PersonalHistory
         Total.HousingInterior += t.HousingInterior;
         if (world != home) Total.Visiting += ms;
         if (duty) Total.InDuty += ms;
+        SessionStarts.TryAdd(session, start);
         Add(Sessions, session, ms);
         Add(Zones, zone, ms);
         Add(Worlds, world, ms);
@@ -86,7 +89,21 @@ internal sealed class PersonalHistory
 
 internal sealed partial class ActivityStore
 {
-    public Task<PersonalHistory> ReadHistory(Stay active) => Task.Run(() =>
+    public async Task<PersonalHistory> ReadHistory(Stay active)
+    {
+        // Finish queued segments before reading. The active segment comes from the snapshot below.
+        if (!worker.IsCompleted)
+        {
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!pending.Writer.TryWrite(new(default, null, ready)))
+                throw new InvalidOperationException("Activity writer unavailable.", failure);
+            await ready.Task.ConfigureAwait(false);
+        }
+        if (failure != null) throw new InvalidOperationException("Activity writer failed.", failure);
+        return await Task.Run(() => ReadSnapshot(active)).ConfigureAwait(false);
+    }
+
+    private PersonalHistory ReadSnapshot(Stay active)
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -104,17 +121,21 @@ internal sealed partial class ActivityStore
         command.Parameters.AddWithValue("$session", active.Session);
         command.Parameters.AddWithValue("$segment", active.Segment);
         var result = new PersonalHistory();
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
+        using (var reader = command.ExecuteReader())
         {
-            var session = reader.GetGuid(0);
-            result.Include(session, (uint)reader.GetInt64(1), (uint)reader.GetInt64(2), (uint)reader.GetInt64(3),
-                active.Home, reader.GetBoolean(4), reader.GetInt64(5),
-                JsonSerializer.Deserialize<ActivityTotals>(reader.GetString(6), Options));
+            while (reader.Read())
+            {
+                var session = reader.GetGuid(0);
+                result.Include(session, (uint)reader.GetInt64(1), (uint)reader.GetInt64(2), (uint)reader.GetInt64(3),
+                    active.Home, reader.GetBoolean(4), reader.GetInt64(5),
+                    JsonSerializer.Deserialize<ActivityTotals>(reader.GetString(6), Options));
+            }
         }
+        command.CommandText = "SELECT COALESCE(SUM(received),0) FROM commendations WHERE character=$name AND home=$home";
+        result.Commendations = Convert.ToInt64(command.ExecuteScalar());
         var place = active.Place;
         result.Include(active.Session, place.Territory, place.World, place.Job, active.Home,
             place.InDuty, active.StartUtc, active.Totals);
         return result;
-    });
+    }
 }

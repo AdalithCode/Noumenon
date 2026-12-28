@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Lumina.Excel.Sheets;
 using Noumenon.DutyTracking;
+using Noumenon.Storage;
 
 namespace Noumenon;
 
@@ -8,13 +9,15 @@ public partial class MainWindow
 {
     private ActivityClock? previewClock;
     private long previewTime = -1;
+    private bool thisSessionOnly;
+    private PersonalHistory? displayedHistory;
     private DashboardCard[] personalCards = [];
     private string personalHighlights = "";
     private string inDuties = "", outsideDuties = "";
     private string[] personalValues = [];
     private static readonly string[] PersonalLabels =
         ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World visits"];
-    private static readonly string[] PersonalTabs = ["Overview", "History", "Mounts & Minions", "Session Details"];
+    private static readonly string[] PersonalTabs = ["Overview", "History", "Mounts & Minions", "Details"];
 
     private static string PersonalTime(long ms)
     {
@@ -61,6 +64,7 @@ public partial class MainWindow
                     if (previewClock != clock)
                     {
                         personalQuery = null;
+                        displayedHistory = null;
                         previewClock = clock;
                         previewTime = -1;
                     }
@@ -86,15 +90,29 @@ public partial class MainWindow
     private void DrawPersonalSession(ActivityClock clock, bool details)
     {
         if (Personal == null) return;
-        var t = clock.Total;
-        if (previewTime != t.Play + t.Loading)
+        if (ImGui.RadioButton("Lifetime", !thisSessionOnly)) thisSessionOnly = false;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("This Session", thisSessionOnly)) thisSessionOnly = true;
+        PersonalHistory? history = null;
+        if (!thisSessionOnly)
         {
+            history = DrawLifetimeSnapshot(clock);
+            if (history == null) return;
+        }
+        var t = history?.Total ?? clock.Total;
+        if (history != displayedHistory || previewTime != t.Play + t.Loading)
+        {
+            displayedHistory = history;
+            var topZone = history == null ? clock.TopTerritory :
+                history.Zones.Count == 0 ? 0 : history.Zones.MaxBy(pair => pair.Value).Key;
+            var topJob = history == null ? clock.TopJob :
+                history.Jobs.Count == 0 ? 0 : history.Jobs.MaxBy(pair => pair.Value).Key;
             previewTime = t.Play + t.Loading;
-            var zone = clock.TopTerritory != 0 && GameData != null &&
-                GameData.GetExcelSheet<TerritoryType>().TryGetRow(clock.TopTerritory, out var area)
+            var zone = topZone != 0 && GameData != null &&
+                GameData.GetExcelSheet<TerritoryType>().TryGetRow(topZone, out var area)
                     ? area.PlaceName.ValueNullable?.Name.ExtractText() : null;
-            var job = clock.TopJob != 0 && GameData != null &&
-                GameData.GetExcelSheet<ClassJob>().TryGetRow(clock.TopJob, out var role)
+            var job = topJob != 0 && GameData != null &&
+                GameData.GetExcelSheet<ClassJob>().TryGetRow(topJob, out var role)
                     ? role.Abbreviation.ExtractText() : null;
             static string Time(long ms) => FormatMilestoneDuration(TimeSpan.FromMilliseconds(ms));
             personalCards = [new("Playtime", PersonalTime(t.Play), "Excludes loading screens."),
@@ -106,20 +124,22 @@ public partial class MainWindow
             personalValues = [PersonalTime(t.Combat), PersonalTime(t.Queue), PersonalTime(t.Craft), PersonalTime(t.Gather),
                 PersonalTime(t.Fish), PersonalTime(t.Mounted), PersonalTime(t.Cutscene), PersonalTime(t.Visiting)];
             var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
-            previewDetails = $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" +
+            previewDetails = (history == null ? $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" :
+                $"{history.Sessions.Count:N0} sessions  ·  {Time(t.Play)} played  ·  {Time(t.Play - t.Away)} active  ·  {Time(t.Away)} AFK\n") +
                 $"In duties {Time(t.InDuty)}  ·  Outside duties {Time(t.Play - t.InDuty)}  ·  Visiting other worlds {Time(t.Visiting)}  ·  Job changes {t.JobChanges}\n" +
                 $"Inside housing {Time(t.HousingInterior)}\n" +
                 $"In combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
                 $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer bell {Time(t.Bell)}\n" +
                 $"While queued  ·  Combat {Time(t.QueueCombat)}  ·  Crafting {Time(t.QueueCraft)}  ·  Gathering {Time(t.QueueGather)}  ·  Fishing {Time(t.QueueFish)}\n" +
                 $"Mounted {Time(t.Mounted)}  ·  Flying {Time(t.Flying)}  ·  Outside duty deaths {t.Deaths}\n" +
-                $"Experimental  ·  Jumps {t.Jumps}  ·  Mounts {t.Mounts}  ·  Sprints {t.Sprints}  ·  Commendations {clock.Commendations}\n" +
+                $"Experimental  ·  Jumps {t.Jumps}  ·  Mounts {t.Mounts}  ·  Sprints {t.Sprints}  ·  Commendations {history?.Commendations ?? clock.Commendations:N0}\n" +
                 $"Estimated  ·  Teleports {t.Teleports}  ·  Returns {t.Returns}  ·  Meals {t.Meals}\n" +
                 $"Approx. distance  ·  On foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y (flying {t.FlightDistance:N0}y)";
         }
         if (details)
         {
             ImGui.TextWrapped(previewDetails);
+            if (history != null) return;
             if (config.TrackHousingWards && clock.CurrentPlace is { Ward: > 0 } place)
                 ImGui.TextUnformatted($"Current ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main division")}");
             if (Personal.Samples > 0)
@@ -127,7 +147,7 @@ public partial class MainWindow
             return;
         }
 
-        DrawSectionHeading("This Session");
+        ImGui.Spacing();
         DrawDashboardCards("PersonalTime", personalCards, ImGui.GetContentRegionAvail().X < 36 * ImGui.GetFontSize());
         ImGui.TextWrapped(personalHighlights);
         ImGui.Spacing();
