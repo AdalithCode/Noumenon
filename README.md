@@ -36,6 +36,13 @@ it shows up under both Roulettes and High-End Content, and counts once in All
 Activities. Criterion Savage shows up in both High-End Content and V&C Dungeons.
 Older runs with no recorded queue source still show up by duty type.
 
+In **Roulettes → Duty Analysis**, open **Roulette Results** to see what you
+got, including unfinished runs. Pick a roulette up top or leave it on All
+Roulettes. **Now** shows your history for this weekday and four-hour block.
+Queue starts are estimated from entry time minus the recorded wait.
+**Queue Times** shares those time filters. Its total averages the wait plus
+time in duty for full clears with a recorded wait.
+
 **Trust & Duty Support** has its own spot on Home. Pick **All NPC Runs** to
 include runs where we couldn't tell which menu you used. To see those runs
 alongside regular duties, check **Include NPC runs** in Standard PvE.

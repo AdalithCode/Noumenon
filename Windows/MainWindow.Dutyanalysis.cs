@@ -31,6 +31,7 @@ namespace Noumenon
             public PvpStatistics? PvpBaseline { get; set; }
             public double? PveWipes { get; init; }
             public double? PveCompletion { get; init; }
+            public QueueTimeReport? QueueTimes { get; set; }
             public RouletteReport? Roulette { get; set; }
             public List<NpcComparison>? NpcTimes { get; set; }
             public QueueBreakdown? Queues { get; set; }
@@ -136,7 +137,7 @@ namespace Noumenon
         private static readonly string[] NpcAnalysisPages = DutyAnalysisCategories
             .Select(page => page == "Queue Groups" ? "NPC vs. Players" : page).ToArray();
 
-        private static readonly string[] RouletteAnalysisPages = ["Overview", "Roulette Results", .. DutyAnalysisCategories[1..]];
+        private static readonly string[] RouletteAnalysisPages = ["Overview", "Roulette Results", "Queue Times", .. DutyAnalysisCategories[1..]];
 
         private string[] AnalysisPages => activity == Activity.Roulettes ? RouletteAnalysisPages :
             activity == Activity.Npc ? NpcAnalysisPages : PvpOnly
@@ -192,6 +193,11 @@ namespace Noumenon
                 ImGui.Spacing();
                 dutyAnalysisCategory = DrawCategoryPage("DutyAnalysis", AnalysisPages, dutyAnalysisCategory, title =>
                 {
+                    if (title == "Queue Times")
+                    {
+                        DrawQueueTimes(data);
+                        return;
+                    }
                     if (title == "Roulette Results")
                     {
                         DrawRouletteResults(data);

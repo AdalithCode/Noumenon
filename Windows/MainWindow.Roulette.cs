@@ -40,7 +40,7 @@ public partial class MainWindow
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Use the current weekday and four-hour window.");
         if (rouletteDay == 0 && roulettePeriod == 0) return;
-        if (ImGui.GetContentRegionAvail().X > 36 * em) ImGui.SameLine();
+        if (!wide || ImGui.GetContentRegionAvail().X > 36 * em) ImGui.SameLine();
         if (ImGui.Button("Reset time")) rouletteDay = roulettePeriod = 0;
         ImGui.TextWrapped("Estimated queue start = local entry time minus wait. Runs without a wait are skipped.");
     }
@@ -80,7 +80,7 @@ public partial class MainWindow
             ImGui.TextWrapped("No matching queues. Try another time or reset the time filters.");
             return;
         }
-        ImGui.TextWrapped($"{report.Count:N0} recorded {(report.Count == 1 ? "entry" : "entries")}, including unfinished runs. Times use full clears.");
+        ImGui.TextWrapped($"{report.Count:N0} recorded {(report.Count == 1 ? "entry" : "entries")}. Unfinished runs count toward share. Times use full clears.");
         if (report.Count < 10) ImGui.TextDisabled("Small sample. Shares can change quickly.");
         var em = ImGui.GetFontSize();
         var width = ImGui.GetContentRegionAvail().X;
