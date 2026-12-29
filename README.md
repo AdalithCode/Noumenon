@@ -33,6 +33,10 @@ excluding loading screens. Hover over a date for the exact time. The line
 below adds up each day and the six days before it, even across months.
 Blank days have no recorded time.
 
+**Counters** shows jumps, sprints, teleports, commendations and other actions
+for your character. Switch between lifetime totals and the current session.
+Total distance adds walking and riding. Mounted distance includes flying.
+
 Open **History** in Personal Statistics for places, worlds, jobs, activity totals and playtime
 by local day or hour. Use **Refresh** to include your latest activity. Job
 changes in one zone don't split a visit. Pick **Locations** or **Worlds** to

@@ -17,7 +17,7 @@ public partial class MainWindow
     private string[] personalValues = [];
     private static readonly string[] PersonalLabels =
         ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World Visits"];
-    private static readonly string[] PersonalTabs = ["Overview", "Calendar", "History", "Mounts & Minions", "Details"];
+    private static readonly string[] PersonalTabs = ["Overview", "Calendar", "Counters", "History", "Mounts & Minions", "Details"];
 
     private static string PersonalTime(long ms)
     {
@@ -67,6 +67,7 @@ public partial class MainWindow
                         calendarData = null;
                         playMonth = null;
                         displayedHistory = null;
+                        counterSnapshot = null;
                         previewClock = clock;
                         previewTime = -1;
                     }
@@ -74,12 +75,13 @@ public partial class MainWindow
                     try
                     {
                         if (!visible) continue;
-                        switch (i)
+                        switch (PersonalTabs[i])
                         {
-                            case 1: DrawPlaytimeCalendar(clock); break;
-                            case 2: DrawPersonalHistory(clock); break;
-                            case 3: DrawCompanions(clock); break;
-                            default: DrawPersonalSession(clock, i == 4); break;
+                            case "Calendar": DrawPlaytimeCalendar(clock); break;
+                            case "History": DrawPersonalHistory(clock); break;
+                            case "Mounts & Minions": DrawCompanions(clock); break;
+                            case "Counters": DrawPersonalCounters(clock); break;
+                            default: DrawPersonalSession(clock, PersonalTabs[i] == "Details"); break;
                         }
                     }
                     finally { ImGui.EndChild(); }
@@ -90,18 +92,18 @@ public partial class MainWindow
         finally { ImGui.EndTabBar(); }
     }
 
-    private void DrawPersonalSession(ActivityClock clock, bool details)
+    private bool TryGetPersonalPeriod(ActivityClock clock, out PersonalHistory? history)
     {
-        if (Personal == null) return;
         if (ImGui.RadioButton("Lifetime", !thisSessionOnly)) thisSessionOnly = false;
         ImGui.SameLine();
         if (ImGui.RadioButton("This Session", thisSessionOnly)) thisSessionOnly = true;
-        PersonalHistory? history = null;
-        if (!thisSessionOnly)
-        {
-            history = DrawLifetimeSnapshot(clock);
-            if (history == null) return;
-        }
+        history = thisSessionOnly ? null : DrawLifetimeSnapshot(clock);
+        return thisSessionOnly || history != null;
+    }
+
+    private void DrawPersonalSession(ActivityClock clock, bool details)
+    {
+        if (Personal == null || !TryGetPersonalPeriod(clock, out var history)) return;
         var t = history?.Total ?? clock.Total;
         if (history != displayedHistory || previewTime != t.Play + t.Loading)
         {
