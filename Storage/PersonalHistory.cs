@@ -142,6 +142,7 @@ internal sealed partial class ActivityStore
         }
         command.CommandText = "SELECT COALESCE(SUM(received),0) FROM commendations WHERE character=$name AND home=$home";
         result.Commendations = Convert.ToInt64(command.ExecuteScalar());
+        if (ReadOnly) return result;
         var place = active.Place;
         result.Include(active.Session, place.Territory, place.World, place.Job, active.Home,
             place.InDuty, active.StartUtc, active.Totals);

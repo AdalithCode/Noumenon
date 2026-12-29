@@ -83,12 +83,16 @@ public partial class MainWindow
         if (ImGui.RadioButton("Minions", companionKind == 1)) companionKind = 1;
         var mount = companionKind == 0;
         if (!mount && companionSort > 2) companionSort = 0;
-        if (ImGui.GetContentRegionAvail().X > 17 * em) ImGui.SameLine();
-        ImGui.Checkbox("Include Previous Sessions", ref pastSessions);
+        if (!clock.ReadOnly)
+        {
+            if (ImGui.GetContentRegionAvail().X > 17 * em) ImGui.SameLine();
+            ImGui.Checkbox("Include Previous Sessions", ref pastSessions);
+        }
+        var includePast = clock.ReadOnly || pastSessions;
         ImGui.SetNextItemWidth(10 * em);
         ImGui.Combo("Sort By", ref companionSort, PetSort, mount ? 5 : 3);
         CompanionHistory? history = null;
-        if (pastSessions)
+        if (includePast)
         {
             var task = clock.CompanionTotals();
             if (!task.IsCompleted) { ImGui.TextDisabled("Loading previous sessions..."); return; }
@@ -100,9 +104,9 @@ public partial class MainWindow
             }
             history = task.Result;
         }
-        var key = (clock, clock.Total.Play, companionKind, companionSort, pastSessions);
+        var key = (clock, clock.Total.Play, companionKind, companionSort, includePast);
         var reset = companionKey is not { } old || old.Clock != clock || old.Kind != companionKind ||
-                    old.Sort != companionSort || old.History != pastSessions;
+                    old.Sort != companionSort || old.History != includePast;
         if (companionKey != key)
         {
             companionRows = CompanionRows(mount ? history?.Mounts : history?.Minions,

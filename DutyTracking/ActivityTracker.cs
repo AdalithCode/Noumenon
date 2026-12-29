@@ -147,9 +147,45 @@ internal sealed class ActivityTracker : IDisposable
         }
     }
 
-    public void StartBackup(string? restore = null)
+    private ActivityClock? savedClock;
+    private (string Name, uint Home)? savedCharacter;
+
+    public (string Name, uint Home)? CurrentCharacter =>
+        player is { IsLoaded: true } && player.HomeWorld.RowId != 0 && !string.IsNullOrEmpty(player.CharacterName)
+            ? (player.CharacterName, player.HomeWorld.RowId) : null;
+
+    public ActivityClock? SavedClock()
+    {
+        if (Busy || Clock != null || CurrentCharacter is not { } character) return null;
+        if (savedCharacter != character)
+        {
+            savedCharacter = character;
+            savedClock = File.Exists(Path.Combine(folder, "activity.sqlite"))
+                ? new ActivityClock(new ActivityStore(folder, readOnly: true), character.Name, character.Home)
+                : null;
+        }
+        return savedClock;
+    }
+
+    public void StartBackup(string? restore = null) => StartMaintenance(() =>
+    {
+        ActivityStore.Maintain(folder, restore);
+        return restore == null ? "Personal backup saved in activity-backups." : "Personal activity restored.";
+    }, restoring: restore != null);
+
+    public void ClearActivity((string Name, uint Home)? target)
+    {
+        if (config.AnonymousMode || !duties.CanRestoreHistory || (target != null && target != CurrentCharacter)) return;
+        StartMaintenance(() => ActivityStore.ClearActivity(folder, target)
+            ? "Personal activity cleared. A safety copy is in activity-backups."
+            : "No personal activity to clear.");
+    }
+
+    private void StartMaintenance(Func<string>? action, bool restoring = false)
     {
         if (Busy || config.TrackPersonalActivity || !config.StorageAvailable) return;
+        savedClock = null;
+        savedCharacter = null;
         try { End("disabled"); }
         catch (Exception ex) { Fail(ex); return; }
         var old = store;
@@ -160,14 +196,14 @@ internal sealed class ActivityTracker : IDisposable
             try
             {
                 old?.Dispose();
-                if (restore == null && old?.Failure is { } failure) throw failure;
-                ActivityStore.Maintain(folder, restore);
-                BackupMessage = restore == null ? "Personal backup saved in activity-backups." : "Personal activity restored.";
+                if (!restoring && old?.Failure is { } failure) throw failure;
+                BackupMessage = action?.Invoke();
                 Failed = false;
             }
             catch (Exception ex)
             {
-                log.Error(ex, "Personal backup or restore failed.");
+                if (action == null) Failed = true;
+                log.Error(ex, "Personal activity maintenance failed.");
                 BackupMessage = "Couldn't finish. Check that personal activity has been saved and see /xllog.";
             }
         });
@@ -183,7 +219,8 @@ internal sealed class ActivityTracker : IDisposable
             if (store?.Failure is { } error) { Fail(error); return; }
             if (!config.TrackPersonalActivity || !config.StorageAvailable)
             {
-                if (Clock != null) End("disabled");
+                if (!config.TrackPersonalActivity && config.StorageAvailable && store != null) StartMaintenance(null);
+                else if (Clock != null) End("disabled");
                 return;
             }
             var now = Environment.TickCount64;
@@ -226,6 +263,8 @@ internal sealed class ActivityTracker : IDisposable
                 name = character;
                 home = origin;
                 store ??= new ActivityStore(folder);
+                savedCharacter = null;
+                savedClock = null;
                 Clock = new ActivityClock(store, character, origin);
             }
 

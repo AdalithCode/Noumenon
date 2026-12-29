@@ -62,7 +62,7 @@ public partial class MainWindow
             config.Save();
         }
         ImGui.EndDisabled();
-        ImGui.TextWrapped("Personal tracking runs even when duty recording is paused. Turning it off hides Personal Statistics and keeps your history.");
+        ImGui.TextWrapped("Personal tracking runs even when duty recording is paused. Turn it off to stop recording. You can still view your saved stats.");
         ImGui.TextWrapped("Your local activity file and backups include your character name, worlds, zones, jobs, duty and roulette IDs, playtime, AFK time, movement, mounts, minions, meals, teleports and commendations.");
         if (enabled)
         {

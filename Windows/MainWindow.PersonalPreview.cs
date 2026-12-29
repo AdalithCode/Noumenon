@@ -28,19 +28,28 @@ public partial class MainWindow
 
     private void DrawPersonalPreview()
     {
+        var clock = config.AnonymousMode ? null : config.TrackPersonalActivity ? Personal?.Clock : Personal?.SavedClock();
         if (config.AnonymousMode || !config.TrackPersonalActivity)
         {
             ImGui.Spacing();
             DrawSectionHeading("Personal Statistics");
-            ImGui.TextWrapped(config.AnonymousMode ? "Personal statistics are hidden in anonymous mode." :
-                "Personal tracking is off. Turn it on to see where you spend time, which jobs you play, and which mounts and minions you use. Your history stays on this computer.");
+            if (config.AnonymousMode) ImGui.TextWrapped("Personal statistics are hidden in anonymous mode.");
+            else if (Personal?.Busy == true || Personal?.Clock != null)
+            {
+                ImGui.TextWrapped("Updating personal activity…");
+                return;
+            }
+            else if (clock == null) ImGui.TextWrapped(Personal?.CurrentCharacter == null
+                ? "Tracking is off. Log in to view saved activity."
+                : "Tracking is off. No saved activity yet.");
+            else ImGui.TextWrapped("Tracking is off. Showing saved activity for this character.");
             if (ImGui.Button("Open Privacy Settings"))
             {
                 ClearSettingsSearch();
                 settingsCategory = "Privacy";
                 OpenSettings();
             }
-            return;
+            if (clock == null) return;
         }
         if (Personal == null) { ImGui.TextWrapped("Personal tracking is unavailable."); return; }
         if (Personal.Failed)
@@ -48,7 +57,7 @@ public partial class MainWindow
             ImGui.TextWrapped("Personal tracking stopped. Check /xllog and reload Noumenon. Duty recording is separate.");
             return;
         }
-        if (Personal.Clock is not { } clock)
+        if (clock == null)
         {
             ImGui.TextWrapped("Waiting for your character to load.");
             return;
@@ -94,6 +103,11 @@ public partial class MainWindow
 
     private bool TryGetPersonalPeriod(ActivityClock clock, out PersonalHistory? history)
     {
+        if (clock.ReadOnly)
+        {
+            history = DrawLifetimeSnapshot(clock);
+            return history != null;
+        }
         if (ImGui.RadioButton("Lifetime", !thisSessionOnly)) thisSessionOnly = false;
         ImGui.SameLine();
         if (ImGui.RadioButton("This Session", thisSessionOnly)) thisSessionOnly = true;

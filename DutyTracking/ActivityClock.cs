@@ -9,6 +9,7 @@ internal readonly record struct ActivityState(bool Away, bool Combat, bool Craft
 
 internal sealed class ActivityClock(ActivityStore store, string character, uint home)
 {
+    public bool ReadOnly => store.ReadOnly;
     private readonly Guid session = Guid.NewGuid();
     private readonly Dictionary<uint, long> territories = [];
     private readonly Dictionary<uint, long> jobs = [];

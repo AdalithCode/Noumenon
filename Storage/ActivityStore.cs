@@ -59,10 +59,18 @@ internal sealed partial class ActivityStore : IDisposable
     private volatile Exception? failure;
     public Exception? Failure => failure;
 
-    public ActivityStore(string folder)
+    public bool ReadOnly { get; }
+
+    public ActivityStore(string folder, bool readOnly = false)
     {
+        ReadOnly = readOnly;
         path = Path.Combine(folder, "activity.sqlite");
-        worker = Task.Run(Drain);
+        if (readOnly)
+        {
+            pending.Writer.TryComplete();
+            worker = Task.CompletedTask;
+        }
+        else worker = Task.Run(Drain);
     }
 
     public int? Received(long stamp, string name) =>

@@ -21,7 +21,7 @@ Turn this on in **Settings → Privacy**. Choose **Home → Personal Statistics 
 to see **Lifetime** totals for your character and home world. They include
 everything recorded since you enabled tracking. Use **Refresh** for the latest
 totals or **This Session** for live numbers. A reload starts a new session and
-keeps the old ones. See **History → Sessions** for dates and playtime.
+keeps the old ones. Turning off tracking leaves saved stats available for your current character. See **History → Sessions** for dates and playtime.
 
 Noumenon counts you as AFK when the game marks you away or after
 five minutes without detected input. The first five minutes stay active.
@@ -72,7 +72,12 @@ tracking under **Privacy** before making or restoring a manual backup in
 and saves a copy of the current database first. Manual and pre-restore
 copies stay until you delete them. These files contain real character names.
 
-Clearing duty records leaves personal activity alone. To remove personal data,
+To clear personal stats for this character or all characters, leave your duty,
+turn off tracking and go to **History & Exports → Personal Activity**.
+Noumenon saves a before-clear backup first. That copy stays until you delete it.
+Duty records and personal stats can be cleared independently.
+
+To remove the local personal database and all its backups,
 turn off tracking, unload Noumenon and delete `activity.sqlite`, any matching `activity.sqlite-wal` and `activity.sqlite-shm` files,
 and the `activity-backups` folder from the plugin configuration folder.
 

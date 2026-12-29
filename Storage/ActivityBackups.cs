@@ -122,6 +122,35 @@ internal sealed partial class ActivityStore
         finally { File.Delete(staged); }
     }
 
+    public static bool ClearActivity(string folder, (string Name, uint Home)? character)
+    {
+        var live = Path.Combine(folder, "activity.sqlite");
+        if (!File.Exists(live)) return false;
+        using var lease = new FileStream(live + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var db = OpenActivity(live, SqliteOpenMode.ReadWrite);
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "PRAGMA secure_delete=ON";
+        cmd.ExecuteNonQuery();
+        var filter = "";
+        if (character is { } target)
+        {
+            filter = " WHERE character=$name AND home=$home";
+            cmd.Parameters.AddWithValue("$name", target.Name);
+            cmd.Parameters.AddWithValue("$home", target.Home);
+        }
+        cmd.CommandText = $"SELECT EXISTS(SELECT 1 FROM stays{filter}) OR EXISTS(SELECT 1 FROM commendations{filter})";
+        if (Convert.ToInt64(cmd.ExecuteScalar()) == 0) return false;
+
+        var dir = Directory.CreateDirectory(BackupFolder(folder));
+        Copy(db, Path.Combine(dir.FullName, FormattableString.Invariant($"before-clear-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}.sqlite")));
+        using var transaction = db.BeginTransaction();
+        cmd.Transaction = transaction;
+        cmd.CommandText = $"DELETE FROM stays{filter}; DELETE FROM commendations{filter}";
+        cmd.ExecuteNonQuery();
+        transaction.Commit();
+        return true;
+    }
+
     public static void Maintain(string folder, string? restore)
     {
         var live = Path.Combine(folder, "activity.sqlite");
