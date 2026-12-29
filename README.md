@@ -28,6 +28,11 @@ five minutes without detected input. The first five minutes stay active.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 
+**Calendar** shows recorded playtime by local day, including AFK time and
+excluding loading screens. Hover over a date for the exact time. The line
+below adds up each day and the six days before it, even across months.
+Blank days have no recorded time.
+
 Open **History** in Personal Statistics for places, worlds, jobs, activity totals and playtime
 by local day or hour. Use **Refresh** to include your latest activity. Job
 changes in one zone don't split a visit. Pick **Locations** or **Worlds** to

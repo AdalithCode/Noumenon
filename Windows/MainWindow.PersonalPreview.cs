@@ -17,7 +17,7 @@ public partial class MainWindow
     private string[] personalValues = [];
     private static readonly string[] PersonalLabels =
         ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World Visits"];
-    private static readonly string[] PersonalTabs = ["Overview", "History", "Mounts & Minions", "Details"];
+    private static readonly string[] PersonalTabs = ["Overview", "Calendar", "History", "Mounts & Minions", "Details"];
 
     private static string PersonalTime(long ms)
     {
@@ -64,6 +64,8 @@ public partial class MainWindow
                     if (previewClock != clock)
                     {
                         personalQuery = null;
+                        calendarData = null;
+                        playMonth = null;
                         displayedHistory = null;
                         previewClock = clock;
                         previewTime = -1;
@@ -74,9 +76,10 @@ public partial class MainWindow
                         if (!visible) continue;
                         switch (i)
                         {
-                            case 1: DrawPersonalHistory(clock); break;
-                            case 2: DrawCompanions(clock); break;
-                            default: DrawPersonalSession(clock, i == 3); break;
+                            case 1: DrawPlaytimeCalendar(clock); break;
+                            case 2: DrawPersonalHistory(clock); break;
+                            case 3: DrawCompanions(clock); break;
+                            default: DrawPersonalSession(clock, i == 4); break;
                         }
                     }
                     finally { ImGui.EndChild(); }
