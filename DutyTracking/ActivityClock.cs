@@ -199,6 +199,9 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
     private Stay Snapshot(string? reason) =>
         new(session, number, character, home, place, start, end, segment.Snapshot(), reason);
 
+    public string CharacterName => character;
+    public uint HomeWorld => home;
+    public Task<ActivityDay> ReadDay(DateOnly date) => store.ReadDay(Snapshot(null), date);
     public Task<PersonalHistory> ReadHistory() => store.ReadHistory(Snapshot(null));
 
     private void Write(string? reason, CommendationSample? reward) =>

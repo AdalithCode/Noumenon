@@ -96,9 +96,94 @@ internal sealed class PersonalHistory
     }
 }
 
+internal sealed class RecapPeriod
+{
+    public long Start = long.MaxValue, End;
+    public long Play, Away, Combat, Queue, InDuty;
+    public int Jumps, Sprints, Teleports, Commendations, Clears;
+    public bool Estimated;
+    public readonly Dictionary<uint, long> Zones = [];
+
+    public void Add(uint zone, bool duty, ActivityTotals totals, long from, long to, long offset)
+    {
+        Start = Math.Min(Start, from);
+        End = Math.Max(End, to);
+        var played = (to - from) / TimeSpan.TicksPerMillisecond;
+        var duration = totals.Play;
+        // Round cumulative counts so the two sides of midnight still sum to the saved total.
+        long Portion(long value) => duration == 0 || played == duration ? value :
+            (long)Math.Round((double)value * (offset + played) / duration) -
+            (long)Math.Round((double)value * offset / duration);
+        Estimated |= played != duration;
+        Play += played;
+        Away += Portion(totals.Away);
+        Combat += Portion(totals.Combat);
+        Queue += Portion(totals.Queue);
+        if (duty) InDuty += played;
+        Jumps += (int)Portion(totals.Jumps);
+        Sprints += (int)Portion(totals.Sprints);
+        Teleports += (int)Portion(totals.Teleports);
+        if (played > 0) Zones[zone] = Zones.GetValueOrDefault(zone) + played;
+    }
+}
+
+internal sealed class ActivityDay(DateOnly date)
+{
+    public readonly long Start = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime().Ticks;
+    public readonly long End = date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime().Ticks;
+    public readonly RecapPeriod Total = new();
+    public readonly Dictionary<Guid, RecapPeriod> Sessions = [];
+
+    public void Include(Guid id, uint zone, bool duty, long start, ActivityTotals totals)
+    {
+        if (zone == 0 || start >= End) return;
+        start -= start % TimeSpan.TicksPerMillisecond;
+        var from = Math.Max(Start, start);
+        var to = Math.Min(End, start + totals.Play * TimeSpan.TicksPerMillisecond);
+        if (to < from || (to == from && start < Start)) return;
+        var offset = (from - start) / TimeSpan.TicksPerMillisecond;
+        if (!Sessions.TryGetValue(id, out var session)) Sessions[id] = session = new();
+        session.Add(zone, duty, totals, from, to, offset);
+        Total.Add(zone, duty, totals, from, to, offset);
+    }
+
+    public void AddDuty(long stamp, int clears, int commendations)
+    {
+        if (stamp < Start || stamp >= End) return;
+        Total.Clears += clears;
+        Total.Commendations += commendations;
+        foreach (var session in Sessions.Values)
+        {
+            if (stamp < session.Start || stamp > session.End) continue;
+            session.Clears += clears;
+            session.Commendations += commendations;
+            break;
+        }
+    }
+}
+
 internal sealed partial class ActivityStore
 {
+    public async Task<ActivityDay> ReadDay(Stay active, DateOnly date)
+    {
+        await FlushForRead().ConfigureAwait(false);
+        return await Task.Run(() =>
+        {
+            var day = new ActivityDay(date);
+            ReadSnapshot(active, null, day);
+            return day;
+        }).ConfigureAwait(false);
+    }
+
     public async Task<PersonalHistory> ReadHistory(Stay active)
+    {
+        await FlushForRead().ConfigureAwait(false);
+        var result = new PersonalHistory();
+        await Task.Run(() => ReadSnapshot(active, result, null)).ConfigureAwait(false);
+        return result;
+    }
+
+    private async Task FlushForRead()
     {
         // Finish queued segments before reading. The active segment comes from the snapshot below.
         if (!worker.IsCompleted)
@@ -109,10 +194,9 @@ internal sealed partial class ActivityStore
             await ready.Task.ConfigureAwait(false);
         }
         if (failure != null) throw new InvalidOperationException("Activity writer failed.", failure);
-        return await Task.Run(() => ReadSnapshot(active)).ConfigureAwait(false);
     }
 
-    private PersonalHistory ReadSnapshot(Stay active)
+    private void ReadSnapshot(Stay active, PersonalHistory? result, ActivityDay? day)
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -123,29 +207,43 @@ internal sealed partial class ActivityStore
         command.CommandText = """
             SELECT session, territory, world, job, in_duty, start_utc, counters FROM stays
             WHERE character=$name AND home=$home AND (session<>$session OR segment<$segment)
-            ORDER BY session=$session, session, segment
-            """;
+            """ + (day == null ? " ORDER BY session=$session, session, segment" : " AND start_utc<$end AND end_utc>=$start");
+        if (day != null)
+        {
+            command.Parameters.AddWithValue("$start", day.Start);
+            command.Parameters.AddWithValue("$end", day.End);
+        }
         command.Parameters.AddWithValue("$name", active.Character);
         command.Parameters.AddWithValue("$home", active.Home);
         command.Parameters.AddWithValue("$session", active.Session);
         command.Parameters.AddWithValue("$segment", active.Segment);
-        var result = new PersonalHistory();
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
             {
                 var session = reader.GetGuid(0);
-                result.Include(session, (uint)reader.GetInt64(1), (uint)reader.GetInt64(2), (uint)reader.GetInt64(3),
-                    active.Home, reader.GetBoolean(4), reader.GetInt64(5),
-                    JsonSerializer.Deserialize<ActivityTotals>(reader.GetString(6), Options));
+                var zone = (uint)reader.GetInt64(1);
+                var duty = reader.GetBoolean(4);
+                var start = reader.GetInt64(5);
+                var totals = JsonSerializer.Deserialize<ActivityTotals>(reader.GetString(6), Options);
+                day?.Include(session, zone, duty, start, totals);
+                result?.Include(session, zone, (uint)reader.GetInt64(2), (uint)reader.GetInt64(3),
+                    active.Home, duty, start, totals);
             }
         }
+        if (day != null)
+        {
+            if (!ReadOnly) day.Include(active.Session, active.Place.Territory, active.Place.InDuty, active.StartUtc, active.Totals);
+            command.CommandText = "SELECT duty_utc, received FROM commendations WHERE character=$name AND home=$home AND duty_utc>=$start AND duty_utc<$end";
+            using var rewards = command.ExecuteReader();
+            while (rewards.Read()) day.AddDuty(rewards.GetInt64(0), 0, rewards.GetInt32(1));
+        }
+        if (result == null) return;
         command.CommandText = "SELECT COALESCE(SUM(received),0) FROM commendations WHERE character=$name AND home=$home";
         result.Commendations = Convert.ToInt64(command.ExecuteScalar());
-        if (ReadOnly) return result;
+        if (ReadOnly) return;
         var place = active.Place;
         result.Include(active.Session, place.Territory, place.World, place.Job, active.Home,
             place.InDuty, active.StartUtc, active.Totals);
-        return result;
     }
 }
