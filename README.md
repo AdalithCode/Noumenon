@@ -46,7 +46,10 @@ Teleport and Return need a detected cast followed by a zone transition.
 Meals count when Well Fed appears or its timer increases. These estimates
 start with this update. Previous sessions don't have those counters.
 
-Open **Mounts & Minions** in Personal Statistics for usage by character.
+Open **Mounts & Minions** in Personal Statistics to see your most used
+companions. Sort by time, summons or last use. Mounts also have distance
+and flight time. Hover over a name for all its stats. Uncheck **Include
+Previous Sessions** to see just this session.
 Summons are estimates. Starting a session with a minion already out adds time
 without counting a new summon. Short changes between samples can be missed.
 Distance is approximate. Earlier sessions without these counters won't count.
