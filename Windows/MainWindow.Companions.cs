@@ -7,7 +7,7 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private static readonly string[] PetSort = ["Time", "Summons", "Last used", "Distance", "Flight time"];
+    private static readonly string[] PetSort = ["Time", "Summons", "Last Used", "Distance", "Flight Time"];
     private bool pastSessions = true;
     private int companionKind, companionSort;
     private static readonly string[] CompanionKinds = ["Mounts", "Minions"];
@@ -23,9 +23,9 @@ public partial class MainWindow
         if (GameData != null)
         {
             if (mount && GameData.GetExcelSheet<Mount>().TryGetRow(id, out var ride))
-                return companionNames[(id, mount)] = ride.Singular.ExtractText();
+                return companionNames[(id, mount)] = PersonalDisplayName(ride.Singular.ExtractText());
             if (!mount && GameData.GetExcelSheet<Companion>().TryGetRow(id, out var pet))
-                return companionNames[(id, mount)] = pet.Singular.ExtractText();
+                return companionNames[(id, mount)] = PersonalDisplayName(pet.Singular.ExtractText());
         }
         return $"#{id}";
     }
@@ -74,8 +74,8 @@ public partial class MainWindow
         var mount = companionKind == 0;
         if (ImGui.GetContentRegionAvail().X > 25 * em) ImGui.SameLine();
         ImGui.SetNextItemWidth(9 * em);
-        ImGui.Combo("Sort by", ref companionSort, PetSort, mount ? 5 : 3);
-        ImGui.Checkbox("Include previous sessions", ref pastSessions);
+        ImGui.Combo("Sort By", ref companionSort, PetSort, mount ? 5 : 3);
+        ImGui.Checkbox("Include Previous Sessions", ref pastSessions);
         CompanionHistory? history = null;
         if (pastSessions)
         {
@@ -106,11 +106,11 @@ public partial class MainWindow
             ImGui.TableSetupColumn(mount ? "Mount" : "Minion", ImGuiTableColumnFlags.WidthFixed, em * 13);
             ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed, em * 8);
             ImGui.TableSetupColumn("Summons", ImGuiTableColumnFlags.WidthFixed, em * 5);
-            ImGui.TableSetupColumn("Last used", ImGuiTableColumnFlags.WidthFixed, em * 7);
+            ImGui.TableSetupColumn("Last Used", ImGuiTableColumnFlags.WidthFixed, em * 7);
             if (mount)
             {
                 ImGui.TableSetupColumn("Distance", ImGuiTableColumnFlags.WidthFixed, em * 7);
-                ImGui.TableSetupColumn("Flight time", ImGuiTableColumnFlags.WidthFixed, em * 8);
+                ImGui.TableSetupColumn("Flight Time", ImGuiTableColumnFlags.WidthFixed, em * 8);
             }
             ImGui.TableSetupScrollFreeze(0, 1);
             ImGui.TableHeadersRow();

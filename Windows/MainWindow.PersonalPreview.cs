@@ -16,7 +16,7 @@ public partial class MainWindow
     private string inDuties = "", outsideDuties = "";
     private string[] personalValues = [];
     private static readonly string[] PersonalLabels =
-        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World visits"];
+        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World Visits"];
     private static readonly string[] PersonalTabs = ["Overview", "History", "Mounts & Minions", "Details"];
 
     private static string PersonalTime(long ms)
@@ -34,7 +34,7 @@ public partial class MainWindow
             DrawSectionHeading("Personal Statistics");
             ImGui.TextWrapped(config.AnonymousMode ? "Personal statistics are hidden in anonymous mode." :
                 "Personal tracking is off. Turn it on to see where you spend time, which jobs you play, and which mounts and minions you use. Your history stays on this computer.");
-            if (ImGui.Button("Open Privacy settings"))
+            if (ImGui.Button("Open Privacy Settings"))
             {
                 ClearSettingsSearch();
                 settingsCategory = "Privacy";
@@ -118,32 +118,32 @@ public partial class MainWindow
             personalCards = [new("Playtime", PersonalTime(t.Play), "Excludes loading screens."),
                 new("Active", PersonalTime(t.Play - t.Away)), new("AFK", PersonalTime(t.Away), "Estimated from inactivity and in-game AFK status."),
                 new("Loading", PersonalTime(t.Loading), "Time spent on loading screens.")];
-            personalHighlights = $"Top location   {zone ?? "—"}     ·     Top job   {job ?? "—"}";
-            inDuties = $"In duties   {PersonalTime(t.InDuty)}";
-            outsideDuties = $"Outside duties   {PersonalTime(t.Play - t.InDuty)}";
+            personalHighlights = $"Top Location   {(zone == null ? "—" : PersonalDisplayName(zone))}     ·     Top Job   {job ?? "—"}";
+            inDuties = $"In Duties   {PersonalTime(t.InDuty)}";
+            outsideDuties = $"Outside Duties   {PersonalTime(t.Play - t.InDuty)}";
             personalValues = [PersonalTime(t.Combat), PersonalTime(t.Queue), PersonalTime(t.Craft), PersonalTime(t.Gather),
                 PersonalTime(t.Fish), PersonalTime(t.Mounted), PersonalTime(t.Cutscene), PersonalTime(t.Visiting)];
             var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
             previewDetails = (history == null ? $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" :
                 $"{history.Sessions.Count:N0} sessions  ·  {Time(t.Play)} played  ·  {Time(t.Play - t.Away)} active  ·  {Time(t.Away)} AFK\n") +
-                $"In duties {Time(t.InDuty)}  ·  Outside duties {Time(t.Play - t.InDuty)}  ·  Visiting other worlds {Time(t.Visiting)}  ·  Job changes {t.JobChanges}\n" +
-                $"Inside housing {Time(t.HousingInterior)}\n" +
-                $"In combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
-                $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer bell {Time(t.Bell)}\n" +
-                $"While queued  ·  Combat {Time(t.QueueCombat)}  ·  Crafting {Time(t.QueueCraft)}  ·  Gathering {Time(t.QueueGather)}  ·  Fishing {Time(t.QueueFish)}\n" +
-                $"Mounted {Time(t.Mounted)}  ·  Flying {Time(t.Flying)}  ·  Outside duty deaths {t.Deaths}\n" +
+                $"In Duties {Time(t.InDuty)}  ·  Outside Duties {Time(t.Play - t.InDuty)}  ·  Visiting Other Worlds {Time(t.Visiting)}  ·  Job Changes {t.JobChanges}\n" +
+                $"Inside Housing {Time(t.HousingInterior)}\n" +
+                $"In Combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
+                $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer Bell {Time(t.Bell)}\n" +
+                $"While Queued  ·  Combat {Time(t.QueueCombat)}  ·  Crafting {Time(t.QueueCraft)}  ·  Gathering {Time(t.QueueGather)}  ·  Fishing {Time(t.QueueFish)}\n" +
+                $"Mounted {Time(t.Mounted)}  ·  Flying {Time(t.Flying)}  ·  Outside Duty Deaths {t.Deaths}\n" +
                 $"Experimental  ·  Jumps {t.Jumps}  ·  Mounts {t.Mounts}  ·  Sprints {t.Sprints}  ·  Commendations {history?.Commendations ?? clock.Commendations:N0}\n" +
                 $"Estimated  ·  Teleports {t.Teleports}  ·  Returns {t.Returns}  ·  Meals {t.Meals}\n" +
-                $"Approx. distance  ·  On foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y (flying {t.FlightDistance:N0}y)";
+                $"Approx. Distance  ·  On Foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y (flying {t.FlightDistance:N0}y)";
         }
         if (details)
         {
             ImGui.TextWrapped(previewDetails);
             if (history != null) return;
             if (config.TrackHousingWards && clock.CurrentPlace is { Ward: > 0 } place)
-                ImGui.TextUnformatted($"Current ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main division")}");
+                ImGui.TextUnformatted($"Current Ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main Division")}");
             if (Personal.Samples > 0)
-                ImGui.TextWrapped($"Sampling since load ({Personal.Samples:N0})  ·  {Personal.TotalMs / Personal.Samples:F4} ms avg  ·  {Personal.PeakMs:F3} ms peak  ·  {Personal.Allocated / Personal.Samples:N0} bytes/sample");
+                ImGui.TextWrapped($"Sampling Since Load ({Personal.Samples:N0})  ·  {Personal.TotalMs / Personal.Samples:F4} ms avg  ·  {Personal.PeakMs:F3} ms peak  ·  {Personal.Allocated / Personal.Samples:N0} bytes/sample");
             return;
         }
 

@@ -31,8 +31,8 @@ toward playtime, and timers like crafting and queueing can overlap.
 Open **History** in Personal Statistics for places, worlds, jobs, activity totals and playtime
 by local day or hour. Use **Refresh** to include your latest activity. Job
 changes in one zone don't split a visit. Pick **Locations** or **Worlds** to
-compare your share of playtime, then switch to **Full table** for visit counts
-and longest stays. A world visit lasts until you change worlds or end the
+compare your share of playtime, then switch to **Full Table** for visit counts
+and longest stays. Click **Other** in the chart or legend to jump to the grouped entries. A world visit lasts until you change worlds or end the
 session. Turning on residential wards in
 **Settings → Privacy** adds outdoor wards and subdivisions. No plots or room
 numbers are recorded.

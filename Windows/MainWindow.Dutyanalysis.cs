@@ -278,7 +278,10 @@ namespace Noumenon
             DrawTimeDistribution(rows, total);
         }
 
-        private void DrawTimeDistribution(List<TimeSlice> rows, TimeSpan total, string? category = null)
+        private static string TimeShareLabel(double share) =>
+            share is > 0 and < .001 ? "<0.1%" : share is > .999 and < 1 ? ">99.9%" : $"{share:0.#%}";
+
+        private bool DrawTimeDistribution(List<TimeSlice> rows, TimeSpan total, string? category = null)
         {
             uint Color(int i) => category == null ? DutyTypeColor(rows[i].Type) :
                 rows[i].Other ? ImGui.GetColorU32(ImGuiCol.TextDisabled) : ChartSeriesColor(i);
@@ -302,8 +305,18 @@ namespace Noumenon
             var onRing = ImGui.IsWindowHovered() && Math.Abs(mouse.Length() - radius) <= thickness / 2;
             var direction = MathF.Atan2(mouse.Y, mouse.X);
             if (direction < angle) direction += MathF.Tau;
-            void ShowTime(TimeSlice row) => ImGui.SetTooltip(
-                $"{row.Type}{(category == null ? "  ·  " + RunCount(row.Runs) : row.Hint)}\n{FormatMilestoneDuration(row.Time)} of {FormatMilestoneDuration(total)}  ({row.Time.TotalSeconds / total.TotalSeconds:0.#%})");
+            var expandOther = false;
+            void ShowTime(TimeSlice row)
+            {
+                var hint = category == null ? "  ·  " + RunCount(row.Runs) : row.Hint;
+                if (row.Other)
+                {
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) expandOther = true;
+                    hint = "\nClick to see the full breakdown.";
+                }
+                ImGui.SetTooltip($"{row.Type}{hint}\n{FormatMilestoneDuration(row.Time)} of {FormatMilestoneDuration(total)}  ({TimeShareLabel(row.Time.TotalSeconds / total.TotalSeconds)})");
+            }
             for (var i = 0; i < rows.Count; i++)
             {
                 var arc = MathF.Tau * (float)(rows[i].Time.TotalSeconds / total.TotalSeconds);
@@ -321,7 +334,7 @@ namespace Noumenon
             draw.AddText(center - ImGui.CalcTextSize(duration) / 2, ImGui.GetColorU32(ImGuiCol.Text), duration);
             ImGui.Dummy(new Vector2(diameter));
             if (beside) ImGui.SameLine(0, line);
-            if (!BeginStyledTable(category == null ? "TimeInvestment" : "PersonalDistribution", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+            if (!BeginStyledTable(category == null ? "TimeInvestment" : "PersonalDistribution", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return expandOther;
             try
             {
                 ImGui.TableSetupColumn(category ?? "Duty type", ImGuiTableColumnFlags.WidthStretch);
@@ -334,15 +347,23 @@ namespace Noumenon
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
                     ChartMarker(Color(i));
-                    ImGui.TextWrapped(row.Type);
+                    if (row.Other)
+                    {
+                        ImGui.PushStyleColor(ImGuiCol.Text, WindowAppearance.Accent);
+                        if (ImGui.Selectable(row.Type + "  >", false, ImGuiSelectableFlags.SpanAllColumns))
+                            expandOther = true;
+                        ImGui.PopStyleColor();
+                    }
+                    else ImGui.TextWrapped(row.Type);
                     if (ImGui.IsItemHovered()) ShowTime(row);
                     ImGui.TableNextColumn();
                     ImGui.TextUnformatted(FormatMilestoneDuration(row.Time));
                     ImGui.TableNextColumn();
-                    ImGui.TextUnformatted($"{row.Time.TotalSeconds / total.TotalSeconds:0.#%}");
+                    ImGui.TextUnformatted(TimeShareLabel(row.Time.TotalSeconds / total.TotalSeconds));
                 }
             }
             finally { EndStyledTable(); }
+            return expandOther;
         }
 
         private sealed record ActivityYear(int Year, int Clears, Dictionary<DateTime, int> Days);
