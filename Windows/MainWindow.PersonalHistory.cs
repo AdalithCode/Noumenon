@@ -15,6 +15,7 @@ public partial class MainWindow
     private string personalAsOf = "";
     private long snapshotStarted, lastSnapshotDraw;
     private sealed record PersonalRow(string Label, string Value, string Visits = "", string Longest = "", long Milliseconds = 0);
+    private (long Start, long Duration)[] sessionTimes = [];
     private PersonalRow[] personalRows = [];
     private bool showPlaceTable;
     private int? placeScrollRow;
@@ -67,6 +68,10 @@ public partial class MainWindow
         var t = history.Total;
         var sessions = history.Sessions.Count;
         personalSummary = $"{Played(t.Play)} played  ·  {sessions:N0} {(sessions == 1 ? "session" : "sessions")}  ·  {Played(t.Play / Math.Max(1, sessions))} average  ·  {Played(history.Sessions.Values.DefaultIfEmpty().Max())} longest";
+        sessionTimes = personalView == 10
+            ? history.SessionStarts.OrderByDescending(p => p.Value)
+                .Select(p => (p.Value, history.Sessions[p.Key])).ToArray()
+            : [];
         personalRows = personalView switch
         {
             0 => history.Zones.OrderByDescending(p => p.Value).Select(p => new PersonalRow(Zone(p.Key),
@@ -100,9 +105,7 @@ public partial class MainWindow
             9 => history.Zones.GroupBy(p => AreaType(p.Key))
                 .Select(g => (g.Key, Time: g.Sum(p => p.Value))).OrderByDescending(p => p.Time)
                 .Select(p => new PersonalRow(p.Key, Played(p.Time), Milliseconds: p.Time)).ToArray(),
-            10 => history.Sessions.OrderByDescending(p => history.SessionStarts[p.Key])
-                .Select(p => new PersonalRow(new DateTime(history.SessionStarts[p.Key], DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy · h:mm tt"),
-                    Played(p.Value))).ToArray(),
+            10 => new PersonalRow[sessionTimes.Length],
             _ => history.Wards.OrderByDescending(p => p.Value).Select(p =>
                 new PersonalRow($"{WorldName(p.Key.World)} · {Zone(p.Key.Territory)} · Ward {p.Key.Number} {(p.Key.Division == 2 ? "(Subdivision)" : "")}",
                     Played(p.Value), Milliseconds: p.Value)).ToArray()
@@ -231,7 +234,9 @@ public partial class MainWindow
                 while (clipper.Step())
                     for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
                     {
-                        var row = personalRows[i];
+                        var row = personalRows[i] ??= new PersonalRow(
+                            new DateTime(sessionTimes[i].Start, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy · h:mm tt"),
+                            Played(sessionTimes[i].Duration));
                         ImGui.TableNextRow();
                         ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Label);
                         if (ImGui.IsItemHovered()) ImGui.SetTooltip(row.Label);

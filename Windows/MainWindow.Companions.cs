@@ -13,6 +13,8 @@ public partial class MainWindow
     private int companionKind, companionSort;
     private (ActivityClock Clock, long Time, int Kind, int Sort, bool History)? companionKey;
     private sealed record CompanionRow(string Name, uint Icon, string Rank, string[] Values, string Leader, string Tooltip);
+    private (uint Id, CompanionUsage Usage)[] previousRanking = [];
+    private DateTime rankingDay;
     private string companionSummary = "";
     private CompanionRow[] companionRows = [];
 
@@ -51,6 +53,9 @@ public partial class MainWindow
         companionSummary = $"{all.Count:N0} {kind}{(all.Count == 1 ? "" : "s")}  ·  {PersonalTime(all.Values.Sum(u => u.Milliseconds))} total  ·  {all.Values.Sum(u => (long)u.Summons):N0} summons";
         if (mount) companionSummary += $"  ·  {all.Values.Sum(u => u.Distance):N0}y traveled";
         var today = DateTime.Today;
+        if (previousRanking.Length != all.Count || rankingDay != today)
+            previousRanking = new (uint, CompanionUsage)[all.Count];
+        rankingDay = today;
         return all.OrderByDescending(pair => companionSort switch
         {
             1 => pair.Value.Summons,
@@ -61,6 +66,13 @@ public partial class MainWindow
         }).ThenByDescending(pair => pair.Value.Milliseconds).ThenBy(pair => pair.Key).Select((pair, index) =>
         {
             var use = pair.Value;
+            var previousRow = previousRanking[index];
+            var old = previousRow.Usage;
+            if (previousRow.Id == pair.Key && index < companionRows.Length &&
+                old.Milliseconds == use.Milliseconds && old.Summons == use.Summons &&
+                old.Distance == use.Distance && old.FlyingMs == use.FlyingMs && old.LastSeenUtc == use.LastSeenUtc)
+                return companionRows[index];
+            previousRanking[index] = (pair.Key, use);
             var seen = new DateTime(use.LastSeenUtc, DateTimeKind.Utc).ToLocalTime();
             var days = (today - seen.Date).Days;
             var last = use.LastSeenUtc == 0 ? "—" : days <= 0 ? "Today" : days == 1 ? "Yesterday" : seen.ToString("MMM d, yyyy");
@@ -107,8 +119,9 @@ public partial class MainWindow
         var key = (clock, clock.Total.Play, companionKind, companionSort, includePast);
         var reset = companionKey is not { } old || old.Clock != clock || old.Kind != companionKind ||
                     old.Sort != companionSort || old.History != includePast;
-        if (companionKey != key)
+        if (companionKey != key || rankingDay != DateTime.Today)
         {
+            if (reset) previousRanking = [];
             companionRows = CompanionRows(mount ? history?.Mounts : history?.Minions,
                 mount ? clock.Total.MountUsage : clock.Total.MinionUsage, mount);
             companionKey = key;
