@@ -3,6 +3,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Noumenon.DutyTracking;
 using Noumenon.Storage;
+using Lumina.Excel.Sheets;
 
 namespace Noumenon;
 
@@ -48,6 +49,7 @@ public partial class MainWindow
                 (ms > 0 ? Played(ms) : "No recorded time");
             if (week.HasValue)
                 tip += $"\n{date.AddDays(-6).ToString("MMM d", format)} – {date.ToString("MMM d", format)}   {Played(week.Value)}";
+            if (ms > 0) tip += "\nClick for Daily Recap";
             days[i] = new((i + 1).ToString(format), duration, compact, tip, ms, week);
         }
         var summary = played == 0 ? "No playtime recorded this month." :
@@ -95,11 +97,11 @@ public partial class MainWindow
         DrawSectionHeading(playMonth.Title);
         ImGui.TextWrapped(playMonth.Summary);
         ImGui.Spacing();
-        DrawPlayDays(playMonth, today);
+        DrawPlayDays(playMonth, today, clock);
         DrawPlayTrend(playMonth);
     }
 
-    private void DrawPlayDays(PlayMonth month, DateOnly today)
+    private void DrawPlayDays(PlayMonth month, DateOnly today, ActivityClock clock)
     {
         var line = ImGui.GetTextLineHeight();
         var offset = ((int)month.Start.DayOfWeek + 6) % 7;
@@ -138,9 +140,147 @@ public partial class MainWindow
             var width = ImGui.CalcTextSize(label).X;
             if (width > 0 && width <= step - 5)
                 draw.AddText(new(max.X - width - 2, max.Y - line - 1), ink, label);
-            if (hover && date <= today) ImGui.SetTooltip(day.Tooltip);
+            if (hover && date <= today)
+            {
+                ImGui.SetTooltip(day.Tooltip);
+                if (day.Time == 0) continue;
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) OpenDailyRecap(clock, date);
+            }
         }
         ImGui.Dummy(new(available.X, line + 3 + rows * height));
+    }
+
+    private bool showDailyRecap, focusDailyRecap;
+    private ActivityClock? recapClock;
+    private DateOnly recapDate;
+    private Task<ActivityDay>? recapQuery;
+    private RecapPeriod[] recapPeriods = [];
+    private string[] recapLabels = [];
+    private int recapIndex;
+    private bool recapHasWorld;
+    private DashboardCard[] recapCards = [];
+    private string[] recapPlaces = [], recapDurations = [], recapCounts = [];
+    private static readonly string[] RecapActions = ["AFK", "Combat", "Queued", "Jumps", "Sprints", "Teleports", "Commendations"];
+
+    private void OpenDailyRecap(ActivityClock clock, DateOnly date)
+    {
+        recapClock = clock;
+        recapDate = date;
+        recapQuery = clock.ReadDay(date);
+        recapPeriods = [];
+        showDailyRecap = focusDailyRecap = true;
+    }
+
+    private void PrepareDailyRecap(ActivityDay day, ActivityClock clock)
+    {
+        var world = GameData != null && GameData.GetExcelSheet<World>().TryGetRow(clock.HomeWorld, out var home)
+            ? home.Name.ExtractText() : null;
+        recapHasWorld = !string.IsNullOrWhiteSpace(world);
+        if (recapHasWorld)
+            foreach (var duty in config.History.Records)
+                if (duty.Completed && duty.RecorderName == clock.CharacterName && duty.RecorderWorld == world)
+                    day.AddDuty(duty.Timestamp.ToUniversalTime().Ticks, 1, 0);
+
+        recapPeriods = [day.Total, .. day.Sessions.Values.Where(s => s.Play > 0).OrderBy(s => s.Start)];
+        var count = recapPeriods.Length - 1;
+        recapLabels = new string[count + 1];
+        recapLabels[0] = $"Full Day  ·  {count} {(count == 1 ? "session" : "sessions")}";
+        for (var i = 1; i <= count; i++)
+        {
+            var session = recapPeriods[i];
+            var start = new DateTime(session.Start, DateTimeKind.Utc).ToLocalTime();
+            var end = new DateTime(session.End, DateTimeKind.Utc).ToLocalTime();
+            var until = session.End == day.End ? "Midnight" : end.ToString("h:mm tt");
+            recapLabels[i] = $"{i}.  {start:h:mm tt} - {until}  ·  {PersonalTime(session.Play)}";
+        }
+        SelectRecapPeriod(0);
+    }
+
+    private void SelectRecapPeriod(int index)
+    {
+        recapIndex = index;
+        var period = recapPeriods[index];
+        recapCards = [
+            new("Playtime", PersonalTime(period.Play), "Excludes loading screens."),
+            new("Active", PersonalTime(period.Play - period.Away)),
+            new("In Duties", PersonalTime(period.InDuty)),
+            new("Clears", recapHasWorld ? $"{period.Clears:N0}" : "N/A", "Completed records for this character, by duty start time.")
+        ];
+        recapCounts = [Played(period.Away), Played(period.Combat), Played(period.Queue), $"{period.Jumps:N0}",
+            $"{period.Sprints:N0}", $"{period.Teleports:N0}", $"{period.Commendations:N0}"];
+        var places = period.Zones.OrderByDescending(p => p.Value).Take(7).ToArray();
+        recapPlaces = places.Select(p =>
+        {
+            var name = GameData != null && GameData.GetExcelSheet<TerritoryType>().TryGetRow(p.Key, out var area)
+                ? area.PlaceName.ValueNullable?.Name.ExtractText() : null;
+            return string.IsNullOrWhiteSpace(name) ? $"Zone {p.Key}" : PersonalDisplayName(name);
+        }).ToArray();
+        recapDurations = places.Select(p => Played(p.Value)).ToArray();
+    }
+
+    private void DrawDailyRecap()
+    {
+        if (!showDailyRecap) return;
+        if (config.AnonymousMode || recapClock == null || recapQuery == null ||
+            recapClock != (config.TrackPersonalActivity ? Personal?.Clock : Personal?.SavedClock()))
+        {
+            showDailyRecap = false;
+            return;
+        }
+        var em = ImGui.GetFontSize();
+        ImGui.SetNextWindowSize(Vector2.Min(new(52 * em, 28 * em), ImGui.GetMainViewport().WorkSize * .95f), ImGuiCond.FirstUseEver);
+        if (focusDailyRecap)
+        {
+            ImGui.SetNextWindowFocus();
+            focusDailyRecap = false;
+        }
+        var visible = ImGui.Begin("Daily Recap###NoumenonDailyRecap", ref showDailyRecap, ImGuiWindowFlags.NoCollapse);
+        try
+        {
+            if (!visible) return;
+            DrawSectionHeading(recapDate.ToString("dddd, MMMM d, yyyy"));
+            if (!recapQuery.IsCompleted) { ImGui.TextDisabled("Reading activity…"); return; }
+            if (!recapQuery.IsCompletedSuccessfully)
+            {
+                ImGui.TextWrapped("Couldn't load this day.");
+                if (ImGui.Button("Retry")) OpenDailyRecap(recapClock, recapDate);
+                return;
+            }
+            if (recapPeriods.Length == 0) PrepareDailyRecap(recapQuery.Result, recapClock);
+            if (recapPeriods.Length == 1) { ImGui.TextWrapped("No saved playtime for this day."); return; }
+            var selected = recapIndex;
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.Combo("##RecapSession", ref selected, recapLabels, recapLabels.Length)) SelectRecapPeriod(selected);
+            var narrow = ImGui.GetContentRegionAvail().X < 43 * em;
+            ImGui.Spacing();
+            DrawDashboardCards("RecapStats", recapCards, ImGui.GetContentRegionAvail().X < 48 * em);
+            ImGui.Spacing();
+            if (!narrow && ImGui.BeginTable("RecapPanels", 3, ImGuiTableFlags.SizingStretchSame))
+            {
+                try
+                {
+                    ImGui.TableSetupColumn("Activity", ImGuiTableColumnFlags.WidthStretch);
+                    ImGui.TableSetupColumn("##Gap", ImGuiTableColumnFlags.WidthFixed, 1.3f * em);
+                    ImGui.TableSetupColumn("Locations", ImGuiTableColumnFlags.WidthStretch);
+                    ImGui.TableNextRow();
+                    ImGui.TableSetColumnIndex(0);
+                    DrawCounterList("Activity", RecapActions, recapCounts);
+                    ImGui.TableSetColumnIndex(2);
+                    DrawCounterList("Top Locations", recapPlaces, recapDurations);
+                }
+                finally { ImGui.EndTable(); }
+            }
+            else
+            {
+                DrawCounterList("Activity", RecapActions, recapCounts);
+                DrawCounterList("Top Locations", recapPlaces, recapDurations);
+            }
+            ImGui.Spacing();
+            ImGui.TextWrapped("Clears and commendations use duty start times.");
+            if (recapPeriods[recapIndex].Estimated) ImGui.TextWrapped("Some activity is estimated because a stay crossed midnight.");
+        }
+        finally { ImGui.End(); }
     }
 
     private static void DrawPlayTrend(PlayMonth month)

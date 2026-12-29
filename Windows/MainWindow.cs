@@ -189,7 +189,7 @@ namespace Noumenon
                 noteRecord = null;
                 showNoteWindow = false;
             }
-            if (detachedIdentity == null && !showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null)
+            if (detachedIdentity == null && !showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null && !showDailyRecap)
                 return;
             var colorCount = WindowAppearance.Push(config);
             try
@@ -201,6 +201,7 @@ namespace Noumenon
                         player.Name == historyPlayerName && player.World == historyPlayerWorld);
                     DrawPlayerHistory(selected);
                 }
+                DrawDailyRecap();
                 DrawPreviousPartyWindow();
                 DrawDetailWindow();
                 DrawNoteWindow();

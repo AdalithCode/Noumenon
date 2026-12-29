@@ -31,7 +31,11 @@ toward playtime, and timers like crafting and queueing can overlap.
 **Calendar** shows recorded playtime by local day, including AFK time and
 excluding loading screens. Hover over a date for the exact time. The line
 below adds up each day and the six days before it, even across months.
-Blank days have no recorded time.
+Blank days have no recorded time. Click a day with playtime to open **Daily Recap**.
+Choose a session from the dropdown or leave it on Full Day. Clears and
+commendations count toward the day the duty started. When one stay crosses
+midnight, Noumenon splits playtime at midnight and estimates actions and
+activity times in proportion to the time spent on each day.
 
 **Counters** shows jumps, sprints, teleports, commendations and other actions
 for your character. Switch between lifetime totals and the current session.
