@@ -47,24 +47,36 @@ internal sealed class ActivityTracker : IDisposable
         return place;
     }
     private IdleDetector idle;
-    private bool timerFailed;
+    private bool inputFailed;
+    private bool? inputSinceSample;
     public long? InactiveMs => idle.Available ? idle.InactiveMs : null;
 
-    private unsafe float ReadInputTimer()
+    // Latch brief input between one-second samples. No keys or text are saved.
+    private unsafe bool? ReadGameInput()
     {
-        if (timerFailed) return float.NaN;
+        if (inputFailed) return null;
         try
         {
-            var timers = FFXIVClientStructs.FFXIV.Client.UI.Misc.InputTimerModule.Instance();
-            return timers == null ? float.NaN : timers->InputTimer;
+            var input = FFXIVClientStructs.FFXIV.Client.UI.UIInputData.Instance();
+            if (input == null) return null;
+            ref var mouse = ref input->CursorInputs;
+            if (mouse.IsGameWindowFocused && (input->KeyboardInputsChanged ||
+                mouse.DeltaX != 0 || mouse.DeltaY != 0 || mouse.MouseWheel != 0 ||
+                mouse.MouseButtonPressedFlags != 0 || mouse.MouseButtonReleasedFlags != 0))
+                return true;
+            ref var pad = ref input->GamepadInputs;
+            return input->GamepadInputsButtonsChanged || input->GamepadInputs2ButtonsChanged ||
+                pad.LeftStickX is < -20 or > 20 || pad.LeftStickY is < -20 or > 20 ||
+                pad.RightStickX is < -20 or > 20 || pad.RightStickY is < -20 or > 20;
         }
         catch (Exception ex)
         {
-            timerFailed = true;
-            log.Warning(ex, "Input timer unavailable. Using the game's AFK status.");
-            return float.NaN;
+            inputFailed = true;
+            log.Warning(ex, "Game input unavailable. Using the game's AFK status.");
+            return null;
         }
     }
+
     public ActivityClock? Clock { get; private set; }
     public int Samples { get; private set; }
     public double TotalMs { get; private set; }
@@ -120,6 +132,7 @@ internal sealed class ActivityTracker : IDisposable
         name = null;
         jumping = false;
         idle = default;
+        inputSinceSample = null;
         rewards.Reset();
         old?.Finish(reason);
     }
@@ -224,7 +237,10 @@ internal sealed class ActivityTracker : IDisposable
                 return;
             }
             var now = Environment.TickCount64;
+            if (Clock != null && inputSinceSample != true) inputSinceSample = ReadGameInput();
             if (now < next) return;
+            var input = inputSinceSample;
+            inputSinceSample = null;
             next = now + 1000;
             var utc = DateTime.UtcNow.Ticks;
             if (!client.IsLoggedIn)
@@ -286,7 +302,7 @@ internal sealed class ActivityTracker : IDisposable
                 _ => 0
             } : 0;
             var cutscene = flags[ConditionFlag.WatchingCutscene] || flags[ConditionFlag.WatchingCutscene78];
-            var away = idle.Sample(now, ReadInputTimer(), player.IsAwayFromKeyboard, cutscene);
+            var away = idle.Sample(now, input ?? ReadGameInput(), player.IsAwayFromKeyboard, cutscene, local.Position);
             var state = new ActivityState(away, flags[ConditionFlag.InCombat],
                 flags[ConditionFlag.Crafting], flags[ConditionFlag.Gathering], flags[ConditionFlag.Fishing],
                 flags[ConditionFlag.Mounted], flags[ConditionFlag.InFlight], duties.WaitingInQueue,

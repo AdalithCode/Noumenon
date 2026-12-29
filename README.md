@@ -24,7 +24,9 @@ totals or **This Session** for live numbers. A reload starts a new session and
 keeps the old ones. Turning off tracking leaves saved stats available for your current character. See **History → Sessions** for dates and playtime.
 
 Noumenon counts you as AFK when the game marks you away or after
-five minutes without detected input. The first five minutes stay active.
+ten minutes without detected game input or character movement. The first
+ten minutes stay active. This works independently of the game's automatic
+Away timer. Noumenon only checks whether you interacted with the game.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 

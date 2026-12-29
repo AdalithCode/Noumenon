@@ -46,7 +46,7 @@ public partial class MainWindow
             detailCommendations = commendations;
             detailSummary = history != null
                 ? $"{history.Sessions.Count:N0} recorded {(history.Sessions.Count == 1 ? "session" : "sessions")}"
-                : Personal?.InactiveMs is long ms ? $"No input for {Played(ms)}  ·  AFK after 5 minutes or when marked AFK in game" : "Using game AFK status only";
+                : Personal?.InactiveMs is long ms ? $"Inactive for {Played(ms)}  ·  AFK after 10 minutes or when marked AFK in game" : "Using game AFK status only";
             detailValues =
             [
                 [Played(t.Play), Played(t.Play - t.Away), Played(t.Away), Played(t.InDuty), Played(t.Play - t.InDuty),

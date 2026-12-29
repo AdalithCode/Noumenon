@@ -3,20 +3,20 @@ namespace Noumenon.DutyTracking;
 internal struct IdleDetector
 {
     private long previous;
-    private float lastInputTimer;
+    private System.Numerics.Vector3 position;
     public long InactiveMs { get; private set; }
     public bool Available { get; private set; }
 
-    public bool Sample(long now, float timer, bool gameAfk, bool cutscene)
+    public bool Sample(long now, bool? input, bool gameAfk, bool cutscene, System.Numerics.Vector3 current)
     {
-        // Measure elapsed time ourselves. Only use the game timer to detect resets.
         var gap = now - previous;
-        var valid = float.IsFinite(timer) && timer >= 0 && !cutscene;
-        InactiveMs = valid && Available && gap is > 0 and <= 2500 && timer > lastInputTimer
+        var valid = input.HasValue && !cutscene;
+        var moved = System.Numerics.Vector3.DistanceSquared(position, current) > .01f;
+        InactiveMs = valid && Available && gap is > 0 and <= 2500 && input == false && !moved
             ? InactiveMs + gap : 0;
         Available = valid;
         previous = now;
-        lastInputTimer = timer;
-        return gameAfk || InactiveMs >= 300_000;
+        position = current;
+        return gameAfk || InactiveMs >= 600_000;
     }
 }
