@@ -14,8 +14,13 @@ public partial class MainWindow
     private string personalSummary = "";
     private string personalAsOf = "";
     private long snapshotStarted, lastSnapshotDraw;
-    private sealed record PersonalRow(string Label, string Value, string Visits = "", string Longest = "");
+    private sealed record PersonalRow(string Label, string Value, string Visits = "", string Longest = "", long Milliseconds = 0);
     private PersonalRow[] personalRows = [];
+    private bool showPlaceTable;
+    private readonly List<TimeSlice> placeShares = [];
+    private TimeSpan placeTotal;
+    private string placeSummary = "";
+    private bool IsPlaceView => personalView is 0 or 1 or 2 or 9 or 11;
 
     private static string Played(long ms) => FormatMilestoneDuration(TimeSpan.FromMilliseconds(ms));
 
@@ -45,11 +50,12 @@ public partial class MainWindow
         personalRows = personalView switch
         {
             0 => history.Zones.OrderByDescending(p => p.Value).Select(p => new PersonalRow(Zone(p.Key),
-                Played(p.Value), history.Visits[p.Key].ToString("N0"), Played(history.LongestStay[p.Key]))).ToArray(),
-            1 => history.Worlds.OrderByDescending(p => p.Value).Select(p => new PersonalRow(WorldName(p.Key), Played(p.Value))).ToArray(),
+                Played(p.Value), history.Visits[p.Key].ToString("N0"), Played(history.LongestStay[p.Key]), p.Value)).ToArray(),
+            1 => history.Worlds.OrderByDescending(p => p.Value).Select(p => new PersonalRow(WorldName(p.Key), Played(p.Value),
+                history.WorldVisits[p.Key].ToString("N0"), Played(history.LongestWorldStay[p.Key]), p.Value)).ToArray(),
             2 => history.Worlds.GroupBy(p => worldDatacenters.GetValueOrDefault(WorldName(p.Key), "Unknown"))
                 .Select(g => (g.Key, Time: g.Sum(p => p.Value))).OrderByDescending(p => p.Time)
-                .Select(p => new PersonalRow(p.Key, Played(p.Time))).ToArray(),
+                .Select(p => new PersonalRow(p.Key, Played(p.Time), Milliseconds: p.Time)).ToArray(),
             3 => history.Jobs.OrderByDescending(p => p.Value).Select(p => new PersonalRow(Job(p.Key), Played(p.Value))).ToArray(),
             4 => history.Days.OrderByDescending(p => p.Key).Select(p => new PersonalRow($"{p.Key:MMM d, yyyy}", Played(p.Value))).ToArray(),
             5 => Enumerable.Range(1, 7).Select(i => (DayOfWeek)(i % 7)).Select(day =>
@@ -73,15 +79,52 @@ public partial class MainWindow
             ],
             9 => history.Zones.GroupBy(p => AreaType(p.Key))
                 .Select(g => (g.Key, Time: g.Sum(p => p.Value))).OrderByDescending(p => p.Time)
-                .Select(p => new PersonalRow(p.Key, Played(p.Time))).ToArray(),
+                .Select(p => new PersonalRow(p.Key, Played(p.Time), Milliseconds: p.Time)).ToArray(),
             10 => history.Sessions.OrderByDescending(p => history.SessionStarts[p.Key])
                 .Select(p => new PersonalRow(new DateTime(history.SessionStarts[p.Key], DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy · h:mm tt"),
                     Played(p.Value))).ToArray(),
             _ => history.Wards.OrderByDescending(p => p.Value).Select(p =>
                 new PersonalRow($"{WorldName(p.Key.World)} · {Zone(p.Key.Territory)} · Ward {p.Key.Number} {(p.Key.Division == 2 ? "(subdivision)" : "")}",
-                    Played(p.Value))).ToArray()
+                    Played(p.Value), Milliseconds: p.Value)).ToArray()
         };
+        if (IsPlaceView) BuildPlaceShares(history, personalView == 1 ? WorldName : Zone);
         renderedPersonalView = personalView;
+    }
+
+    private void BuildPlaceShares(PersonalHistory history, Func<uint, string> name)
+    {
+        placeShares.Clear();
+        placeTotal = TimeSpan.FromMilliseconds(personalRows.Sum(row => row.Milliseconds));
+        var visible = personalRows.Length > 6 ? 5 : personalRows.Length;
+        for (var i = 0; i < visible; i++)
+        {
+            var row = personalRows[i];
+            var hint = row.Visits.Length == 0 ? null : $"\nVisits  {row.Visits}  ·  Longest stay  {row.Longest}";
+            placeShares.Add(new(row.Label, TimeSpan.FromMilliseconds(row.Milliseconds), Hint: hint));
+        }
+        if (personalRows.Length > visible)
+        {
+            var other = personalRows.Skip(visible).Sum(row => row.Milliseconds);
+            placeShares.Add(new($"Other ({personalRows.Length - visible:N0})", TimeSpan.FromMilliseconds(other), Other: true));
+        }
+        placeSummary = personalView switch
+        {
+            0 or 1 when personalRows.Length > 0 => VisitSummary(),
+            2 => $"{personalRows.Length:N0} datacenters  ·  {Played(history.Total.Visiting)} away from your home world",
+            11 => $"{Played((long)placeTotal.TotalMilliseconds)} in recorded outdoor wards",
+            _ => "Share of recorded playtime"
+        };
+
+        string VisitSummary()
+        {
+            var visits = personalView == 0 ? history.Visits : history.WorldVisits;
+            var stays = personalView == 0 ? history.LongestStay : history.LongestWorldStay;
+            var most = visits.MaxBy(p => p.Value);
+            var longest = stays.MaxBy(p => p.Value);
+            var tied = visits.Count(p => p.Value == most.Value);
+            var leader = tied == 1 ? $"{name(most.Key)} ({most.Value:N0})" : $"{tied:N0} tied at {most.Value:N0}";
+            return $"Most visits  {leader}  ·  Longest stay  {name(longest.Key)} ({Played(longest.Value)})";
+        }
     }
 
     private void DrawPersonalHistory(ActivityClock clock)
@@ -91,6 +134,19 @@ public partial class MainWindow
         ImGui.Combo("##PersonalHistoryView", ref personalView, PersonalViews, PersonalViews.Length - (config.TrackHousingWards ? 0 : 1));
         if (DrawLifetimeSnapshot(clock) is not { } history) return;
         if (personalView != renderedPersonalView) BuildPersonalRows(history);
+        if (IsPlaceView && placeShares.Count > 0)
+        {
+            if (ImGui.RadioButton("Time share", !showPlaceTable)) showPlaceTable = false;
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Full table", showPlaceTable)) showPlaceTable = true;
+            if (!showPlaceTable)
+            {
+                ImGui.TextWrapped(placeSummary);
+                ImGui.Spacing();
+                DrawTimeDistribution(placeShares, placeTotal, PersonalViews[personalView]);
+                return;
+            }
+        }
         DrawHistoryTable();
     }
 
@@ -120,15 +176,17 @@ public partial class MainWindow
         if (personalView == 7) ImGui.TextWrapped("Activities can overlap.");
         if (personalView == 8) ImGui.TextWrapped("Action counts and distances are estimates.");
         if (personalRows.Length == 0) { ImGui.TextDisabled("No time recorded yet."); return; }
-        var zones = personalView == 0;
-        if (!ImGui.BeginTable("PersonalHistory" + personalView, zones ? 4 : 2,
+        var showVisits = personalView is 0 or 1;
+        var id = "PersonalHistory" + personalView;
+        if (!ImGui.BeginTable(id, showVisits ? 4 : 2,
             ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable,
-            new System.Numerics.Vector2(0, Math.Min(12, personalRows.Length + 1) * ImGui.GetFrameHeight() + 15))) return;
+            new System.Numerics.Vector2(0, FittedTableHeight(id, Math.Min(12, personalRows.Length),
+                maxHeight: ImGui.GetContentRegionAvail().Y, verticalPadding: ImGui.GetStyle().CellPadding.Y)))) return;
         try
         {
             ImGui.TableSetupColumn(PersonalViews[personalView]);
             ImGui.TableSetupColumn(personalView == 8 ? "Total" : "Time");
-            if (zones) { ImGui.TableSetupColumn("Visits"); ImGui.TableSetupColumn("Longest stay"); }
+            if (showVisits) { ImGui.TableSetupColumn("Visits"); ImGui.TableSetupColumn("Longest stay"); }
             ImGui.TableSetupScrollFreeze(0, 1);
             ImGui.TableHeadersRow();
             var clipper = ImGui.ImGuiListClipper();
@@ -143,7 +201,7 @@ public partial class MainWindow
                         ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Label);
                         if (ImGui.IsItemHovered()) ImGui.SetTooltip(row.Label);
                         ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Value);
-                        if (!zones) continue;
+                        if (!showVisits) continue;
                         ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Visits);
                         ImGui.TableNextColumn(); ImGui.TextUnformatted(row.Longest);
                     }

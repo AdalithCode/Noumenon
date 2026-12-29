@@ -9,6 +9,8 @@ internal sealed class PersonalHistory
     public readonly Dictionary<uint, long> Zones = [], Worlds = [], Jobs = [];
     public readonly Dictionary<uint, int> Visits = [];
     public readonly Dictionary<uint, long> LongestStay = [];
+    public readonly Dictionary<uint, int> WorldVisits = [];
+    public readonly Dictionary<uint, long> LongestWorldStay = [];
     public readonly Dictionary<ResidentialWard, long> Wards = [];
     public readonly Dictionary<DateOnly, long> Days = [];
     public readonly Dictionary<DayOfWeek, long> Weekdays = [];
@@ -18,7 +20,7 @@ internal sealed class PersonalHistory
     public long Commendations;
     public ActivityTotals Total;
     private (Guid Session, uint Territory, uint World) previous;
-    private long visitTime;
+    private long visitTime, worldVisitTime;
 
     private static void Add<T>(Dictionary<T, long> counts, T key, long ms) where T : notnull =>
         counts[key] = counts.GetValueOrDefault(key) + ms;
@@ -64,6 +66,13 @@ internal sealed class PersonalHistory
         Add(Worlds, world, ms);
         Add(Jobs, job, ms);
         if (t.Ward > 0) Add(Wards, new(world, zone, t.Ward, t.Division), ms);
+        if (previous.Session != session || previous.World != world)
+        {
+            WorldVisits[world] = WorldVisits.GetValueOrDefault(world) + 1;
+            worldVisitTime = 0;
+        }
+        worldVisitTime += ms;
+        LongestWorldStay[world] = Math.Max(LongestWorldStay.GetValueOrDefault(world), worldVisitTime);
         if (previous != (session, zone, world))
         {
             Visits[zone] = Visits.GetValueOrDefault(zone) + 1;

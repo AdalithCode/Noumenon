@@ -44,7 +44,7 @@ namespace Noumenon
             public List<DutyRecord> FullRuns { get; init; } = new();
             public List<ActivityYear> Calendar { get; init; } = new();
             public readonly Dictionary<bool, MonthlyChart> Monthly = new();
-            public List<DutyTime> TimeByType { get; init; } = new();
+            public List<TimeSlice> TimeByType { get; init; } = new();
             public DutyPerformance? Performance { get; set; }
             public ClearTimeDistribution? ClearTimes { get; set; }
             public WipeDistribution? WipesBeforeClear { get; set; }
@@ -109,7 +109,7 @@ namespace Noumenon
                 PveRunsOnly = fullRuns.All(run => run.DutyType != "PvP"),
                 TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
                     .GroupBy(DutyClassification.DisplayType)
-                    .Select(group => new DutyTime(group.Key, group.Count(), TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks))))
+                    .Select(group => new TimeSlice(group.Key, TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks)), group.Count()))
                     .OrderByDescending(row => row.Time).ThenBy(row => row.Type).ToList(),
                 Calendar = records.GroupBy(record => record.Timestamp.Year)
                     .Select(group => new ActivityYear(group.Key, group.Count(),
@@ -260,9 +260,9 @@ namespace Noumenon
             finally { ImGui.EndChild(); }
         }
 
-        private sealed record DutyTime(string Type, int Runs, TimeSpan Time);
+        private sealed record TimeSlice(string Type, TimeSpan Time, int Runs = 0, string? Hint = null, bool Other = false);
 
-        private void DrawTimeInvestment(List<DutyTime> rows)
+        private void DrawTimeInvestment(List<TimeSlice> rows)
         {
             DrawSectionHeading("Time Investment");
             if (rows.Count == 0)
@@ -275,11 +275,23 @@ namespace Noumenon
             ImGui.TextWrapped($"{FormatMilestoneDuration(total)} across {runs} {(runs == 1 ? "run" : "runs")}  ·  Includes incomplete duties");
             ImGui.Spacing();
 
+            DrawTimeDistribution(rows, total);
+        }
+
+        private void DrawTimeDistribution(List<TimeSlice> rows, TimeSpan total, string? category = null)
+        {
+            uint Color(int i) => category == null ? DutyTypeColor(rows[i].Type) :
+                rows[i].Other ? ImGui.GetColorU32(ImGuiCol.TextDisabled) : ChartSeriesColor(i);
             var line = ImGui.GetTextLineHeight();
             var available = ImGui.GetContentRegionAvail();
             var diameter = Math.Min(line * 15, Math.Min(available.X * 0.39f, available.Y - 6));
             var beside = available.X >= line * 42;
-            if (!beside) diameter = Math.Min(diameter, line * 10);
+            if (!beside)
+            {
+                var rowHeight = line + 2 * ImGui.GetStyle().CellPadding.Y;
+                var space = available.Y - rowHeight * (rows.Count + 1) - 2 * line;
+                diameter = Math.Min(diameter, Math.Min(space, line * 10));
+            }
             diameter = Math.Max(line * 5, diameter);
             var center = ImGui.GetCursorScreenPos() + new Vector2(diameter / 2);
             var draw = ImGui.GetWindowDrawList();
@@ -290,25 +302,29 @@ namespace Noumenon
             var onRing = ImGui.IsWindowHovered() && Math.Abs(mouse.Length() - radius) <= thickness / 2;
             var direction = MathF.Atan2(mouse.Y, mouse.X);
             if (direction < angle) direction += MathF.Tau;
-            void ShowTime(DutyTime row) => ImGui.SetTooltip(
-                $"{row.Type}  ·  {RunCount(row.Runs)}\n{FormatMilestoneDuration(row.Time)} of {FormatMilestoneDuration(total)}  ({row.Time.TotalSeconds / total.TotalSeconds:0.#%})");
+            void ShowTime(TimeSlice row) => ImGui.SetTooltip(
+                $"{row.Type}{(category == null ? "  ·  " + RunCount(row.Runs) : row.Hint)}\n{FormatMilestoneDuration(row.Time)} of {FormatMilestoneDuration(total)}  ({row.Time.TotalSeconds / total.TotalSeconds:0.#%})");
             for (var i = 0; i < rows.Count; i++)
             {
                 var arc = MathF.Tau * (float)(rows[i].Time.TotalSeconds / total.TotalSeconds);
                 var gap = rows.Count == 1 ? 0 : Math.Min(arc * 0.12f, 1 / radius);
                 draw.PathArcTo(center, radius, angle + gap, angle + arc - gap, Math.Max(2, (int)(arc * 24)));
-                draw.PathStroke(DutyTypeColor(rows[i].Type), ImDrawFlags.None, thickness);
+                draw.PathStroke(Color(i), ImDrawFlags.None, thickness);
                 if (onRing && direction >= angle && direction < angle + arc) ShowTime(rows[i]);
                 angle += arc;
             }
-            var duration = FormatDuration(total);
+            var duration = total.TotalDays >= 1 ? FormatMilestoneDuration(total) : FormatDuration(total);
+            if (ImGui.CalcTextSize(duration).X > diameter * .65f)
+                duration = total.TotalDays >= 1 ? $"{total.TotalDays:0.#}d" :
+                    total.TotalHours >= 1 ? $"{total.TotalHours:0.#}h" :
+                    total.TotalMinutes >= 1 ? $"{total.TotalMinutes:0.#}m" : $"{total.TotalSeconds:0.#}s";
             draw.AddText(center - ImGui.CalcTextSize(duration) / 2, ImGui.GetColorU32(ImGuiCol.Text), duration);
             ImGui.Dummy(new Vector2(diameter));
             if (beside) ImGui.SameLine(0, line);
-            if (!BeginStyledTable("TimeInvestment", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
+            if (!BeginStyledTable(category == null ? "TimeInvestment" : "PersonalDistribution", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp)) return;
             try
             {
-                ImGui.TableSetupColumn("Duty type", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn(category ?? "Duty type", ImGuiTableColumnFlags.WidthStretch);
                 ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed);
                 ImGui.TableSetupColumn("Share", ImGuiTableColumnFlags.WidthFixed);
                 ImGui.TableHeadersRow();
@@ -317,7 +333,7 @@ namespace Noumenon
                     var row = rows[i];
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
-                    ChartMarker(DutyTypeColor(row.Type));
+                    ChartMarker(Color(i));
                     ImGui.TextWrapped(row.Type);
                     if (ImGui.IsItemHovered()) ShowTime(row);
                     ImGui.TableNextColumn();
