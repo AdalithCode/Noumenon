@@ -216,8 +216,9 @@ public partial class MainWindow
                 maxHeight: ImGui.GetContentRegionAvail().Y, verticalPadding: ImGui.GetStyle().CellPadding.Y)))) return;
         try
         {
-            ImGui.TableSetupColumn(PersonalViews[personalView]);
-            ImGui.TableSetupColumn(personalView == 8 ? "Total" : "Time");
+            ImGui.TableSetupColumn(personalView == 10 ? "Session Start" : PersonalViews[personalView], ImGuiTableColumnFlags.WidthStretch);
+            if (personalView == 10) ImGui.TableSetupColumn("Playtime", ImGuiTableColumnFlags.WidthFixed, 7 * ImGui.GetFontSize());
+            else ImGui.TableSetupColumn(personalView == 8 ? "Total" : "Time");
             if (share) ImGui.TableSetupColumn("Share", ImGuiTableColumnFlags.WidthFixed, 4 * ImGui.GetFontSize());
             if (showVisits) { ImGui.TableSetupColumn("Visits"); ImGui.TableSetupColumn("Longest Stay"); }
             ImGui.TableSetupScrollFreeze(0, 1);

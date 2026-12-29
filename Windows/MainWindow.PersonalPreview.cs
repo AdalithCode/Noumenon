@@ -24,7 +24,70 @@ public partial class MainWindow
         var time = TimeSpan.FromMilliseconds(ms);
         return time.TotalHours >= 1 ? $"{(long)time.TotalHours:N0}h {time.Minutes}m" : FormatMilestoneDuration(time);
     }
-    private string previewDetails = "";
+    private static readonly string[][] DetailLabels =
+    [
+        ["Playtime", "Active", "AFK", "In Duties", "Outside Duties", "Visiting Other Worlds", "Inside Housing", "Loading"],
+        ["Combat", "Crafting", "Gathering", "Fishing", "Cutscenes", "Retainer Bell", "Mounted", "Flying"],
+        ["Queue Time", "Combat", "Crafting", "Gathering", "Fishing"],
+        ["Jumps", "Sprints", "Mounts", "Job Changes", "Deaths Outside Duties", "Commendations", "Teleports", "Returns", "Meals"],
+        ["On Foot", "Mounted", "Flying"]
+    ];
+    private string[][]? detailValues;
+    private int detailJumps;
+    private long detailCommendations;
+    private string detailSummary = "";
+
+    private void DrawActivityDetails(ActivityClock clock, PersonalHistory? history, in ActivityTotals t)
+    {
+        var commendations = history?.Commendations ?? clock.Commendations;
+        if (detailValues == null || detailJumps != t.Jumps || detailCommendations != commendations)
+        {
+            detailJumps = t.Jumps;
+            detailCommendations = commendations;
+            detailSummary = history != null
+                ? $"{history.Sessions.Count:N0} recorded {(history.Sessions.Count == 1 ? "session" : "sessions")}"
+                : Personal?.InactiveMs is long ms ? $"No input for {Played(ms)}  ·  AFK after 5 minutes or when marked AFK in game" : "Using game AFK status only";
+            detailValues =
+            [
+                [Played(t.Play), Played(t.Play - t.Away), Played(t.Away), Played(t.InDuty), Played(t.Play - t.InDuty),
+                    Played(t.Visiting), Played(t.HousingInterior), Played(t.Loading)],
+                [Played(t.Combat), Played(t.Craft), Played(t.Gather), Played(t.Fish), Played(t.Cutscene),
+                    Played(t.Bell), Played(t.Mounted), Played(t.Flying)],
+                [Played(t.Queue), Played(t.QueueCombat), Played(t.QueueCraft), Played(t.QueueGather), Played(t.QueueFish)],
+                [$"{t.Jumps:N0}", $"{t.Sprints:N0}", $"{t.Mounts:N0}", $"{t.JobChanges:N0}", $"{t.Deaths:N0}",
+                    $"{commendations:N0}", $"{t.Teleports:N0}", $"{t.Returns:N0}", $"{t.Meals:N0}"],
+                [$"{t.OnFootDistance:N0}y", $"{t.MountedDistance:N0}y", $"{t.FlightDistance:N0}y"]
+            ];
+        }
+        ImGui.TextWrapped(detailSummary);
+        ImGui.Spacing();
+        var split = ImGui.GetContentRegionAvail().X >= 43 * ImGui.GetFontSize();
+        if (!ImGui.BeginTable("PersonalDetails", split ? 3 : 1, ImGuiTableFlags.SizingStretchSame)) return;
+        try
+        {
+            if (split)
+            {
+                ImGui.TableSetupColumn("Left", ImGuiTableColumnFlags.WidthStretch);
+                ImGui.TableSetupColumn("##Gap", ImGuiTableColumnFlags.WidthFixed, 1.3f * ImGui.GetFontSize());
+                ImGui.TableSetupColumn("Right", ImGuiTableColumnFlags.WidthStretch);
+            }
+            ImGui.TableNextColumn();
+            DrawCounterList("Time Breakdown", DetailLabels[0], detailValues[0]);
+            if (split) ImGui.TableSetColumnIndex(2);
+            else ImGui.TableNextColumn();
+            DrawCounterList("Activities", DetailLabels[1], detailValues[1]);
+            ImGui.TableNextColumn();
+            DrawCounterList("While Queued", DetailLabels[2], detailValues[2]);
+            ImGui.Spacing();
+            DrawCounterList("Distance", DetailLabels[4], detailValues[4]);
+            if (split) ImGui.TableSetColumnIndex(2);
+            else ImGui.TableNextColumn();
+            DrawCounterList("Counters", DetailLabels[3], detailValues[3]);
+        }
+        finally { ImGui.EndTable(); }
+        ImGui.Spacing();
+        ImGui.TextWrapped("Counts and distances are estimates. Mounted distance includes flying.");
+    }
 
     private void DrawPersonalPreview()
     {
@@ -133,7 +196,7 @@ public partial class MainWindow
             var job = topJob != 0 && GameData != null &&
                 GameData.GetExcelSheet<ClassJob>().TryGetRow(topJob, out var role)
                     ? role.Abbreviation.ExtractText() : null;
-            static string Time(long ms) => FormatMilestoneDuration(TimeSpan.FromMilliseconds(ms));
+            detailValues = null;
             personalCards = [new("Playtime", PersonalTime(t.Play), "Excludes loading screens."),
                 new("Active", PersonalTime(t.Play - t.Away)), new("AFK", PersonalTime(t.Away), "Estimated from inactivity and in-game AFK status."),
                 new("Loading", PersonalTime(t.Loading), "Time spent on loading screens.")];
@@ -142,27 +205,18 @@ public partial class MainWindow
             outsideDuties = $"Outside Duties   {PersonalTime(t.Play - t.InDuty)}";
             personalValues = [PersonalTime(t.Combat), PersonalTime(t.Queue), PersonalTime(t.Craft), PersonalTime(t.Gather),
                 PersonalTime(t.Fish), PersonalTime(t.Mounted), PersonalTime(t.Cutscene), PersonalTime(t.Visiting)];
-            var idle = Personal.InactiveMs is long ms ? $"No input for {Time(ms)}" : "Using game AFK status only";
-            previewDetails = (history == null ? $"{idle}  ·  AFK after 5 minutes or when marked AFK in game\n" :
-                $"{history.Sessions.Count:N0} sessions  ·  {Time(t.Play)} played  ·  {Time(t.Play - t.Away)} active  ·  {Time(t.Away)} AFK\n") +
-                $"In Duties {Time(t.InDuty)}  ·  Outside Duties {Time(t.Play - t.InDuty)}  ·  Visiting Other Worlds {Time(t.Visiting)}  ·  Job Changes {t.JobChanges}\n" +
-                $"Inside Housing {Time(t.HousingInterior)}\n" +
-                $"In Combat {Time(t.Combat)}  ·  Crafting {Time(t.Craft)}  ·  Gathering {Time(t.Gather)}  ·  Fishing {Time(t.Fish)}\n" +
-                $"Queued {Time(t.Queue)}  ·  Loading {Time(t.Loading)}  ·  Cutscenes {Time(t.Cutscene)}  ·  Retainer Bell {Time(t.Bell)}\n" +
-                $"While Queued  ·  Combat {Time(t.QueueCombat)}  ·  Crafting {Time(t.QueueCraft)}  ·  Gathering {Time(t.QueueGather)}  ·  Fishing {Time(t.QueueFish)}\n" +
-                $"Mounted {Time(t.Mounted)}  ·  Flying {Time(t.Flying)}  ·  Outside Duty Deaths {t.Deaths}\n" +
-                $"Experimental  ·  Jumps {t.Jumps}  ·  Mounts {t.Mounts}  ·  Sprints {t.Sprints}  ·  Commendations {history?.Commendations ?? clock.Commendations:N0}\n" +
-                $"Estimated  ·  Teleports {t.Teleports}  ·  Returns {t.Returns}  ·  Meals {t.Meals}\n" +
-                $"Approx. Distance  ·  On Foot {t.OnFootDistance:N0}y  ·  Mounted {t.MountedDistance:N0}y (flying {t.FlightDistance:N0}y)";
         }
         if (details)
         {
-            ImGui.TextWrapped(previewDetails);
+            DrawActivityDetails(clock, history, t);
             if (history != null) return;
             if (config.TrackHousingWards && clock.CurrentPlace is { Ward: > 0 } place)
                 ImGui.TextUnformatted($"Current Ward {place.Ward}  ·  {(place.Division == 2 ? "Subdivision" : "Main Division")}");
-            if (Personal.Samples > 0)
+            if (Personal.Samples > 0 && ImGui.TreeNode("Tracking Performance"))
+            {
                 ImGui.TextWrapped($"Sampling Since Load ({Personal.Samples:N0})  ·  {Personal.TotalMs / Personal.Samples:F4} ms avg  ·  {Personal.PeakMs:F3} ms peak  ·  {Personal.Allocated / Personal.Samples:N0} bytes/sample");
+                ImGui.TreePop();
+            }
             return;
         }
 
