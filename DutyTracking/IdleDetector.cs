@@ -12,8 +12,8 @@ internal struct IdleDetector
         var gap = now - previous;
         var valid = input.HasValue && !cutscene;
         var moved = System.Numerics.Vector3.DistanceSquared(position, current) > .01f;
-        InactiveMs = valid && Available && gap is > 0 and <= 2500 && input == false && !moved
-            ? InactiveMs + gap : 0;
+        InactiveMs = valid && Available && gap > 0 && input == false && !moved
+            ? InactiveMs + (gap <= 2500 ? gap : 0) : 0;
         Available = valid;
         previous = now;
         position = current;

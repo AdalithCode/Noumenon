@@ -79,7 +79,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         started = true;
     }
     private int number;
-    private long start, end, previous, checkpoint;
+    private long start, end, previous, checkpoint, midnight;
     private bool open;
     public ActivityTotals Total;
     public ActivityPlace CurrentPlace => place;
@@ -105,6 +105,21 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         Total.Jumps++;
     }
 
+    private void BeginSegment(long now, long utc, ActivityPlace next)
+    {
+        number++;
+        open = true;
+        place = next;
+        segment = new ActivityTotals
+        {
+            Ward = next.Ward, Division = next.Division,
+            DutyId = next.DutyId, QueuedRoulette = next.QueuedRoulette
+        };
+        checkpoint = now;
+        start = end = utc;
+        midnight = new DateTime(utc, DateTimeKind.Utc).ToLocalTime().Date.AddDays(1).ToUniversalTime().Ticks;
+    }
+
     public void Sample(long now, long utc, ActivityPlace next, ActivityState state, CommendationSample? reward = null)
     {
         ObserveTravel(now, next, state);
@@ -112,9 +127,21 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         var boundary = !open || elapsed > 2500 || next.Territory != place.Territory || next.World != place.World;
         if (open && elapsed is > 0 and <= 2500)
         {
-            end = utc;
             var continuous = !boundary && next.Job == place.Job && next.InDuty == place.InDuty;
-            Add(ref segment, elapsed, continuous, state);
+            var remaining = elapsed;
+            if (place.Territory != 0 && utc >= midnight)
+            {
+                // Split time at local midnight without starting another visit or session.
+                var before = Math.Clamp(midnight / TimeSpan.TicksPerMillisecond -
+                    start / TimeSpan.TicksPerMillisecond - segment.Play, 0, elapsed);
+                end = midnight;
+                if (before > 0) Add(ref segment, before, false, last);
+                Finish("midnight");
+                BeginSegment(now, midnight, place);
+                remaining -= before;
+            }
+            end = utc;
+            Add(ref segment, remaining, continuous, state, elapsed);
             Add(ref Total, elapsed, continuous, state);
             if (place.Territory != 0)
             {
@@ -123,19 +150,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
             }
         }
         if (open && (next != place || elapsed > 2500)) Finish(elapsed > 2500 ? "gap" : "change");
-        if (!open)
-        {
-            number++;
-            open = true;
-            place = next;
-            segment = new ActivityTotals
-            {
-                Ward = next.Ward, Division = next.Division,
-                DutyId = next.DutyId, QueuedRoulette = next.QueuedRoulette
-            };
-            checkpoint = now;
-            start = end = utc;
-        }
+        if (!open) BeginSegment(now, utc, next);
         if (next.Territory != 0)
         {
             if (previousJob != 0 && previousJob != next.Job) { segment.JobChanges++; Total.JobChanges++; }
@@ -156,7 +171,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         }
     }
 
-    private void Add(ref ActivityTotals totals, long ms, bool continuous, ActivityState current)
+    private void Add(ref ActivityTotals totals, long ms, bool continuous, ActivityState current, long? sampleDuration = null)
     {
         if (place.Territory == 0) { totals.Loading += ms; return; }
         totals.Play += ms;
@@ -183,7 +198,7 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         }
         var distance = continuous && !last.Passenger && !current.Passenger && last.Mounted == current.Mounted
             ? Vector3.Distance(last.Position, current.Position) : 0;
-        if (!(distance > 0 && distance <= ms * 0.035)) distance = 0;
+        if (!(distance > 0 && distance <= (sampleDuration ?? ms) * 0.035)) distance = 0;
         TrackUsage(ref totals.MinionUsage, last.Minion, end, ms);
         if (last.Mounted)
             TrackUsage(ref totals.MountUsage, last.Mount, end, ms, last.Flying, distance);
