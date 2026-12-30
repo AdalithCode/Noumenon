@@ -16,7 +16,7 @@ public partial class MainWindow
     private string inDuties = "", outsideDuties = "";
     private string[] personalValues = [];
     private static readonly string[] PersonalLabels =
-        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "World Visits"];
+        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "Visiting Other Worlds"];
     private static readonly string[] PersonalTabs = ["Overview", "Calendar", "Counters", "History", "Mounts & Minions", "Details"];
 
     private static string PersonalTime(long ms)
@@ -237,7 +237,7 @@ public partial class MainWindow
         ImGui.PopStyleColor();
         ImGui.Spacing();
         DrawSectionHeading("Time by Activity");
-        var pairs = ImGui.GetContentRegionAvail().X >= 27 * ImGui.GetFontSize() ? 2 : 1;
+        var pairs = ImGui.GetContentRegionAvail().X >= 44 * ImGui.GetFontSize() ? 2 : 1;
         if (ImGui.BeginTable("PersonalTimes", pairs * 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame))
         {
             try
@@ -245,7 +245,7 @@ public partial class MainWindow
                 for (var i = 0; i < PersonalLabels.Length; i++)
                 {
                     ImGui.TableNextColumn();
-                    ImGui.TextUnformatted(PersonalLabels[i]);
+                    ImGui.TextWrapped(PersonalLabels[i]);
                     ImGui.TableNextColumn();
                     ImGui.TextColored(WindowAppearance.Accent, personalValues[i]);
                 }

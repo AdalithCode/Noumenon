@@ -9,7 +9,7 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private sealed record PlayDay(string Number, string Duration, string Compact, string Tooltip, long Time, long? Week);
+    private sealed record PlayDay(string Number, string Duration, string Compact, string Tooltip, string CalendarTip, long Time, long? Week);
     private sealed record PlayMonth(DateOnly Start, string Title, string Summary, PlayDay[] Days, long Peak, long WeekPeak);
     private PersonalHistory? calendarData;
     private DateOnly firstPlayDay, lastPlayMonth;
@@ -49,8 +49,8 @@ public partial class MainWindow
                 (ms > 0 ? Played(ms) : "No recorded time");
             if (week.HasValue)
                 tip += $"\n{date.AddDays(-6).ToString("MMM d", format)} – {date.ToString("MMM d", format)}   {Played(week.Value)}";
-            if (ms > 0) tip += "\nClick for Daily Recap";
-            days[i] = new((i + 1).ToString(format), duration, compact, tip, ms, week);
+            days[i] = new((i + 1).ToString(format), duration, compact, tip,
+                ms > 0 ? tip + "\nClick for Daily Recap" : tip, ms, week);
         }
         var summary = played == 0 ? "No playtime recorded this month." :
             $"{PersonalTime(sum)} played  ·  {played} {(played == 1 ? "day" : "days")}  ·  {PersonalTime(sum / played)} per day played  ·  Busiest  {busiest.ToString("MMM d", format)} ({PersonalTime(peak)})";
@@ -142,7 +142,7 @@ public partial class MainWindow
                 draw.AddText(new(max.X - width - 2, max.Y - line - 1), ink, label);
             if (hover && date <= today)
             {
-                ImGui.SetTooltip(day.Tooltip);
+                ImGui.SetTooltip(day.CalendarTip);
                 if (day.Time == 0) continue;
                 ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) OpenDailyRecap(clock, date);
@@ -205,7 +205,7 @@ public partial class MainWindow
             new("Playtime", PersonalTime(period.Play), "Excludes loading screens."),
             new("Active", PersonalTime(period.Play - period.Away)),
             new("In Duties", PersonalTime(period.InDuty)),
-            new("Clears", recapHasWorld ? $"{period.Clears:N0}" : "N/A", "Completed records for this character, by duty start time.")
+            new("Completed", recapHasWorld ? $"{period.Clears:N0}" : "N/A", "Completed duties, including PvP losses, by duty start time.")
         ];
         recapCounts = [Played(period.Away), Played(period.Combat), Played(period.Queue), $"{period.Jumps:N0}",
             $"{period.Sprints:N0}", $"{period.Teleports:N0}", $"{period.Commendations:N0}"];
@@ -239,7 +239,7 @@ public partial class MainWindow
         try
         {
             if (!visible) return;
-            DrawSectionHeading(recapDate.ToString("dddd, MMMM d, yyyy"));
+            DrawSectionHeading(recapDate.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture));
             if (!recapQuery.IsCompleted) { ImGui.TextDisabled("Reading activity…"); return; }
             if (!recapQuery.IsCompletedSuccessfully)
             {
@@ -277,7 +277,7 @@ public partial class MainWindow
                 DrawCounterList("Top Locations", recapPlaces, recapDurations);
             }
             ImGui.Spacing();
-            ImGui.TextWrapped("Clears and commendations use duty start times.");
+            ImGui.TextWrapped("Completed duties and commendations use duty start times.");
             if (recapPeriods[recapIndex].Estimated) ImGui.TextWrapped("Some activity is estimated because a stay crossed midnight.");
         }
         finally { ImGui.End(); }

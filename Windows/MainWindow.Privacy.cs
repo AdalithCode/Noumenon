@@ -72,7 +72,7 @@ public partial class MainWindow
                 config.TrackHousingWards = wards;
                 config.Save();
             }
-            ImGui.TextWrapped("Outdoor wards only. No plots, addresses or room numbers.");
+            ImGui.TextWrapped("Outdoor wards only. No plots, addresses or room numbers. Turning this off hides saved wards and stops recording new ones.");
         }
         ImGui.Separator();
         var anonymous = config.AnonymousMode;

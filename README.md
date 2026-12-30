@@ -18,15 +18,14 @@ recorded team can fill in a missing position. Your saved coordinates stay intact
 ## Personal activity (experimental)
 
 Turn this on in **Settings → Privacy**. Choose **Home → Personal Statistics → Overview**
-to see **Lifetime** totals for your character and home world. They include
+to see **Lifetime** totals for your character and home world. A name change or home world transfer starts a separate total. They include
 everything recorded since you enabled tracking. Use **Refresh** for the latest
 totals or **This Session** for live numbers. A reload starts a new session and
 keeps the old ones. Turning off tracking leaves saved stats available for your current character. See **History → Sessions** for dates and playtime.
 
-Noumenon counts you as AFK when the game marks you away or after
-ten minutes without detected game input or character movement. The first
-ten minutes stay active. This works independently of the game's automatic
-Away timer. Noumenon only checks whether you interacted with the game.
+Noumenon counts you as AFK as soon as the game marks you Away. Otherwise,
+AFK time starts after ten minutes without game input or character movement.
+Beta.19 used five minutes. Your old totals stay as recorded.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
 
@@ -34,10 +33,10 @@ toward playtime, and timers like crafting and queueing can overlap.
 excluding loading screens. Hover over a date for the exact time. The line
 below adds up each day and the six days before it, even across months.
 Blank days have no recorded time. Click a day with playtime to open **Daily Recap**.
-Choose a session from the dropdown or leave it on Full Day. Clears and
-commendations count toward the day the duty started. When one stay crosses
-midnight, Noumenon splits playtime at midnight and estimates actions and
-activity times in proportion to the time spent on each day.
+Choose a session from the dropdown or leave it on Full Day. Completed duties
+and commendations count toward the day the duty started. Finished PvP matches
+count even if you lost. New activity splits at local midnight. For older stays
+that crossed midnight, the recap estimates how much activity fell on each day.
 
 **Counters** shows jumps, sprints, teleports, commendations and other actions
 for your character. Switch between lifetime totals and the current session.
@@ -50,11 +49,11 @@ compare your share of playtime, then switch to **Full Table** for visit counts
 and longest stays. Click **Other** in the chart or legend to jump to the grouped entries. A world visit lasts until you change worlds or end the
 session. Turning on residential wards in
 **Settings → Privacy** adds outdoor wards and subdivisions. No plots or room
-numbers are recorded.
+numbers are recorded. Turning this off hides saved wards and stops recording new ones.
 
 Teleport and Return need a detected cast followed by a zone transition.
-Meals count when Well Fed appears or its timer increases. These estimates
-start with this update. Previous sessions don't have those counters.
+Meals count when Well Fed appears or its timer increases. These counters are estimates.
+Older sessions may be missing them.
 
 Open **Mounts & Minions** in Personal Statistics to see your most used
 companions. Sort by time, summons or last use. Mounts also have distance
