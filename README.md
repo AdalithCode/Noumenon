@@ -18,8 +18,8 @@ recorded team can fill in a missing position. Your saved coordinates stay intact
 ## Personal activity (experimental)
 
 Turn this on in **Settings → Privacy**. Choose **Home → Personal Statistics → Overview**
-to see **Lifetime** totals for your character and home world. A name change or home world transfer starts a separate total. They include
-everything recorded since you enabled tracking. Use **Refresh** for the latest
+to see **Lifetime** totals for your character since you enabled tracking. A name change
+or home world transfer starts a separate total. Use **Refresh** for the latest
 totals or **This Session** for live numbers. A reload starts a new session and
 keeps the old ones. Turning off tracking leaves saved stats available for your current character. See **History → Sessions** for dates and playtime.
 
