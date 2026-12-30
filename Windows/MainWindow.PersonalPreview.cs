@@ -106,6 +106,8 @@ public partial class MainWindow
                 ? "Tracking is off. Log in to view saved activity."
                 : "Tracking is off. No saved activity yet.");
             else ImGui.TextWrapped("Tracking is off. Showing saved activity for this character.");
+            if (!config.AnonymousMode && Personal?.Failed == true)
+                ImGui.TextWrapped("The last save failed. Recent activity may be missing.");
             if (ImGui.Button("Open Privacy Settings"))
             {
                 ClearSettingsSearch();
@@ -115,7 +117,7 @@ public partial class MainWindow
             if (clock == null) return;
         }
         if (Personal == null) { ImGui.TextWrapped("Personal tracking is unavailable."); return; }
-        if (Personal.Failed)
+        if (config.TrackPersonalActivity && Personal.Failed)
         {
             ImGui.TextWrapped("Personal tracking stopped. Check /xllog and reload Noumenon. Duty recording is separate.");
             return;

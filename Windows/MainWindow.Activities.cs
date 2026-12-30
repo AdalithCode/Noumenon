@@ -50,7 +50,8 @@ public partial class MainWindow
 
     private bool MatchesActivity(DutyRecord run)
     {
-        if (activity == Activity.All) return true;
+        // Detached player windows still need duty history on the personal dashboard.
+        if (activity is Activity.All or Activity.Personal) return true;
         if (activity == Activity.Npc)
             return run.HasNpcHelpers == true && (activityDetail == null || run.IsTrust == (activityDetail == "Trust"));
         if (activity == Activity.Standard && !includeNpcRuns && run.HasNpcHelpers == true) return false;

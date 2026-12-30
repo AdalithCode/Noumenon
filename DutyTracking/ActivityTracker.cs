@@ -209,13 +209,14 @@ internal sealed class ActivityTracker : IDisposable
             try
             {
                 old?.Dispose();
-                if (!restoring && old?.Failure is { } failure) throw failure;
+                // After a reported failure, allow explicit maintenance on the last saved database.
+                if (!restoring && old?.Failure is { } failure && (action == null || !Failed)) throw failure;
                 BackupMessage = action?.Invoke();
                 Failed = false;
             }
             catch (Exception ex)
             {
-                if (action == null) Failed = true;
+                if (action == null || old?.Failure != null) Failed = true;
                 log.Error(ex, "Personal activity maintenance failed.");
                 BackupMessage = "Couldn't finish. Check that personal activity has been saved and see /xllog.";
             }
