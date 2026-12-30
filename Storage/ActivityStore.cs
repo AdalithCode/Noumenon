@@ -19,7 +19,7 @@ internal sealed record CompanionHistory(Dictionary<uint, CompanionUsage> Mounts,
 internal struct ActivityTotals
 {
     public long Play, Loading, Away, Combat, Craft, Gather, Fish, Mounted, Flying, Queue;
-    public long Cutscene, Bell, QueueCombat, QueueCraft, QueueGather, QueueFish;
+    public long Cutscene, GPose, Bell, QueueCombat, QueueCraft, QueueGather, QueueFish;
     public int Ward, Division;
     public uint? DutyId;
     public byte? QueuedRoulette;

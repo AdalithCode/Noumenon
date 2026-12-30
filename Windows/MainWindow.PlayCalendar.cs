@@ -161,7 +161,7 @@ public partial class MainWindow
     private bool recapHasWorld;
     private DashboardCard[] recapCards = [];
     private string[] recapPlaces = [], recapDurations = [], recapCounts = [];
-    private static readonly string[] RecapActions = ["AFK", "Combat", "Queued", "Jumps", "Sprints", "Teleports", "Commendations"];
+    private static readonly string[] RecapActions = ["AFK", "Combat", "Queued", "GPose", "Jumps", "Sprints", "Teleports", "Commendations"];
 
     private void OpenDailyRecap(ActivityClock clock, DateOnly date)
     {
@@ -207,7 +207,7 @@ public partial class MainWindow
             new("In Duties", PersonalTime(period.InDuty)),
             new("Completed", recapHasWorld ? $"{period.Clears:N0}" : "N/A", "Completed duties, including PvP losses, by duty start time.")
         ];
-        recapCounts = [Played(period.Away), Played(period.Combat), Played(period.Queue), $"{period.Jumps:N0}",
+        recapCounts = [Played(period.Away), Played(period.Combat), Played(period.Queue), Played(period.GPose), $"{period.Jumps:N0}",
             $"{period.Sprints:N0}", $"{period.Teleports:N0}", $"{period.Commendations:N0}"];
         var places = period.Zones.OrderByDescending(p => p.Value).Take(7).ToArray();
         recapPlaces = places.Select(p =>

@@ -93,7 +93,7 @@ public partial class MainWindow
                 ("Combat", t.Combat), ("Crafting", t.Craft), ("Gathering", t.Gather), ("Fishing", t.Fish),
                 ("Queued", t.Queue), ("Combat While Queued", t.QueueCombat), ("Crafting While Queued", t.QueueCraft),
                 ("Gathering While Queued", t.QueueGather), ("Fishing While Queued", t.QueueFish),
-                ("Mounted", t.Mounted), ("Flying", t.Flying), ("Retainer Bell", t.Bell), ("Cutscenes", t.Cutscene),
+                ("Mounted", t.Mounted), ("Flying", t.Flying), ("Retainer Bell", t.Bell), ("Cutscenes", t.Cutscene), ("GPose", t.GPose),
                 ("Loading (Outside Playtime)", t.Loading)
             }.Select(p => new PersonalRow(p.Label, Played(p.Ms))).ToArray(),
             8 => [

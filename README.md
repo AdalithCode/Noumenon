@@ -28,6 +28,8 @@ AFK time starts after ten minutes without game input or character movement.
 Beta.19 used five minutes. Your old totals stay as recorded.
 Cutscenes and loading reset the inactivity timer. Loading screens don't count
 toward playtime, and timers like crafting and queueing can overlap.
+GPose has its own timer starting in Beta.20. It counts toward playtime and
+can overlap with AFK time. Older records don’t separate GPose from cutscenes.
 
 **Calendar** shows recorded playtime by local day, including AFK time and
 excluding loading screens. Hover over a date for the exact time. The line

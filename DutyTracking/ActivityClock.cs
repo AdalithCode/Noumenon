@@ -5,7 +5,7 @@ namespace Noumenon.DutyTracking;
 
 internal readonly record struct ActivityState(bool Away, bool Combat, bool Craft, bool Gather, bool Fish,
     bool Mounted, bool Flying, bool Queue, bool Cutscene, bool Bell, bool Dead, bool Sprint, Vector3 Position,
-    uint Mount = 0, uint Minion = 0, float FoodSeconds = 0, int Travel = 0, bool Passenger = false);
+    uint Mount = 0, uint Minion = 0, float FoodSeconds = 0, int Travel = 0, bool Passenger = false, bool GPose = false);
 
 internal sealed class ActivityClock(ActivityStore store, string character, uint home)
 {
@@ -186,7 +186,8 @@ internal sealed class ActivityClock(ActivityStore store, string character, uint 
         if (last.Fish) totals.Fish += ms;
         if (last.Mounted) totals.Mounted += ms;
         if (last.Flying) totals.Flying += ms;
-        if (last.Cutscene) totals.Cutscene += ms;
+        if (last.GPose) totals.GPose += ms;
+        else if (last.Cutscene) totals.Cutscene += ms;
         if (last.Bell) totals.Bell += ms;
         if (last.Queue)
         {

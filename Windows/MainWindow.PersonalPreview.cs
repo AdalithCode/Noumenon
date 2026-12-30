@@ -16,7 +16,7 @@ public partial class MainWindow
     private string inDuties = "", outsideDuties = "";
     private string[] personalValues = [];
     private static readonly string[] PersonalLabels =
-        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "Visiting Other Worlds"];
+        ["Combat", "Queue", "Crafting", "Gathering", "Fishing", "Mounted", "Cutscenes", "GPose", "Visiting Other Worlds"];
     private static readonly string[] PersonalTabs = ["Overview", "Calendar", "Counters", "History", "Mounts & Minions", "Details"];
 
     private static string PersonalTime(long ms)
@@ -27,7 +27,7 @@ public partial class MainWindow
     private static readonly string[][] DetailLabels =
     [
         ["Playtime", "Active", "AFK", "In Duties", "Outside Duties", "Visiting Other Worlds", "Inside Housing", "Loading"],
-        ["Combat", "Crafting", "Gathering", "Fishing", "Cutscenes", "Retainer Bell", "Mounted", "Flying"],
+        ["Combat", "Crafting", "Gathering", "Fishing", "Cutscenes", "GPose", "Retainer Bell", "Mounted", "Flying"],
         ["Queue Time", "Combat", "Crafting", "Gathering", "Fishing"],
         ["Jumps", "Sprints", "Mounts", "Job Changes", "Deaths Outside Duties", "Commendations", "Teleports", "Returns", "Meals"],
         ["On Foot", "Mounted", "Flying"]
@@ -51,7 +51,7 @@ public partial class MainWindow
             [
                 [Played(t.Play), Played(t.Play - t.Away), Played(t.Away), Played(t.InDuty), Played(t.Play - t.InDuty),
                     Played(t.Visiting), Played(t.HousingInterior), Played(t.Loading)],
-                [Played(t.Combat), Played(t.Craft), Played(t.Gather), Played(t.Fish), Played(t.Cutscene),
+                [Played(t.Combat), Played(t.Craft), Played(t.Gather), Played(t.Fish), Played(t.Cutscene), Played(t.GPose),
                     Played(t.Bell), Played(t.Mounted), Played(t.Flying)],
                 [Played(t.Queue), Played(t.QueueCombat), Played(t.QueueCraft), Played(t.QueueGather), Played(t.QueueFish)],
                 [$"{t.Jumps:N0}", $"{t.Sprints:N0}", $"{t.Mounts:N0}", $"{t.JobChanges:N0}", $"{t.Deaths:N0}",
@@ -206,7 +206,7 @@ public partial class MainWindow
             inDuties = $"In Duties   {PersonalTime(t.InDuty)}";
             outsideDuties = $"Outside Duties   {PersonalTime(t.Play - t.InDuty)}";
             personalValues = [PersonalTime(t.Combat), PersonalTime(t.Queue), PersonalTime(t.Craft), PersonalTime(t.Gather),
-                PersonalTime(t.Fish), PersonalTime(t.Mounted), PersonalTime(t.Cutscene), PersonalTime(t.Visiting)];
+                PersonalTime(t.Fish), PersonalTime(t.Mounted), PersonalTime(t.Cutscene), PersonalTime(t.GPose), PersonalTime(t.Visiting)];
         }
         if (details)
         {

@@ -56,6 +56,7 @@ internal sealed class PersonalHistory
         Total.QueueGather += t.QueueGather;
         Total.QueueFish += t.QueueFish;
         Total.Cutscene += t.Cutscene;
+        Total.GPose += t.GPose;
         Total.Bell += t.Bell;
         Total.HousingInterior += t.HousingInterior;
         if (world != home) Total.Visiting += ms;
@@ -99,7 +100,7 @@ internal sealed class PersonalHistory
 internal sealed class RecapPeriod
 {
     public long Start = long.MaxValue, End;
-    public long Play, Away, Combat, Queue, InDuty;
+    public long Play, Away, Combat, Queue, InDuty, GPose;
     public int Jumps, Sprints, Teleports, Commendations, Clears;
     public bool Estimated;
     public readonly Dictionary<uint, long> Zones = [];
@@ -119,6 +120,7 @@ internal sealed class RecapPeriod
         Away += Portion(totals.Away);
         Combat += Portion(totals.Combat);
         Queue += Portion(totals.Queue);
+        GPose += Portion(totals.GPose);
         if (duty) InDuty += played;
         Jumps += (int)Portion(totals.Jumps);
         Sprints += (int)Portion(totals.Sprints);

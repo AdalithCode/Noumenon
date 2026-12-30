@@ -302,7 +302,8 @@ internal sealed class ActivityTracker : IDisposable
                 (1, 6) or (5, 8) => 6, // Return
                 _ => 0
             } : 0;
-            var cutscene = !client.IsGPosing &&
+            var gpose = client.IsGPosing;
+            var cutscene = !gpose &&
                 (flags[ConditionFlag.OccupiedInCutSceneEvent] || flags[ConditionFlag.WatchingCutscene78]);
             var away = idle.Sample(now, input ?? ReadGameInput(), player.IsAwayFromKeyboard, cutscene, local.Position);
             var state = new ActivityState(away, flags[ConditionFlag.InCombat],
@@ -311,7 +312,7 @@ internal sealed class ActivityTracker : IDisposable
                 cutscene,
                 flags[ConditionFlag.OccupiedSummoningBell], local.IsDead, sprint, local.Position,
                 local.CurrentMount?.RowId ?? 0, local.CurrentMinion?.RowId ?? 0, food, travel,
-                flags[ConditionFlag.RidingPillion] || flags[ConditionFlag.UsingChocoboTaxi]);
+                flags[ConditionFlag.RidingPillion] || flags[ConditionFlag.UsingChocoboTaxi], GPose: gpose);
             var reward = rewards.Sample(duties.ActiveDuty, (int)player.PlayerCommendations, now);
             if (reward != null) log.Debug($"Observed {reward.Value.Received} commendations for a duty.");
             Clock!.Sample(now, utc, place, state, reward);
