@@ -45,7 +45,7 @@ it started with.
 | File | When it's kept or removed |
 | --- | --- |
 | `history.sqlite` | The database stays in place. Clearing records removes saved duties, player snapshots, and player notes, but keeps the current duty. |
-| `backups/history-before-v*.sqlite` | Created before supported database upgrades. Kept until removed manually; there is no age limit or scheduled cleanup. These aren't regular, per-duty backups. |
+| `backups/history-before-v*.sqlite` | Created before supported database upgrades. After a new daily backup passes its integrity check, Noumenon keeps the five newest recognized upgrade copies. |
 | `backups/history-manual-*.sqlite` | Created with the backup button. Kept until removed manually, including after clearing records. |
 | `backups/history-before-restore-*.sqlite` | Safety copy created before restoring. Kept until removed manually; it can be restored with the same controls. |
 | `backups/history-*.sqlite.tmp*` | Unfinished manual or pre-restore backup files. Normally removed if creating the backup fails; a process interruption can leave them behind. |

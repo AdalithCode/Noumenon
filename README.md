@@ -267,6 +267,8 @@ free up space before closing the game so Noumenon can retry saving.
 History is stored locally. Backups, restore, CSV export, and **Clear all records**
 are under **Settings → History & Exports**. Clearing records keeps your current
 duty, settings, CSV exports, and older backup/recovery copies.
+Noumenon keeps seven daily backups and five recent database upgrade backups.
+Make a manual backup if you want a copy to keep indefinitely.
 
 <details>
 <summary>Going back to Beta.15 after installing Beta.16</summary>

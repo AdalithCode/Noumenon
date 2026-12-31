@@ -11,7 +11,11 @@ public sealed partial class SqliteHistoryStore
         const string format = "'history-auto-'yyyy-MM-dd'.sqlite'";
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         var path = Path.Combine(BackupDirectory, day.ToString(format, culture));
-        if (!File.Exists(path)) WriteBackup(path);
+        if (!File.Exists(path))
+        {
+            WriteBackup(path);
+            TrimUpgradeBackups();
+        }
 
         var expired = Directory.GetFiles(BackupDirectory, "history-auto-*.sqlite")
             .Where(file => DateOnly.TryParseExact(Path.GetFileName(file), format, culture,
@@ -20,6 +24,36 @@ public sealed partial class SqliteHistoryStore
             .Skip(7);
         foreach (var file in expired)
             File.Delete(file);
+    }
+
+    internal static DateTime? UpgradeTimestamp(string file)
+    {
+        var parts = Path.GetFileNameWithoutExtension(file).Split('-');
+        if (parts.Length != 5 || parts[0] != "history" || parts[1] != "before" ||
+            !parts[2].StartsWith('v') || !int.TryParse(parts[2].AsSpan(1), out var version) ||
+            version is < 7 or > CurrentSchemaVersion || parts[2] != $"v{version}" ||
+            !Guid.TryParseExact(parts[4], "N", out _) || Path.GetExtension(file) != ".sqlite")
+            return null;
+
+        return DateTime.TryParseExact(parts[3], "yyyyMMdd'T'HHmmssfffffff'Z'",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None,
+            out var timestamp) ? timestamp : null;
+    }
+
+    private void TrimUpgradeBackups()
+    {
+        var directory = new DirectoryInfo(BackupDirectory);
+        if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint)) return;
+
+        var now = DateTime.UtcNow;
+        var expired = directory.GetFiles("history-before-v*.sqlite")
+            .Where(file => !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.Length > 0)
+            .Select(file => (File: file, Timestamp: UpgradeTimestamp(file.Name)))
+            .Where(entry => entry.Timestamp <= now)
+            .OrderByDescending(entry => entry.Timestamp)
+            .Skip(5);
+        foreach (var entry in expired)
+            entry.File.Delete();
     }
 
     internal string CreateBackup(bool beforeRestore = false)

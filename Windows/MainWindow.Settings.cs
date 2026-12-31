@@ -453,7 +453,7 @@ namespace Noumenon
             UpdateCsvExport();
             UpdateHistoryBackup();
             DrawSettingsGroupHeading("Backups");
-            ImGui.TextWrapped("Your first save each day creates a backup. Noumenon keeps the last 7 daily backups.");
+            ImGui.TextWrapped("Noumenon keeps 7 daily backups and 5 upgrade backups. Manual backups stay until you delete them.");
             ImGui.Spacing();
             ImGui.BeginDisabled(historyBackupTask != null);
             try
