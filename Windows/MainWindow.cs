@@ -198,7 +198,7 @@ namespace Noumenon
                 DrawDetachedProfile();
                 if (showPlayerHistory)
                 {
-                    var selected = historyUsesAllRecords ? GetFullPlayerHistory() : GetPeopleRows(GetPlayerViewData()).FirstOrDefault(player =>
+                    var selected = historyUsesAllRecords ? GetFullPlayerHistory() : GetPeopleRows(GetPeopleViewData()).FirstOrDefault(player =>
                         player.Name == historyPlayerName && player.World == historyPlayerWorld);
                     DrawPlayerHistory(selected);
                 }
@@ -227,6 +227,7 @@ namespace Noumenon
                     return;
                 }
                 worldFilterGroups = null;
+                peopleViewData = null;
                 playerViewData = null;
             }
             catch (Exception ex)

@@ -22,7 +22,7 @@ public partial class MainWindow
         filtersExpanded = false;
     }
 
-    private PeopleTableRow? ResolvePeopleSelection(PlayerViewData data)
+    private PeopleTableRow? ResolvePeopleSelection(PeopleViewData data)
     {
         if (selectedPeopleRow != null || selectedPeopleName == null) return selectedPeopleRow;
         var identity = PlayerIdentityLinks.Resolve(config, selectedPeopleName, selectedPeopleWorld ?? "");
@@ -73,12 +73,7 @@ public partial class MainWindow
             .Where(entry => entry.Player != null)
             .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! })
             .ToList();
-        var data = new PlayerViewData
-        {
-            Records = encounters.Select(entry => entry.Record).ToList(),
-            Encounters = encounters,
-            Overview = new PlayerOverview(0, 0, 0, 0, 0)
-        };
+        var data = new PeopleViewData(encounters.Select(entry => entry.Record).ToList(), encounters);
         return GetPeopleRows(data).FirstOrDefault();
     }
 
@@ -92,12 +87,12 @@ public partial class MainWindow
 
     private (string Name, string World)? detachedIdentity;
     private PeopleTableRow? detachedProfile;
-    private PlayerViewData? detachedData;
+    private PeopleViewData? detachedData;
 
     private void DrawDetachedProfile()
     {
         if (detachedIdentity is not { } selected) return;
-        var data = GetPlayerViewData();
+        var data = GetPeopleViewData();
         if (data != detachedData)
         {
             var identity = PlayerIdentityLinks.Resolve(config, selected.Name, selected.World);
@@ -140,7 +135,7 @@ public partial class MainWindow
             {
                 detachedIdentity = (selected.Name, selected.World);
                 detachedProfile = selected;
-                detachedData = GetPlayerViewData();
+                detachedData = GetPeopleViewData();
                 showPeopleProfile = false;
             }
             NextAction("History");

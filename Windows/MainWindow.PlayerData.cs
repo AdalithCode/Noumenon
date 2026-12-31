@@ -5,7 +5,9 @@ namespace Noumenon
     public partial class MainWindow
     {
         private PlayerViewData? playerViewData;
-        private PlayerFilterKey? playerViewFilterKey;
+        private PeopleViewData? peopleViewData;
+        private PlayerFilterKey? peopleFilterKey;
+        private (bool Unique, int Cutoff) statisticsCounting;
         private long playerViewHistoryVersion = -1;
         private int playerViewRecordCount = -1;
         private int playerViewDateIndex;
@@ -18,10 +20,6 @@ namespace Noumenon
             public required List<PlayerEncounter> Encounters { get; init; }
             public int ExcludedPlayers { get; init; }
             public required PlayerOverview Overview { get; init; }
-            public List<PeopleTableRow>? People { get; set; }
-            public (int Column, int Direction)? PeopleSort { get; set; }
-            public int MatchingPeople { get; set; }
-            public int RepeatPlayers { get; set; }
             public List<PlayerEncounter>? StatisticsEncounters { get; set; }
             public PvpStatistics? PersonalPvpBaseline { get; set; }
             public double? PersonalDeathBaseline { get; set; }
@@ -152,20 +150,39 @@ namespace Noumenon
             return true;
         }
 
-        private PlayerViewData GetPlayerViewData()
+        private PeopleViewData GetPeopleViewData()
         {
-            var filterKey = GetPlayerViewFilterKey();
+            // Count weighting and frequent-player exclusion only affect statistics.
+            var filterKey = GetPlayerViewFilterKey() with { Unique = false, Cutoff = 0 };
             var now = DateTime.Now;
             var dateIndex = GetRollingDateIndex(now);
-            if (playerViewData != null &&
+            if (peopleViewData != null &&
                 playerViewHistoryVersion == config.History.ChangeVersion &&
                 playerViewRecordCount == config.History.Records.Count &&
-                playerViewFilterKey == filterKey &&
+                peopleFilterKey == filterKey &&
                 playerViewDateIndex == dateIndex)
-                return playerViewData;
+                return peopleViewData;
 
             var records = FilterDutyRecords(now, applyPlayerFilters: false).ToList();
-            var allEncounters = GetMatchingPlayerEncounters(records);
+            peopleViewData = new PeopleViewData(records, GetMatchingPlayerEncounters(records));
+            selectedPeopleRow = null;
+            playerViewData = null;
+            peopleFilterKey = filterKey;
+            playerViewHistoryVersion = config.History.ChangeVersion;
+            playerViewRecordCount = config.History.Records.Count;
+            playerViewDateIndex = dateIndex;
+            return peopleViewData;
+        }
+
+        private PlayerViewData GetPlayerViewData()
+        {
+            var people = GetPeopleViewData();
+            var counting = (uniquePlayers, excludeFrequentPlayers ? excludeAt : 0);
+            if (playerViewData != null && statisticsCounting == counting)
+                return playerViewData;
+
+            var records = people.Records;
+            var allEncounters = people.Encounters;
             RefreshLifetimeEncounters();
             var excluded = new HashSet<(string, string)>();
             var encounters = excludeFrequentPlayers
@@ -207,11 +224,7 @@ namespace Noumenon
                 Overview = new PlayerOverview(
                     firstDuty.Count, encounters.Count, matchingDuties.Count, currentDrought, longestDrought, targetDuties.Count, repeatCount)
             };
-            selectedPeopleRow = null;
-            playerViewFilterKey = filterKey;
-            playerViewHistoryVersion = config.History.ChangeVersion;
-            playerViewRecordCount = config.History.Records.Count;
-            playerViewDateIndex = dateIndex;
+            statisticsCounting = counting;
             return playerViewData;
         }
 
