@@ -140,10 +140,10 @@ namespace Noumenon
         }
 
         private bool ExcludedFromStats(DutyRecord record, PartyMemberSnapshot player,
-            HashSet<(string, string)>? excluded = null)
+            HashSet<(string, string)>? excluded = null, (string, string)? resolved = null)
         {
             if (!excludeFrequentPlayers) return false;
-            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+            var identity = resolved ?? PlayerIdentityLinks.Resolve(config, player.Name, player.World);
             if (lifetimeEncounters.GetValueOrDefault(identity) < excludeAt ||
                 IsRecordingPlayer(record, player, lifetimeKey?.Local)) return false;
             excluded?.Add(identity);
@@ -177,16 +177,29 @@ namespace Noumenon
         private PlayerViewData GetPlayerViewData()
         {
             var people = GetPeopleViewData();
-            var counting = (uniquePlayers, excludeFrequentPlayers ? excludeAt : 0);
-            if (playerViewData != null && statisticsCounting == counting)
-                return playerViewData;
+            var counting = (Unique: uniquePlayers, Cutoff: excludeFrequentPlayers ? excludeAt : 0);
+            if (playerViewData is { } previous && statisticsCounting.Cutoff == counting.Cutoff)
+            {
+                if (statisticsCounting == counting) return previous;
+
+                // Only weighting changed. Keep the overview, but give results a fresh token and caches.
+                statisticsCounting = counting;
+                return playerViewData = new PlayerViewData
+                {
+                    Records = previous.Records,
+                    Encounters = previous.Encounters,
+                    ExcludedPlayers = previous.ExcludedPlayers,
+                    StatisticsEncounters = excludeFrequentPlayers ? previous.StatisticsEncounters : null,
+                    Overview = previous.Overview
+                };
+            }
 
             var records = people.Records;
             var allEncounters = people.Encounters;
             RefreshLifetimeEncounters();
             var excluded = new HashSet<(string, string)>();
             var encounters = excludeFrequentPlayers
-                ? allEncounters.Where(e => !ExcludedFromStats(e.Record, e.Player, excluded)).ToList()
+                ? allEncounters.Where(e => !ExcludedFromStats(e.Record, e.Player, excluded, e.Identity)).ToList()
                 : allEncounters;
             var orderedRecords = records.OrderBy(record => record.Timestamp).ToList();
             var target = CurrentTarget;
@@ -249,16 +262,17 @@ namespace Noumenon
             return rows;
         }
 
+        private static bool KnownStatistic(string value) => !string.IsNullOrWhiteSpace(value) && value != "Unknown";
+
         private static bool HasStatistic(PartyMemberSnapshot player, PlayerStatistic statistic)
         {
-            static bool Known(string value) => !string.IsNullOrWhiteSpace(value) && value != "Unknown";
             return statistic switch
             {
-                PlayerStatistic.Race => Known(player.Race),
-                PlayerStatistic.RaceAndGender => Known(player.Race) && Known(player.Gender),
-                PlayerStatistic.Gender => Known(player.Gender),
-                PlayerStatistic.Job => Known(player.Job),
-                PlayerStatistic.World or PlayerStatistic.Datacenter => Known(player.World),
+                PlayerStatistic.Race => KnownStatistic(player.Race),
+                PlayerStatistic.RaceAndGender => KnownStatistic(player.Race) && KnownStatistic(player.Gender),
+                PlayerStatistic.Gender => KnownStatistic(player.Gender),
+                PlayerStatistic.Job => KnownStatistic(player.Job),
+                PlayerStatistic.World or PlayerStatistic.Datacenter => KnownStatistic(player.World),
                 _ => true
             };
         }
@@ -359,7 +373,7 @@ namespace Noumenon
         }
 
         private sealed record StatisticResult(PlayerStatisticRow Average, List<PlayerStatisticRow> Rows);
-        private sealed record PendingStatistic(object Token, PlayerStatistic Kind, Task<StatisticResult> Work);
+        private sealed record PendingStatistic(object Token, PlayerStatistic Kind, Task<StatisticResult> Work, List<StatInput>? RaceInput = null);
         private PendingStatistic? pendingStatistic;
 
         private List<PlayerStatisticRow>? GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
@@ -371,6 +385,10 @@ namespace Noumenon
                 {
                     data.Averages[pending.Kind] = pending.Work.Result.Average;
                     data.Statistics[pending.Kind] = pending.Work.Result.Rows;
+                    // The second Race table needs the same snapshot, including the original gender.
+                    if (statistic == PlayerStatistic.Race && pending.RaceInput is { } raceInput &&
+                        pending.Work.Result.Rows.Count > 0)
+                        pendingStatistic = StartStatistic(data.StatisticsToken, PlayerStatistic.RaceAndGender, raceInput, uniquePlayers);
                 }
                 else if (pending.Work.Exception is { } error)
                 {
@@ -388,20 +406,25 @@ namespace Noumenon
             {
                 if (!HasStatistic(e.Player, statistic)) continue;
                 var score = CopyMatchScore(e);
-                input.Add(new(StatisticKey(e.Player, statistic), unique ? StatisticsIdentity(e) : default,
+                var key = StatisticKey(e.Player, statistic == PlayerStatistic.Race ? PlayerStatistic.RaceAndGender : statistic);
+                input.Add(new(key, unique ? StatisticsIdentity(e) : default,
                     e.Record.Timestamp, score == null ? e.Player.DeathCount : null, score));
             }
 
             // The worker only sees copied values. Never wait for it in Draw.
             if (input.Count >= 1000)
             {
-                pendingStatistic = new(data.StatisticsToken, statistic, Task.Run(() => CalculateStatistics(input, statistic, unique)));
+                pendingStatistic = StartStatistic(data.StatisticsToken, statistic, input, unique);
                 return null;
             }
             var result = CalculateStatistics(input, statistic, unique);
             data.Averages[statistic] = result.Average;
             return data.Statistics[statistic] = result.Rows;
         }
+
+        private static PendingStatistic StartStatistic(object token, PlayerStatistic statistic, List<StatInput> input, bool unique) =>
+            new(token, statistic, Task.Run(() => CalculateStatistics(input, statistic, unique)),
+                statistic == PlayerStatistic.Race ? input : null);
 
         private static StatisticResult CalculateStatistics(List<StatInput> input, PlayerStatistic statistic, bool unique)
         {
@@ -414,7 +437,10 @@ namespace Noumenon
                     Pvp = SummarizeScores(group.Select(e => e.Score), countSamples: true)
                 };
 
-            var groups = input.OrderBy(e => e.Timestamp).GroupBy(e => e.Key).ToList();
+            var source = statistic == PlayerStatistic.RaceAndGender
+                ? input.Where(e => KnownStatistic(e.Key.Item2)) : input;
+            var groups = source.OrderBy(e => e.Timestamp)
+                .GroupBy(e => statistic == PlayerStatistic.Race ? (e.Key.Item1, "") : e.Key).ToList();
             var rows = groups.Select(group => Stats(group.Key, group));
             var average = Stats(("", ""), groups.SelectMany(group => group).ToList());
             var result = statistic is PlayerStatistic.Status or PlayerStatistic.World or PlayerStatistic.Datacenter
