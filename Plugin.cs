@@ -4,6 +4,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Noumenon.DutyTracking;
 using Noumenon.PvP;
+using Noumenon.Storage;
 
 namespace Noumenon
 {
@@ -20,6 +21,7 @@ namespace Noumenon
         private readonly DutyTrackerService tracker;
         private readonly MainWindow mainWindow;
         private readonly ActivityTracker? personal;
+        private readonly DiskSpaceMonitor? diskSpace;
         private readonly DutyTimerWindow dutyTimerWindow;
         private readonly PvpMatchService pvpMatchService;
         private readonly PreviousPlayerNotifications? previousPlayerNotifications;
@@ -97,6 +99,7 @@ namespace Noumenon
                 personal = new ActivityTracker(config, framework, clientState, condition, playerState,
                     objectTable, tracker, log, exportDir);
                 mainWindow.Personal = personal;
+                diskSpace = new DiskSpaceMonitor(exportDir, framework, clientState, chat, log, mainWindow);
                 mainWindow.PlayerTrackImporter = new PlayerTrackLinkImport(pluginInterface, dataManager, config, log);
                 windowSystem.AddWindow(mainWindow);
                 if (!config.StorageAvailable)
@@ -234,6 +237,7 @@ namespace Noumenon
             foreach (var command in registeredCommands)
                 Cleanup(() => commandManager.RemoveHandler(command), $"{command} command handler");
             Cleanup(() => previousPlayerNotifications?.Dispose(), "previous-player notifications");
+            Cleanup(() => diskSpace?.Dispose(), "disk space monitoring");
             Cleanup(windowSystem.RemoveAllWindows, "windows");
             Cleanup(() => pvpMatchService?.Dispose(), "PvP tracking");
             Cleanup(() => mainWindow?.Dispose(), "main window");

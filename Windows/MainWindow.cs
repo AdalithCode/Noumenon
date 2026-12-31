@@ -16,6 +16,7 @@ namespace Noumenon
         private readonly IObjectTable objectTable;
         private readonly IFontHandle? dashboardFont;
         private readonly Dictionary<string, string> worldDatacenters = WorldCatalog.KnownWorlds();
+        internal string? DiskWarning { get; set; }
         internal IPluginLog? WorldLog { get; set; }
         private DateTime nextWorldLookup;
 
@@ -261,6 +262,13 @@ namespace Noumenon
         public override void Draw()
         {
             LoadWorlds();
+            if (DiskWarning != null)
+            {
+                ImGui.PushStyleColor(ImGuiCol.Text, RecordWarningColor);
+                try { ImGui.TextWrapped(DiskWarning); }
+                finally { ImGui.PopStyleColor(); }
+                ImGui.Separator();
+            }
             if (!config.StorageAvailable)
             {
                 DrawFailedLoadRestore();
