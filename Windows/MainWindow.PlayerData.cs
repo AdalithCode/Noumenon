@@ -6,6 +6,7 @@ namespace Noumenon
     {
         private PlayerViewData? playerViewData;
         private PeopleViewData? peopleViewData;
+        private int[]? statisticsLifetimeCounts;
         private PlayerFilterKey? peopleFilterKey;
         private (bool Unique, int Cutoff) statisticsCounting;
         private long playerViewHistoryVersion = -1;
@@ -139,13 +140,15 @@ namespace Noumenon
             lifetimeKey = key;
         }
 
+        private bool IsFrequentPlayer(DutyRecord record, PartyMemberSnapshot player, int count) =>
+            count >= excludeAt && !IsRecordingPlayer(record, player, lifetimeKey?.Local);
+
         private bool ExcludedFromStats(DutyRecord record, PartyMemberSnapshot player,
-            HashSet<(string, string)>? excluded = null, (string, string)? resolved = null)
+            HashSet<(string, string)>? excluded = null)
         {
             if (!excludeFrequentPlayers) return false;
-            var identity = resolved ?? PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-            if (lifetimeEncounters.GetValueOrDefault(identity) < excludeAt ||
-                IsRecordingPlayer(record, player, lifetimeKey?.Local)) return false;
+            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+            if (!IsFrequentPlayer(record, player, lifetimeEncounters.GetValueOrDefault(identity))) return false;
             excluded?.Add(identity);
             return true;
         }
@@ -165,6 +168,7 @@ namespace Noumenon
 
             var records = FilterDutyRecords(now, applyPlayerFilters: false).ToList();
             peopleViewData = new PeopleViewData(records, GetMatchingPlayerEncounters(records));
+            statisticsLifetimeCounts = null;
             selectedPeopleRow = null;
             playerViewData = null;
             peopleFilterKey = filterKey;
@@ -189,7 +193,7 @@ namespace Noumenon
                     Records = previous.Records,
                     Encounters = previous.Encounters,
                     ExcludedPlayers = previous.ExcludedPlayers,
-                    StatisticsEncounters = excludeFrequentPlayers ? previous.StatisticsEncounters : null,
+                    StatisticsEncounters = previous.StatisticsEncounters,
                     Overview = previous.Overview
                 };
             }
@@ -198,17 +202,34 @@ namespace Noumenon
             var allEncounters = people.Encounters;
             RefreshLifetimeEncounters();
             var excluded = new HashSet<(string, string)>();
-            var encounters = excludeFrequentPlayers
-                ? allEncounters.Where(e => !ExcludedFromStats(e.Record, e.Player, excluded, e.Identity)).ToList()
-                : allEncounters;
+            var encounters = excludeFrequentPlayers ? new List<PlayerEncounter>(allEncounters.Count) : allEncounters;
+            // Counts follow the shared encounter list and survive cutoff changes only while that list is valid.
+            var counts = excludeFrequentPlayers ? statisticsLifetimeCounts : null;
+            if (excludeFrequentPlayers && counts == null)
+            {
+                counts = new int[allEncounters.Count];
+                for (var i = 0; i < allEncounters.Count; i++)
+                    counts[i] = lifetimeEncounters.GetValueOrDefault(StatisticsIdentity(allEncounters[i]));
+                statisticsLifetimeCounts = counts;
+            }
             var orderedRecords = records.OrderBy(record => record.Timestamp).ToList();
             var target = CurrentTarget;
             var matchingDuties = new HashSet<DutyRecord>();
             var targetDuties = new HashSet<DutyRecord>();
             var firstDuty = new Dictionary<(string, string), DutyRecord?>();
             var repeatCount = 0;
-            foreach (var encounter in encounters)
+            for (var i = 0; i < allEncounters.Count; i++)
             {
+                var encounter = allEncounters[i];
+                if (counts != null)
+                {
+                    if (IsFrequentPlayer(encounter.Record, encounter.Player, counts[i]))
+                    {
+                        excluded.Add(StatisticsIdentity(encounter));
+                        continue;
+                    }
+                    encounters.Add(encounter);
+                }
                 matchingDuties.Add(encounter.Record);
                 if (target.Matches(encounter.Player.Race, encounter.Player.Gender)) targetDuties.Add(encounter.Record);
                 var key = StatisticsIdentity(encounter);
@@ -231,9 +252,8 @@ namespace Noumenon
             playerViewData = new PlayerViewData
             {
                 Records = orderedRecords,
-                Encounters = allEncounters,
+                Encounters = encounters,
                 ExcludedPlayers = excluded.Count,
-                StatisticsEncounters = excludeFrequentPlayers ? encounters.OrderBy(e => e.Record.Timestamp).ToList() : null,
                 Overview = new PlayerOverview(
                     firstDuty.Count, encounters.Count, matchingDuties.Count, currentDrought, longestDrought, targetDuties.Count, repeatCount)
             };
@@ -400,7 +420,7 @@ namespace Noumenon
             if (pendingStatistic != null || data.FailedStatistics.Contains(statistic)) return null;
 
             var unique = uniquePlayers;
-            var source = data.StatisticsEncounters ?? data.Encounters;
+            var source = data.Encounters;
             var input = new List<StatInput>(source.Count);
             foreach (var e in source)
             {
