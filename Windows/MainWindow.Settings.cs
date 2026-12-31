@@ -448,10 +448,51 @@ namespace Noumenon
             ClearSettingsSearch();
         }
 
+        private Task<(string Total, string[] Details)>? storageScan;
+        private long nextStorageScan;
+        private (string Total, string[] Details)? lastUsage;
+
+        private void DrawStorageUsage()
+        {
+            var now = Environment.TickCount64;
+            if (storageScan is { IsCompletedSuccessfully: true })
+                lastUsage = storageScan.Result;
+            var busy = storageScan is { IsCompleted: false };
+            if (ImGui.SmallButton("Refresh##Storage") && !busy)
+                nextStorageScan = 0;
+            ImGui.SameLine();
+            if (!busy && now >= nextStorageScan)
+            {
+                var folder = exportDirectory;
+                storageScan = Task.Run(() => Storage.StorageUsage.Read(folder));
+                nextStorageScan = now + 60_000;
+            }
+
+            if (lastUsage is { } usage && storageScan is not { IsFaulted: true })
+            {
+                if (ImGui.TreeNode($"Storage used   {usage.Total}###StorageUsage"))
+                {
+                    try
+                    {
+                        foreach (var line in usage.Details)
+                            ImGui.TextUnformatted(line);
+                    }
+                    finally { ImGui.TreePop(); }
+                }
+            }
+            else if (storageScan is { IsFaulted: true })
+            {
+                _ = storageScan.Exception;
+                ImGui.TextWrapped("Couldn't read the data folder. Try refreshing.");
+            }
+            else ImGui.TextDisabled("Checking storage...");
+        }
+
         private void DrawHistorySettings()
         {
             UpdateCsvExport();
             UpdateHistoryBackup();
+            DrawStorageUsage();
             DrawSettingsGroupHeading("Backups");
             ImGui.TextWrapped("Noumenon keeps 7 daily backups and 5 upgrade backups. Manual backups stay until you delete them.");
             ImGui.Spacing();
