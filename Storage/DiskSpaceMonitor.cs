@@ -28,9 +28,38 @@ internal sealed class DiskSpaceMonitor : IDisposable
         framework.Update += Update;
     }
 
+    private long nextRetry;
+    private string? announcedSave;
+    private bool announcedPersonal;
+
+    private void CheckSaves(long now)
+    {
+        var history = window.ActiveHistory;
+        var warning = history?.SaveWarning;
+        if (warning == null)
+            nextRetry = 0;
+        else if (nextRetry == 0)
+            nextRetry = now + 30_000;
+        else if (now >= nextRetry)
+            nextRetry = now + (history!.RetrySave() ? 30_000 : 1_000);
+
+        var personal = window.PersonalWarning;
+        if ((warning == announcedSave && (personal != null) == announcedPersonal) || !client.IsLoggedIn)
+            return;
+        if (warning != announcedSave)
+        {
+            announcedSave = warning;
+            if (warning == null) chat.Print("[Noumenon] Duty history saved successfully.");
+            else chat.PrintError($"[Noumenon] {warning}");
+        }
+        if (personal != null && !announcedPersonal) chat.PrintError($"[Noumenon] {personal}");
+        announcedPersonal = personal != null;
+    }
+
     private void Update(IFramework _)
     {
         var now = Environment.TickCount64;
+        CheckSaves(now);
         if (read == null)
         {
             if (now < nextCheck || !client.IsLoggedIn) return;

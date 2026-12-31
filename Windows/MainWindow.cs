@@ -259,16 +259,29 @@ namespace Noumenon
             }
         }
 
+        internal Storage.HistorySession? ActiveHistory => config.StorageAvailable ? config.History : null;
+        internal string? PersonalWarning => Personal?.Failed == true
+            ? "Personal tracking stopped. Check free space and /xllog, then reload Noumenon outside a duty."
+            : null;
+
+        private static void DrawStorageWarning(string message)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Text, RecordWarningColor);
+            try { ImGui.TextWrapped(message); }
+            finally { ImGui.PopStyleColor(); }
+            ImGui.Separator();
+        }
+
         public override void Draw()
         {
             LoadWorlds();
-            if (DiskWarning != null)
+            if (DiskWarning != null) DrawStorageWarning(DiskWarning);
+            if (ActiveHistory is { SaveWarning: { } warning } history)
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, RecordWarningColor);
-                try { ImGui.TextWrapped(DiskWarning); }
-                finally { ImGui.PopStyleColor(); }
-                ImGui.Separator();
+                DrawStorageWarning(warning);
+                if (ImGui.SmallButton("Retry save")) history.RetrySave();
             }
+            if (PersonalWarning is { } personalWarning) DrawStorageWarning(personalWarning);
             if (!config.StorageAvailable)
             {
                 DrawFailedLoadRestore();

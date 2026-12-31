@@ -262,7 +262,10 @@ Saved imports keep working if PlayerTrack is disabled.
 
 Noumenon checks the drive holding your history once a minute while you’re logged in.
 You’ll see a warning below 2 GiB free and another below 500 MiB. If space runs out,
-free up space before closing the game so Noumenon can retry saving.
+free up space before closing the game. If duty history fails to save, Noumenon
+tells you whether it saved a recovery copy and retries every 30 seconds.
+You can also click **Retry save**. Wait for the saved message before quitting.
+If personal tracking stops, reload outside a duty once history is safe.
 
 History is stored locally. Backups, restore, CSV export, and **Clear all records**
 are under **Settings → History & Exports**. Clearing records keeps your current

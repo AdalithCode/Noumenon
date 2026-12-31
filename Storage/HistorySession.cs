@@ -19,6 +19,26 @@ public sealed class HistorySession : IDisposable
     private HistoryWrite? lastCapture;
     private HistoryWrite? recoverySnapshot;
     private bool retryFullSave;
+    private volatile string? saveWarning;
+    internal string? SaveWarning => saveWarning;
+
+    internal bool RetrySave()
+    {
+        if (saveWarning == null || !Monitor.TryEnter(gate)) return false;
+        try
+        {
+            if (!retryFullSave || running || disposed || shutdownTimedOut ||
+                pending != null || pendingDuty != null || recoverySnapshot == null)
+                return false;
+
+            // Reuse the writer's latest full snapshot, including any active duty checkpoint.
+            pending = recoverySnapshot;
+            running = true;
+            worker = Task.Run(WritePending);
+            return true;
+        }
+        finally { Monitor.Exit(gate); }
+    }
     private bool shutdownTimedOut;
     private HistoryWrite? shutdownSnapshot;
     private Task worker = Task.CompletedTask;
@@ -298,6 +318,7 @@ public sealed class HistorySession : IDisposable
                         File.Delete(recoveryPath!);
                     retryFullSave = false;
                     lastError = null;
+                    saveWarning = null;
                 }
                 if (recoverySnapshot!.Duties.Any(row => !row.Pending) || recoverySnapshot.PlayerNotes?.Count > 0)
                     CheckDailyBackup();
@@ -316,10 +337,12 @@ public sealed class HistorySession : IDisposable
                     try
                     {
                         WriteRecovery(recoverySnapshot!);
+                        saveWarning = "Duty history couldn't save. A recovery copy was saved. Check free space and /xllog. Retrying automatically.";
                         failure = new IOException($"SQLite history was not saved. A recovery copy is at {recoveryPath}.", ex);
                     }
                     catch (Exception backupError)
                     {
+                        saveWarning = "Duty history and its recovery copy both failed to save. Keep the game open and check free space and /xllog. Retrying automatically.";
                         failure = new AggregateException("Could not save history or its recovery copy.", ex, backupError);
                     }
                     lastError = failure;
