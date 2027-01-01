@@ -75,34 +75,82 @@ namespace Noumenon
         private IEnumerable<int> BuildDutyAnalysis(DateTime now, bool showFirstClears, bool showJobBests)
         {
             var allRuns = new List<DutyRecord>();
-            var scanned = 0;
-            foreach (var record in config.History.Records)
+            var records = new List<DutyRecord>();
+            var times = new Dictionary<string, (long Ticks, int Runs)>();
+            var delays = new List<TimeSpan>();
+            int joined = 0, cleared = 0, pveRuns = 0, pveClears = 0, scanned = 0;
+            var chronological = true;
+            foreach (var run in config.History.Records)
             {
-                if (++scanned % 256 == 0) yield return 0;
-                if (MatchesDutyFilters(record, now) && MatchesDutyPlayerFilters(record)) allRuns.Add(record);
+                if (++scanned % 128 == 0) yield return 0;
+                if (!MatchesDutyFilters(run, now) || !MatchesDutyPlayerFilters(run)) continue;
+                allRuns.Add(run);
+                if (run.TimeInDuty > TimeSpan.Zero)
+                {
+                    var type = DutyClassification.DisplayType(run);
+                    var time = times.GetValueOrDefault(type);
+                    times[type] = (checked(time.Ticks + run.TimeInDuty.Ticks), time.Runs + 1);
+                }
+                if (run.JoinedInProgress)
+                {
+                    joined++;
+                    if (run.Completed) cleared++;
+                    if (run.TimeBeforeJoining() is { } delay) delays.Add(delay);
+                }
+                if (run.DutyType != "PvP") pveRuns++;
+                if (!run.Completed) continue;
+                if (records.Count > 0 && run.Timestamp < records[^1].Timestamp) chronological = false;
+                records.Add(run);
             }
             yield return 0;
-            var records = allRuns.Where(record => record.Completed).OrderBy(record => record.Timestamp).ToList();
-            var fullRuns = records.Where(record => !record.JoinedInProgress).ToList();
-            yield return 0;
-            var mostCommon = records.GroupBy(record => record.DutyName)
-                .Select(group => new DutyCount(group.Key, group.Count()))
-                .OrderByDescending(group => group.Count).ThenBy(group => group.Key).Take(5).ToArray();
-            yield return 0;
-            var heatmap = records.GroupBy(record => (record.Timestamp.DayOfWeek, Period: GetTimePeriod(record.Timestamp)))
-                .Select(group => new DutyHeatmapCell(group.Key.DayOfWeek, group.Key.Period,
-                    group.Count(), group.Average(record => record.TimeInDuty.TotalMinutes),
-                    group.Count(HasRecordedPvpResult),
-                    group.Count(record => HasRecordedPvpResult(record) && record.PvPPlacement == 1))).ToList();
 
-            yield return 0;
-            var joined = allRuns.Where(r => r.JoinedInProgress).ToList();
-            var delays = joined.Select(r => r.TimeBeforeJoining()).OfType<TimeSpan>().ToList();
-            string? joinSummary = null;
-            if (joined.Count > 0)
+            // Preserve chronological order for the calendar, heatmap and recent-run comparisons.
+            if (!chronological) records = records.OrderBy(run => run.Timestamp).ToList();
+            var fullRuns = new List<DutyRecord>();
+            var duties = new Dictionary<string, int>();
+            var cells = new Dictionary<(DayOfWeek Day, string Period), (int Runs, double Minutes, int Matches, int Wins)>();
+            var years = new Dictionary<int, Dictionary<DateTime, int>>();
+            double fullSeconds = 0, wipes = 0;
+            var pveOnly = true;
+            foreach (var run in records)
             {
-                var cleared = joined.Count(r => r.Completed);
-                joinSummary = $"Completed {cleared:N0} of {joined.Count:N0} runs joined in progress ({(double)cleared / joined.Count:P1}).";
+                if (++scanned % 128 == 0) yield return 0;
+                if (run.DutyType != "PvP")
+                {
+                    pveClears++;
+                    wipes += run.WipeCount;
+                }
+                if (!run.JoinedInProgress)
+                {
+                    fullRuns.Add(run);
+                    fullSeconds += run.TimeInDuty.TotalSeconds;
+                    if (run.DutyType == "PvP") pveOnly = false;
+                }
+                duties[run.DutyName] = duties.GetValueOrDefault(run.DutyName) + 1;
+                var day = run.Timestamp.Date;
+                if (!years.TryGetValue(day.Year, out var days)) years[day.Year] = days = [];
+                days[day] = days.GetValueOrDefault(day) + 1;
+
+                var slot = (day.DayOfWeek, GetTimePeriod(run.Timestamp));
+                var cell = cells.GetValueOrDefault(slot);
+                cell.Runs++;
+                cell.Minutes += run.TimeInDuty.TotalMinutes;
+                if (HasRecordedPvpResult(run))
+                {
+                    cell.Matches++;
+                    if (run.PvPPlacement == 1) cell.Wins++;
+                }
+                cells[slot] = cell;
+            }
+            yield return 0;
+            var mostCommon = duties.Select(pair => new DutyCount(pair.Key, pair.Value))
+                .OrderByDescending(group => group.Count).ThenBy(group => group.Key).Take(5).ToArray();
+            var heatmap = cells.Select(pair => new DutyHeatmapCell(pair.Key.Day, pair.Key.Period,
+                pair.Value.Runs, pair.Value.Minutes / pair.Value.Runs, pair.Value.Matches, pair.Value.Wins)).ToList();
+            string? joinSummary = null;
+            if (joined > 0)
+            {
+                joinSummary = $"Completed {cleared:N0} of {joined:N0} runs joined in progress ({(double)cleared / joined:P1}).";
                 if (delays.Count > 0)
                 {
                     var average = TimeSpan.FromSeconds(delays.Average(d => d.TotalSeconds));
@@ -110,27 +158,22 @@ namespace Noumenon
                 }
             }
             foreach (var step in RefreshLifetimeEncounters()) yield return step;
-            var timeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
-                .GroupBy(DutyClassification.DisplayType)
-                .Select(group => new TimeSlice(group.Key, TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks)), group.Count()))
+            var timeByType = times.Select(pair => new TimeSlice(pair.Key, TimeSpan.FromTicks(pair.Value.Ticks), pair.Value.Runs))
                 .OrderByDescending(row => row.Time).ThenBy(row => row.Type).ToList();
             yield return 0;
             var data = new DutyAnalysisData(
                 allRuns.Count, records.Count,
-                fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
-                joined.Count, mostCommon, heatmap)
+                fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullSeconds / fullRuns.Count),
+                joined, mostCommon, heatmap)
             {
                 JoinSummary = joinSummary,
-                PveWipes = records.Where(r => r.DutyType != "PvP").Average(r => (double?)r.WipeCount),
-                PveCompletion = allRuns.Where(r => r.DutyType != "PvP").Average(r => r.Completed ? (double?)100 : 0),
+                PveWipes = pveClears == 0 ? null : wipes / pveClears,
+                PveCompletion = pveRuns == 0 ? null : 100d * pveClears / pveRuns,
                 AllRuns = allRuns,
                 FullRuns = fullRuns,
-                PveRunsOnly = fullRuns.All(run => run.DutyType != "PvP"),
+                PveRunsOnly = pveOnly,
                 TimeByType = timeByType,
-                Calendar = records.GroupBy(record => record.Timestamp.Year)
-                    .Select(group => new ActivityYear(group.Key, group.Count(),
-                        group.GroupBy(record => record.Timestamp.Date).ToDictionary(day => day.Key, day => day.Count())))
-                    .ToList()
+                Calendar = years.Select(pair => new ActivityYear(pair.Key, pair.Value.Values.Sum(), pair.Value)).ToList()
             };
             // Charts also display the exclusion count, so prepare the table in this case.
             if (excludeFrequentPlayers)
@@ -772,6 +815,19 @@ namespace Noumenon
             data.ExcludedPlayers = excluded.Count;
         }
 
+        private IEnumerable<int> BuildDutyPvpBaseline(DutyAnalysisData data)
+        {
+            var scores = new List<MatchScore?>();
+            var scanned = 0;
+            foreach (var run in data.AllRuns)
+            {
+                if (++scanned % 256 == 0) yield return 0;
+                if (run.Completed && RecorderPvpPlayer(run) is { } player)
+                    scores.Add(CopyMatchScore(new PlayerEncounter { Record = run, Player = player }));
+            }
+            data.PvpBaseline = SummarizeScores(scores, countSamples: false);
+        }
+
         private List<DutyAnalysisRow> GetSortedDutyAnalysisRows(DutyAnalysisData data, int column, bool ascending)
         {
             if (data.Sort == (column, ascending) && data.SortedRows != null)
@@ -809,9 +865,7 @@ namespace Noumenon
             if (data.Rows == null && dutyAnalysisFilterKey is { } filters &&
                 !PrepareResults(data.AllRuns, BuildDutyAnalysisRows(data, filters.FirstClears, filters.JobBests))) return;
             var stats = data.Rows!;
-            data.PvpBaseline ??= BuildPvpStatistics(data.AllRuns.Where(r => r.Completed && r.DutyType == "PvP")
-                .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(e => e.Player != null)
-                .Select(e => new PlayerEncounter { Record = e.Run, Player = e.Player! }));
+            if (data.PvpBaseline == null && !PrepareResults(stats, BuildDutyPvpBaseline(data))) return;
             DrawSectionHeading(PvpOnly ? "Stats by Map" : "Stats by Duty");
             DrawColumnsButton("Duty Analysis");
             ImGui.PushTextWrapPos();
@@ -844,46 +898,54 @@ namespace Noumenon
                             spec.SortDirection == ImGuiSortDirection.Ascending);
                         sortSpecs.SpecsDirty = false;
                     }
-                    foreach (var row in stats)
+                    var clipper = ImGui.ImGuiListClipper();
+                    try
                     {
-                        ImGui.TableNextRow();
-                        if (SetConfiguredColumnIndex(0))
+                        clipper.Begin(stats.Count);
+                        while (clipper.Step())
+                        for (var i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
                         {
-                            if (ImGui.Selectable(row.Duty))
-                                selectedDutyPage = row.Duty;
-                            if (ImGui.IsItemHovered())
-                                ImGui.SetTooltip($"View {row.Duty}");
+                            var row = stats[i];
+                            ImGui.TableNextRow();
+                            if (SetConfiguredColumnIndex(0))
+                            {
+                                if (ImGui.Selectable(row.Duty))
+                                    selectedDutyPage = row.Duty;
+                                if (ImGui.IsItemHovered())
+                                    ImGui.SetTooltip($"View {row.Duty}");
+                            }
+                            DrawTableCell(1, row.Runs.ToString());
+                            PerformanceCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})",
+                                row.CompletionRate, row.IsPvp ? null : data.PveCompletion, row.TotalRuns, percent: true);
+                            DrawTableCell(31, row.FirstClear?.ToString("yyyy-MM-dd") ?? "-");
+                            DrawTableCell(32, row.RunsToFirstClear?.ToString() ?? "-");
+                            if (SetConfiguredColumnIndex(33))
+                            {
+                                ImGui.TextUnformatted(row.JobBests.FirstOrDefault()?.Label ?? "-");
+                                if (row.JobBests.Length > 0 && ImGui.IsItemHovered())
+                                    ImGui.SetTooltip(string.Join(Environment.NewLine, row.JobBests.Select(best => best.Label)));
+                            }
+                            if (row.Runs == 0)
+                            {
+                                for (var column = 2; column < 30; column++)
+                                    DrawTableCell(column, "-");
+                                continue;
+                            }
+                            DrawTableCell(2, row.Deaths?.ToString() ?? "-");
+                            DrawTableCell(3, row.AverageDeaths?.ToString("F2") ?? "-");
+                            DrawTableCell(4, row.TotalWipes.ToString());
+                            PerformanceCell(5, row.WipesPerRun.ToString("F2"), row.WipesPerRun,
+                                row.IsPvp ? null : data.PveWipes, row.Runs, lower: true);
+                            DrawTableCell(6, FormatDuration(row.AverageTime));
+                            DrawTableCell(7, row.InProgress.ToString());
+                            DrawTableCell(8, row.Sprouts.ToString());
+                            DrawTableCell(9, row.Mentors.ToString());
+                            DrawTableCell(10, row.Players.ToString());
+                            DrawTableCell(11, row.TargetPlayers.ToString());
+                            DrawPvpStatisticCells(12, row.Pvp, baseline: data.PvpBaseline);
                         }
-                        DrawTableCell(1, row.Runs.ToString());
-                        PerformanceCell(30, $"{row.CompletionRate:0.#}% ({row.Runs}/{row.TotalRuns})",
-                            row.CompletionRate, row.IsPvp ? null : data.PveCompletion, row.TotalRuns, percent: true);
-                        DrawTableCell(31, row.FirstClear?.ToString("yyyy-MM-dd") ?? "-");
-                        DrawTableCell(32, row.RunsToFirstClear?.ToString() ?? "-");
-                        if (SetConfiguredColumnIndex(33))
-                        {
-                            ImGui.TextUnformatted(row.JobBests.FirstOrDefault()?.Label ?? "-");
-                            if (row.JobBests.Length > 0 && ImGui.IsItemHovered())
-                                ImGui.SetTooltip(string.Join(Environment.NewLine, row.JobBests.Select(best => best.Label)));
-                        }
-                        if (row.Runs == 0)
-                        {
-                            for (var column = 2; column < 30; column++)
-                                DrawTableCell(column, "-");
-                            continue;
-                        }
-                        DrawTableCell(2, row.Deaths?.ToString() ?? "-");
-                        DrawTableCell(3, row.AverageDeaths?.ToString("F2") ?? "-");
-                        DrawTableCell(4, row.TotalWipes.ToString());
-                        PerformanceCell(5, row.WipesPerRun.ToString("F2"), row.WipesPerRun,
-                            row.IsPvp ? null : data.PveWipes, row.Runs, lower: true);
-                        DrawTableCell(6, FormatDuration(row.AverageTime));
-                        DrawTableCell(7, row.InProgress.ToString());
-                        DrawTableCell(8, row.Sprouts.ToString());
-                        DrawTableCell(9, row.Mentors.ToString());
-                        DrawTableCell(10, row.Players.ToString());
-                        DrawTableCell(11, row.TargetPlayers.ToString());
-                        DrawPvpStatisticCells(12, row.Pvp, baseline: data.PvpBaseline);
                     }
+                    finally { clipper.Destroy(); }
                 }
                 finally
                 {
