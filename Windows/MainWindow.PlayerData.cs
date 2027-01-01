@@ -144,10 +144,10 @@ namespace Noumenon
             count >= excludeAt && !IsRecordingPlayer(record, player, lifetimeKey?.Local);
 
         private bool ExcludedFromStats(DutyRecord record, PartyMemberSnapshot player,
-            HashSet<(string, string)>? excluded = null)
+            HashSet<(string, string)>? excluded = null, (string, string)? resolved = null)
         {
             if (!excludeFrequentPlayers) return false;
-            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+            var identity = resolved ?? PlayerIdentityLinks.Resolve(config, player.Name, player.World);
             if (!IsFrequentPlayer(record, player, lifetimeEncounters.GetValueOrDefault(identity))) return false;
             excluded?.Add(identity);
             return true;
@@ -320,7 +320,7 @@ namespace Noumenon
         private (string Name, string World) StatisticsIdentity(PlayerEncounter encounter) =>
             encounter.Identity ?? PlayerIdentityLinks.Resolve(config, encounter.Player.Name, encounter.Player.World);
 
-        private sealed record StatInput((string, string) Key, (string, string) Identity,
+        private readonly record struct StatInput((string, string) Key, (string, string) Identity,
             DateTime Timestamp, int? PveDeaths, MatchScore? Score);
 
         private struct PlayerMean
@@ -336,19 +336,20 @@ namespace Noumenon
             }
         }
 
-        private static PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, IEnumerable<StatInput> group)
+        private static PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, List<StatInput> input, IEnumerable<int> group)
         {
             PlayerMean pve = default, wins = default, damage = default, taken = default,
                 healing = default, kills = default, deaths = default, assists = default;
             int players = 0, totalDeaths = 0;
-            foreach (var player in group.GroupBy(e => e.Identity))
+            foreach (var player in group.GroupBy(i => input[i].Identity))
             {
                 players++;
                 ScoreTotal dealt = default, received = default, healed = default,
                     killed = default, died = default, assisted = default;
                 int pveDeaths = 0, runs = 0, victories = 0, matches = 0;
-                foreach (var encounter in player)
+                foreach (var index in player)
                 {
+                    var encounter = input[index];
                     if (encounter.PveDeaths is int count)
                     {
                         pveDeaths = checked(pveDeaths + count);
@@ -448,19 +449,21 @@ namespace Noumenon
 
         private static StatisticResult CalculateStatistics(List<StatInput> input, PlayerStatistic statistic, bool unique)
         {
-            PlayerStatisticRow Stats((string, string) key, IEnumerable<StatInput> group) => unique
-                ? UniqueStatistics(key, group)
+            PlayerStatisticRow Stats((string, string) key, IEnumerable<int> group) => unique
+                ? UniqueStatistics(key, input, group)
                 : new PlayerStatisticRow(key.Item1, key.Item2, group.Count(),
-                    TotalKnownDeaths(group.Select(e => e.PveDeaths)), group.Average(e => e.PveDeaths))
+                    TotalKnownDeaths(group.Select(i => input[i].PveDeaths)), group.Average(i => input[i].PveDeaths))
                 {
-                    PveSamples = group.Count(e => e.PveDeaths.HasValue),
-                    Pvp = SummarizeScores(group.Select(e => e.Score), countSamples: true)
+                    PveSamples = group.Count(i => input[i].PveDeaths.HasValue),
+                    Pvp = SummarizeScores(group.Select(i => input[i].Score), countSamples: true)
                 };
 
-            var source = statistic == PlayerStatistic.RaceAndGender
-                ? input.Where(e => KnownStatistic(e.Key.Item2)) : input;
-            var groups = source.OrderBy(e => e.Timestamp)
-                .GroupBy(e => statistic == PlayerStatistic.Race ? (e.Key.Item1, "") : e.Key).ToList();
+            // Sort and group indices so each copied encounter is stored only once.
+            var source = Enumerable.Range(0, input.Count);
+            if (statistic == PlayerStatistic.RaceAndGender)
+                source = source.Where(i => KnownStatistic(input[i].Key.Item2));
+            var groups = source.OrderBy(i => input[i].Timestamp)
+                .GroupBy(i => statistic == PlayerStatistic.Race ? (input[i].Key.Item1, "") : input[i].Key).ToList();
             var rows = groups.Select(group => Stats(group.Key, group));
             var average = Stats(("", ""), groups.SelectMany(group => group).ToList());
             var result = statistic is PlayerStatistic.Status or PlayerStatistic.World or PlayerStatistic.Datacenter
