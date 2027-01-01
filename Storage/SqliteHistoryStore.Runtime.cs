@@ -143,7 +143,11 @@ public sealed partial class SqliteHistoryStore
         return data;
     }
 
-    internal static HistoryWrite Capture(HistoryData data, HistoryWrite? previous = null, DutyRecord? changed = null)
+    internal static HistoryWrite Capture(HistoryData data, HistoryWrite? previous = null, DutyRecord? changed = null) =>
+        CaptureChanges(data, previous, changed, null);
+
+    internal static HistoryWrite CaptureChanges(HistoryData data, HistoryWrite? previous, DutyRecord? changed,
+        HashSet<DutyRecord>? batch)
     {
         var cached = previous?.Duties.ToDictionary(row => row.Id);
         var rows = new List<DutyWrite>(data.Records.Count + 1);
@@ -151,7 +155,8 @@ public sealed partial class SqliteHistoryStore
         {
             if (!data.RecordIds.TryGetValue(record, out var id))
                 data.RecordIds.Add(record, id = Guid.NewGuid().ToString("N"));
-            if (!pending && !ReferenceEquals(record, changed) && cached != null &&
+            if (!pending && !ReferenceEquals(record, changed) && batch?.Contains(record) != true &&
+                cached != null &&
                 cached.TryGetValue(id, out var row) && !row.Pending)
                 rows.Add(row);
             else

@@ -273,6 +273,8 @@ namespace Noumenon.PvP
             return false;
         }
 
+        private readonly HashSet<DutyRecord> expiredLookups = new(ReferenceEqualityComparer.Instance);
+
         private void FinishPvpLookup(DutyRecord? record)
         {
             if (record == null || record.PvPLookupFinished || ReferenceEquals(record, config.History.PendingDuty) ||
@@ -280,7 +282,7 @@ namespace Noumenon.PvP
                 return;
 
             record.PvPLookupFinished = true;
-            config.History.SaveChange(record);
+            expiredLookups.Add(record);
         }
 
         private void DiscoverNewDuties()
@@ -487,7 +489,18 @@ namespace Noumenon.PvP
         private void OnFrameworkUpdate(IFramework framework)
         {
             lock (lifecycleGate)
-                UpdatePendingMatches();
+            {
+                try { UpdatePendingMatches(); }
+                finally
+                {
+                    // Restore and normal expiry can finish many records in the same update.
+                    if (expiredLookups.Count > 0)
+                    {
+                        config.History.SaveChanges(expiredLookups);
+                        expiredLookups.Clear();
+                    }
+                }
+            }
         }
 
         private void UpdatePendingMatches()

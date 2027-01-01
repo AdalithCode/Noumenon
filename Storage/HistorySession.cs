@@ -176,11 +176,13 @@ public sealed class HistorySession : IDisposable
     // Pass the edited duty. Additions, removals, player notes and the active duty are always captured.
     internal void SaveChange(DutyRecord? changed = null) => QueueSave(lastCapture, changed);
 
-    private void QueueSave(HistoryWrite? previous, DutyRecord? changed)
+    internal void SaveChanges(HashSet<DutyRecord> batch) => QueueSave(lastCapture, null, batch);
+
+    private void QueueSave(HistoryWrite? previous, DutyRecord? changed, HashSet<DutyRecord>? batch = null)
     {
         lock (gate)
             ObjectDisposedException.ThrowIf(disposed, this);
-        var snapshot = SqliteHistoryStore.Capture(data, previous, changed);
+        var snapshot = SqliteHistoryStore.CaptureChanges(data, previous, changed, batch);
         lastCapture = snapshot;
         lock (gate)
         {
