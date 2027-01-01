@@ -56,14 +56,19 @@ namespace Noumenon
             public double? AverageDeaths => KnownDeathEncounters == 0 ? null : (double?)TotalDeaths / KnownDeathEncounters;
         }
 
-        private List<PlayerEncounter> GetMatchingPlayerEncounters(IEnumerable<DutyRecord> records)
+        private IEnumerable<int> BuildPeopleView(DateTime now)
         {
             var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
+            var records = new List<DutyRecord>();
             var encounters = new List<PlayerEncounter>();
+            int scanned = 0;
             var seen = new HashSet<(string Name, string World)>();
             var visited = new HashSet<DutyRecord>(ReferenceEqualityComparer.Instance);
-            foreach (var record in records)
+            foreach (var record in config.History.Records)
             {
+                if (++scanned % 32 == 0) yield return 0;
+                if (!record.Completed || !MatchesDutyFilters(record, now)) continue;
+                records.Add(record);
                 if (!visited.Add(record)) continue;
                 seen.Clear();
                 foreach (var player in record.Party)
@@ -76,29 +81,43 @@ namespace Noumenon
                         encounters.Add(new PlayerEncounter { Record = record, Player = player, Identity = identity });
                 }
             }
-            if (minimumEncounters <= 1)
-                return encounters;
-
-            var counts = new Dictionary<(string, string), int>();
-            foreach (var encounter in encounters)
+            if (minimumEncounters > 1)
             {
-                var identity = StatisticsIdentity(encounter);
-                counts[identity] = counts.GetValueOrDefault(identity) + 1;
+                var counts = new Dictionary<(string, string), int>();
+                foreach (var encounter in encounters)
+                {
+                    if (++scanned % 512 == 0) yield return 0;
+                    var identity = StatisticsIdentity(encounter);
+                    counts[identity] = counts.GetValueOrDefault(identity) + 1;
+                }
+                var kept = 0;
+                for (var i = 0; i < encounters.Count; i++)
+                {
+                    if (i % 512 == 511) yield return 0;
+                    var entry = encounters[i];
+                    if (counts[StatisticsIdentity(entry)] >= minimumEncounters) encounters[kept++] = entry;
+                }
+                encounters.RemoveRange(kept, encounters.Count - kept);
             }
-            encounters.RemoveAll(entry => counts[StatisticsIdentity(entry)] < minimumEncounters);
-            return encounters;
+            peopleViewData = new PeopleViewData(records, encounters);
         }
 
         private List<PeopleTableRow> GetPeopleRows(PeopleViewData data)
         {
-            if (data.People != null)
-                return data.People;
+            if (data.People == null)
+                foreach (var _ in BuildPeopleRows(data)) { }
+            return data.People!;
+        }
 
+        private IEnumerable<int> BuildPeopleRows(PeopleViewData data)
+        {
+            int scanned = 0, repeats = 0, matching = 0;
             var duties = new HashSet<string>();
             var races = new Dictionary<string, (int Count, DateTime Last)>();
             var groups = new Dictionary<(string Name, string World), List<PlayerEncounter>>();
             foreach (var entry in data.Encounters)
             {
+                if (++scanned % 512 == 0) yield return 0;
                 var identity = StatisticsIdentity(entry);
                 if (!groups.TryGetValue(identity, out var entries))
                     groups.Add(identity, entries = new List<PlayerEncounter>(1));
@@ -109,6 +128,7 @@ namespace Noumenon
             var target = CurrentTarget;
             foreach (var (identity, group) in groups)
             {
+                if (++scanned % 128 == 0) yield return 0;
                 int knownDeaths = 0, totalDeaths = 0, deathless = 0;
                 int sprouts = 0, mentors = 0, teammates = 0, enemies = 0;
                 bool hasPvp = false;
@@ -181,17 +201,20 @@ namespace Noumenon
                     EnemyEncounters = enemies
                 };
                 people.Add(row);
-                if (row.TimesSeen > 1) data.RepeatPlayers++;
-                if (target.Matches(row.Race, row.Gender)) data.MatchingPeople++;
+                if (row.TimesSeen > 1) repeats++;
+                if (target.Matches(row.Race, row.Gender)) matching++;
             }
+            data.MatchingPeople = matching;
+            data.RepeatPlayers = repeats;
             data.People = people;
-            return people;
         }
 
         private void DrawPeopleTab()
         {
-            var data = GetPeopleViewData();
-            var people = GetPeopleRows(data);
+            var data = PreparePeopleView(true);
+            if (data == null) return;
+            if (data.People == null && !PrepareResults(data.Encounters, BuildPeopleRows(data))) return;
+            var people = data.People!;
             ResolvePeopleSelection(data);
             DrawSectionHeading("Players You've Met");
             DrawColumnsButton("People");
@@ -211,6 +234,83 @@ namespace Noumenon
             finally { ImGui.PopTextWrapPos(); }
             ImGui.Spacing();
             DrawPeopleList(data, ImGui.GetContentRegionAvail().Y, ImGui.GetID(string.Empty));
+        }
+
+        private IComparable? PeopleSortValue(PeopleTableRow player, int column) => column switch
+        {
+            1 => DisplayPlayerWorld(player.World),
+            2 => player.Race,
+            3 => player.Gender,
+            4 => player.TimesSeen,
+            5 => player.TotalDeaths,
+            6 => player.AverageDeaths,
+            7 => player.FirstSeen,
+            8 => player.LastSeen,
+            9 => player.DifferentDuties,
+            10 => player.KnownDeathEncounters,
+            11 => player.DeathlessEncounters,
+            12 => player.SproutEncounters,
+            13 => player.MentorEncounters,
+            14 => PvpTableStatisticValue(player.Pvp, 0),
+            15 => PvpTableStatisticValue(player.Pvp, 1),
+            16 => PvpTableStatisticValue(player.Pvp, 2),
+            17 => player.TeammateEncounters,
+            18 => player.EnemyEncounters,
+            34 => player.QueuedTogether,
+            >= 19 and <= 33 => PvpTableStatisticValue(player.Pvp, column - 16),
+            _ => DisplayPlayerName(player.Name, player.World)
+        };
+
+        private Task<int[]>? peopleSortWork;
+
+        private IEnumerable<int> SortPeople(PeopleViewData data, List<PeopleTableRow> people, int column, bool ascending)
+        {
+            var keys = new (string Name, IComparable? Value)[people.Count];
+            for (var i = 0; i < people.Count; i++)
+            {
+                if (i % 256 == 255) yield return 0;
+                var player = people[i];
+                keys[i] = (DisplayPlayerName(player.Name, player.World), column == 0 ? null : PeopleSortValue(player, column));
+            }
+
+            int[] order;
+            if (people.Count < 1000 || resultsStart == 0)
+                order = OrderPeople(keys, column, ascending);
+            else
+            {
+                // A previous sort may still be finishing after the filter or column changed.
+                while (peopleSortWork is { IsCompleted: false }) yield return WaitForWorker;
+                peopleSortWork = StartPeopleSort(keys, column, ascending);
+                while (!peopleSortWork.IsCompleted) yield return WaitForWorker;
+                var finished = peopleSortWork;
+                peopleSortWork = null;
+                if (!finished.IsCompletedSuccessfully)
+                {
+                    WorldLog?.Warning(finished.Exception, "Could not sort the People table.");
+                    yield break;
+                }
+                order = finished.Result;
+            }
+
+            var sorted = new List<PeopleTableRow>(order.Length);
+            foreach (var index in order)
+            {
+                if (sorted.Count % 2048 == 2047) yield return 0;
+                sorted.Add(people[index]);
+            }
+            data.People = sorted;
+        }
+
+        // Pass only copied strings and scalar values to the worker, never rows or history.
+        private static Task<int[]> StartPeopleSort((string Name, IComparable? Value)[] keys, int column, bool ascending) =>
+            Task.Run(() => OrderPeople(keys, column, ascending));
+
+        private static int[] OrderPeople((string Name, IComparable? Value)[] keys, int column, bool ascending)
+        {
+            var indices = Enumerable.Range(0, keys.Length);
+            if (column == 0)
+                return (ascending ? indices.OrderBy(i => keys[i].Name) : indices.OrderByDescending(i => keys[i].Name)).ToArray();
+            return SortTableRows(indices, i => keys[i].Value, ascending, i => keys[i].Name).ToArray();
         }
 
         private void DrawPeopleList(PeopleViewData data, float height, uint tableScope)
@@ -233,37 +333,15 @@ namespace Noumenon
                             ? sortSpecs.Specs.SortDirection : ImGuiSortDirection.Ascending;
                         if (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction))
                         {
-                            if (sortColumn == 0)
+                            if (!PrepareResults((people, sortColumn, direction),
+                                SortPeople(data, people, sortColumn, direction == ImGuiSortDirection.Ascending), showStatus: false))
                             {
-                                string Name(PeopleTableRow row) => DisplayPlayerName(row.Name, row.World);
-                                people = direction == ImGuiSortDirection.Ascending
-                                    ? people.OrderBy(Name).ToList() : people.OrderByDescending(Name).ToList();
+                                ImGui.TableNextRow();
+                                ImGui.TableSetColumnIndex(0);
+                                ImGui.TextDisabled("Sorting...");
+                                return;
                             }
-                            else people = SortTableRows(people, player => sortColumn switch
-                            {
-                                1 => DisplayPlayerWorld(player.World),
-                                2 => player.Race,
-                                3 => player.Gender,
-                                4 => player.TimesSeen,
-                                5 => player.TotalDeaths,
-                                6 => player.AverageDeaths,
-                                7 => player.FirstSeen,
-                                8 => player.LastSeen,
-                                9 => player.DifferentDuties,
-                                10 => player.KnownDeathEncounters,
-                                11 => player.DeathlessEncounters,
-                                12 => player.SproutEncounters,
-                                13 => player.MentorEncounters,
-                                14 => PvpTableStatisticValue(player.Pvp, 0),
-                                15 => PvpTableStatisticValue(player.Pvp, 1),
-                                16 => PvpTableStatisticValue(player.Pvp, 2),
-                                17 => player.TeammateEncounters,
-                                18 => player.EnemyEncounters,
-                                34 => player.QueuedTogether,
-                                >= 19 and <= 33 => PvpTableStatisticValue(player.Pvp, sortColumn - 16),
-                                _ => DisplayPlayerName(player.Name, player.World)
-                            }, direction == ImGuiSortDirection.Ascending, player => DisplayPlayerName(player.Name, player.World));
-                            data.People = people;
+                            people = data.People!;
                             data.PeopleSort = (sortColumn, (int)direction);
                             sortSpecs.SpecsDirty = false;
                         }

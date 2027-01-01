@@ -27,6 +27,7 @@ namespace Noumenon
         private void DrawStatisticsTab()
         {
             var data = GetPlayerViewData();
+            if (data == null) return;
             try
             {
                 if (!ImGui.BeginChild("StatisticsContent", Vector2.Zero, false)) return;
@@ -249,7 +250,7 @@ namespace Noumenon
                     ImGui.TextWrapped("Couldn’t calculate this table. Check /xllog for details.");
                     if (ImGui.SmallButton("Retry")) data.FailedStatistics.Remove(statistic);
                 }
-                else ImGui.TextDisabled("Updating statistics...");
+                else if (frameWork == null) ImGui.TextDisabled("Updating statistics...");
                 return;
             }
             if (rows.Count == 0)

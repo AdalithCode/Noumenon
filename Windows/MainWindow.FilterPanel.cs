@@ -190,9 +190,11 @@ namespace Noumenon
         private sealed record FrameWork(object Key, IEnumerator<int> Steps);
         private FrameWork? frameWork;
         private long resultsStart;
+        private bool resultsVisible;
 
         private void DrawResults(Action<MainWindow> draw)
         {
+            resultsVisible = true;
             resultsStart = Stopwatch.GetTimestamp();
             try { draw(this); }
             finally
@@ -208,7 +210,10 @@ namespace Noumenon
             frameWork = null;
         }
 
-        private bool PrepareResults(object key, IEnumerable<int> steps)
+        // A zero checkpoint can continue within budget. A worker wait always yields to the game.
+        private const int WaitForWorker = 1;
+
+        private bool PrepareResults(object key, IEnumerable<int> steps, bool showStatus = true)
         {
             // Detail windows and other synchronous callers need the complete result immediately.
             if (resultsStart == 0)
@@ -224,8 +229,8 @@ namespace Noumenon
             }
             while (frameWork!.Steps.MoveNext())
             {
-                if (Stopwatch.GetElapsedTime(resultsStart).TotalMilliseconds < 3) continue;
-                ImGui.TextDisabled("Updating results...");
+                if (frameWork.Steps.Current != WaitForWorker && Stopwatch.GetElapsedTime(resultsStart).TotalMilliseconds < 3) continue;
+                if (showStatus) ImGui.TextDisabled("Updating results...");
                 resultsStart = 0;
                 return false;
             }

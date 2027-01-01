@@ -156,7 +156,9 @@ namespace Noumenon
             return true;
         }
 
-        private PeopleViewData GetPeopleViewData()
+        private PeopleViewData GetPeopleViewData() => PreparePeopleView(false)!;
+
+        private PeopleViewData? PreparePeopleView(bool incremental)
         {
             // Count weighting and frequent-player exclusion only affect statistics.
             var filterKey = GetPlayerViewFilterKey() with { Unique = false, Cutoff = 0 };
@@ -169,10 +171,17 @@ namespace Noumenon
                 playerViewDateIndex == dateIndex)
                 return peopleViewData;
 
-            var records = FilterDutyRecords(now, applyPlayerFilters: false).ToList();
-            peopleViewData = new PeopleViewData(records, GetMatchingPlayerEncounters(records));
-            statisticsLifetimeCounts = null;
+            var key = (filterKey, dateIndex, config.History.ChangeVersion, config.History.Records.Count);
             selectedPeopleRow = null;
+            if (incremental)
+            {
+                if (!PrepareResults(key, BuildPeopleView(now))) return null;
+            }
+            else
+            {
+                foreach (var _ in BuildPeopleView(now)) { }
+            }
+            statisticsLifetimeCounts = null;
             playerViewData = null;
             peopleFilterKey = filterKey;
             playerViewHistoryVersion = config.History.ChangeVersion;
@@ -181,9 +190,10 @@ namespace Noumenon
             return peopleViewData;
         }
 
-        private PlayerViewData GetPlayerViewData()
+        private PlayerViewData? GetPlayerViewData()
         {
-            var people = GetPeopleViewData();
+            var people = PreparePeopleView(true);
+            if (people == null) return null;
             var counting = (Unique: uniquePlayers, Cutoff: excludeFrequentPlayers ? excludeAt : 0);
             if (playerViewData is { } previous && statisticsCounting.Cutoff == counting.Cutoff)
             {
@@ -201,9 +211,16 @@ namespace Noumenon
                 };
             }
 
+            if (!PrepareResults((people.Encounters, counting), BuildStatisticsView(people))) return null;
+            statisticsCounting = counting;
+            return playerViewData;
+        }
+
+        private IEnumerable<int> BuildStatisticsView(PeopleViewData people)
+        {
             var records = people.Records;
             var allEncounters = people.Encounters;
-            foreach (var _ in RefreshLifetimeEncounters()) { }
+            foreach (var step in RefreshLifetimeEncounters()) yield return step;
             var excluded = new HashSet<(string, string)>();
             var encounters = excludeFrequentPlayers ? new List<PlayerEncounter>(allEncounters.Count) : allEncounters;
             // Counts follow the shared encounter list and survive cutoff changes only while that list is valid.
@@ -212,7 +229,10 @@ namespace Noumenon
             {
                 counts = new int[allEncounters.Count];
                 for (var i = 0; i < allEncounters.Count; i++)
+                {
+                    if (i % 512 == 511) yield return 0;
                     counts[i] = lifetimeEncounters.GetValueOrDefault(StatisticsIdentity(allEncounters[i]));
+                }
                 statisticsLifetimeCounts = counts;
             }
             var orderedRecords = records.OrderBy(record => record.Timestamp).ToList();
@@ -223,6 +243,7 @@ namespace Noumenon
             var repeatCount = 0;
             for (var i = 0; i < allEncounters.Count; i++)
             {
+                if (i % 512 == 511) yield return 0;
                 var encounter = allEncounters[i];
                 if (counts != null)
                 {
@@ -260,8 +281,6 @@ namespace Noumenon
                 Overview = new PlayerOverview(
                     firstDuty.Count, encounters.Count, matchingDuties.Count, currentDrought, longestDrought, targetDuties.Count, repeatCount)
             };
-            statisticsCounting = counting;
-            return playerViewData;
         }
 
         private List<PlayerStatisticRow> GetSortedPlayerStatistics(PlayerViewData data, PlayerStatistic statistic,
@@ -423,11 +442,19 @@ namespace Noumenon
             if (data.Statistics.TryGetValue(statistic, out var cached)) return cached;
             if (pendingStatistic != null || data.FailedStatistics.Contains(statistic)) return null;
 
+            if (!PrepareResults((data.StatisticsToken, statistic), PrepareStatisticInput(data, statistic))) return null;
+            return data.Statistics.GetValueOrDefault(statistic);
+        }
+
+        private IEnumerable<int> PrepareStatisticInput(PlayerViewData data, PlayerStatistic statistic)
+        {
             var unique = uniquePlayers;
             var source = data.Encounters;
             var input = new List<StatInput>(source.Count);
-            foreach (var e in source)
+            for (var i = 0; i < source.Count; i++)
             {
+                if (i % 512 == 511) yield return 0;
+                var e = source[i];
                 if (!HasStatistic(e.Player, statistic)) continue;
                 var score = CopyMatchScore(e);
                 var key = StatisticKey(e.Player, statistic == PlayerStatistic.Race ? PlayerStatistic.RaceAndGender : statistic);
@@ -439,11 +466,11 @@ namespace Noumenon
             if (input.Count >= 1000)
             {
                 pendingStatistic = StartStatistic(data.StatisticsToken, statistic, input, unique);
-                return null;
+                yield break;
             }
             var result = CalculateStatistics(input, statistic, unique);
             data.Averages[statistic] = result.Average;
-            return data.Statistics[statistic] = result.Rows;
+            data.Statistics[statistic] = result.Rows;
         }
 
         private static PendingStatistic StartStatistic(object token, PlayerStatistic statistic, List<StatInput> input, bool unique) =>

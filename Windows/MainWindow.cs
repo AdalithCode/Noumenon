@@ -103,6 +103,8 @@ namespace Noumenon
 
         public override void PostDraw()
         {
+            if (!resultsVisible) CancelFrameWork();
+            resultsVisible = false;
             if (appearanceColorCount > 0)
                 ImGui.PopStyleColor(appearanceColorCount);
             appearanceColorCount = 0;
