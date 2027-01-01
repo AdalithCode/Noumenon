@@ -15,15 +15,39 @@ namespace Noumenon
             bool JoinedInProgress, int WipeCount, int LalafellCount, string PlayerJob,
             TimeSpan TimeInDuty, bool Completed, (string Name, string Job, string Race)[] Party);
 
-        internal static Row[] Capture(IEnumerable<DutyRecord> records) => CaptureRows(records, (_, player) => player.Name);
+        internal static Row[] CaptureAnonymous(IEnumerable<DutyRecord> records, PlayerAnonymizer anonymizer,
+            bool useJobs, Dictionary<uint, string> duties, string[] races)
+        {
+            // Edited text can contain identifying information. Only export trusted labels.
+            var names = new HashSet<string>(duties.Values, StringComparer.OrdinalIgnoreCase);
+            var types = DutyClassification.SupportedTypes.Select(type => type.Name)
+                .Concat(["Alliance Raids", "Savage Raids", "Extreme Trials", "Unreal Trials"])
+                .ToHashSet(StringComparer.Ordinal);
+            var jobs = JobCatalog.Roles.SelectMany(role => role.Options).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string Job(string job) => jobs.TryGetValue(job, out var known) ? known : "Unknown";
 
-        internal static Row[] CaptureAnonymous(IEnumerable<DutyRecord> records, Func<DutyRecord, PartyMemberSnapshot, string> playerName) =>
-            CaptureRows(records, playerName);
+            return records.Select(record =>
+            {
+                if (!duties.TryGetValue(record.ContentFinderConditionId ?? 0, out var name) &&
+                    !names.TryGetValue(record.DutyName, out name))
+                    name = "Custom duty";
+                var type = DutyClassification.DutyType(record);
+                return new Row(record.Timestamp, name, types.Contains(type) ? type : "Unknown",
+                    record.JoinedInProgress, record.WipeCount, record.LalafellCount, Job(record.PlayerJob),
+                    record.TimeInDuty, record.Completed, record.Party.Select(player =>
+                    {
+                        var job = Job(player.Job);
+                        var label = anonymizer.Name(player.Name, player.World, useJobs, job);
+                        var race = !string.IsNullOrEmpty(player.Race) && races.Contains(player.Race) ? player.Race : "Unknown";
+                        return (label, job, race);
+                    }).ToArray());
+            }).ToArray();
+        }
 
-        private static Row[] CaptureRows(IEnumerable<DutyRecord> records, Func<DutyRecord, PartyMemberSnapshot, string> playerName) => records.Select(record => new Row(
+        internal static Row[] Capture(IEnumerable<DutyRecord> records) => records.Select(record => new Row(
             record.Timestamp, record.DutyName, DutyClassification.DutyType(record), record.JoinedInProgress,
             record.WipeCount, record.LalafellCount, record.PlayerJob, record.TimeInDuty,
-            record.Completed, record.Party.Select(player => (playerName(record, player), player.Job, player.Race)).ToArray())).ToArray();
+            record.Completed, record.Party.Select(player => (player.Name, player.Job, player.Race)).ToArray())).ToArray();
 
         internal static void ExportSnapshot(IEnumerable<Row> records, string filePath)
         {

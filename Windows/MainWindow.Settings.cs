@@ -553,7 +553,7 @@ namespace Noumenon
             }
             finally { ImGui.EndDisabled(); }
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip("Replaces player names in new CSV files. Anonymous mode always anonymizes exports. Existing files and backups keep their original data.");
+                ImGui.SetTooltip("Replaces player names and uses game labels or placeholders for edited fields in new CSV files. Anonymous mode always anonymizes exports. Existing files and backups keep their original data.");
             ImGui.BeginDisabled(csvExportTask != null);
             try
             {

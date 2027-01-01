@@ -9,16 +9,26 @@ namespace Noumenon
         private int csvExportCount;
         private bool csvExportAnonymous;
 
+        private Dictionary<uint, string> ExportDutyNames()
+        {
+            var names = new Dictionary<uint, string>();
+            if (GameData == null) return names;
+            foreach (var duty in GameData.GetExcelSheet<Lumina.Excel.Sheets.ContentFinderCondition>())
+            {
+                var name = duty.Name.ExtractText();
+                if (duty.RowId != 0 && !string.IsNullOrWhiteSpace(name)) names[duty.RowId] = name;
+            }
+            return names;
+        }
+
         private void StartCsvExport()
         {
             try
             {
                 var anonymous = config.AnonymousMode || config.AnonymizeCsvExports;
-                var anonymizer = anonymous ? GetPlayerAnonymizer() : null;
-                var useJobs = config.AnonymousUseJobs;
                 var snapshot = anonymous
-                    ? CsvExporter.CaptureAnonymous(config.History.Records, (_, player) =>
-                        anonymizer!.Name(player.Name, player.World, useJobs, player.Job))
+                    ? CsvExporter.CaptureAnonymous(config.History.Records, GetPlayerAnonymizer(),
+                        config.AnonymousUseJobs, ExportDutyNames(), EncounterRaces)
                     : CsvExporter.Capture(config.History.Records);
                 var prefix = anonymous ? "noumenon_anonymous_export" : "noumenon_export";
                 var path = Path.Combine(exportDirectory, $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss_fff}.csv");
