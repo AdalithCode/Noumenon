@@ -31,6 +31,15 @@ public sealed partial class SqliteHistoryStore
             revision = reader.GetInt64(0);
         }
         var data = new HistoryData();
+        // Share repeated labels within this load only. Keep notes and serialized timelines out of the pool.
+        var strings = new HashSet<string>(StringComparer.Ordinal);
+        string Share(string value)
+        {
+            if (strings.TryGetValue(value, out var existing)) return existing;
+            strings.Add(value);
+            return value;
+        }
+
         var identities = new Dictionary<string, DutyRecord>();
         var pendingIds = new HashSet<string>();
         command.CommandText = "SELECT * FROM duty_runs ORDER BY rowid;";
@@ -57,11 +66,11 @@ public sealed partial class SqliteHistoryStore
                     QueueWaitSeconds = reader["queue_wait_seconds"] is long wait ? checked((int)wait) : null,
                     PremadeCount = reader["premade_count"] is long count ? checked((int)count) : null,
                     ContentFinderConditionId = reader["cfc_id"] is long idValue ? checked((uint)idValue) : null,
-                    DutyName = (string)reader["duty_name"], DutyType = (string)reader["duty_type"],
+                    DutyName = Share((string)reader["duty_name"]), DutyType = Share((string)reader["duty_type"]),
                     JoinedInProgress = (long)reader["joined_in_progress"] != 0,
                     WipeCount = checked((int)(long)reader["wipe_count"]), LalafellCount = checked((int)(long)reader["lalafell_count"]),
-                    Completed = (long)reader["completed"] != 0, PlayerJob = (string)reader["player_job"],
-                    RecorderName = (string)reader["recorder_name"], RecorderWorld = (string)reader["recorder_world"],
+                    Completed = (long)reader["completed"] != 0, PlayerJob = Share((string)reader["player_job"]),
+                    RecorderName = Share((string)reader["recorder_name"]), RecorderWorld = Share((string)reader["recorder_world"]),
                     TimeInDuty = TimeSpan.FromTicks((long)reader["duration_ticks"]), Note = (string)reader["note"],
                     IsFavorite = (long)reader["is_favorite"] != 0,
                     PvPDeaths = reader["legacy_pvp_deaths"] is DBNull ? null : checked((int)(long)reader["legacy_pvp_deaths"]),
@@ -99,16 +108,16 @@ public sealed partial class SqliteHistoryStore
             {
                 if (!identities.TryGetValue((string)reader["duty_id"], out var record))
                     throw new InvalidDataException("A player snapshot has no duty.");
-                var name = (string)reader["name"];
+                var name = Share((string)reader["name"]);
                 if (record.DutyType == "PvP" && string.IsNullOrWhiteSpace(name))
                     continue;
                 record.Party.Add(new PartyMemberSnapshot
                 {
-                    Name = name, World = (string)reader["world"], Job = (string)reader["job"],
-                    Race = (string)reader["race"], Gender = (string)reader["gender"], Status = (string)reader["status"],
+                    Name = name, World = Share((string)reader["world"]), Job = Share((string)reader["job"]),
+                    Race = Share((string)reader["race"]), Gender = Share((string)reader["gender"]), Status = Share((string)reader["status"]),
                     DeathCount = checked((int)(long)reader["death_count"]),
                     PvPScoreboardDeaths = reader["pvp_scoreboard_deaths"] is DBNull ? null : checked((int)(long)reader["pvp_scoreboard_deaths"]),
-                    PvPTeam = (string)reader["pvp_team"],
+                    PvPTeam = Share((string)reader["pvp_team"]),
                     PvPDamageTaken = reader["pvp_damage_taken"] is DBNull ? null : (long)reader["pvp_damage_taken"],
                     PvPHealingDone = reader["pvp_healing_done"] is DBNull ? null : (long)reader["pvp_healing_done"],
                     PvPIsEnemy = reader["pvp_is_enemy"] is DBNull ? null : (long)reader["pvp_is_enemy"] != 0,
