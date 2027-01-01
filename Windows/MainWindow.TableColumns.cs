@@ -478,19 +478,42 @@ namespace Noumenon
                 .ThenBy(name).ToList();
         }
 
-        private readonly record struct DutyPlayerCounts(int Players, int Sprouts, int Mentors, int TargetPlayers, int? Deaths);
+        private readonly record struct DutyPlayerCounts(int Players, int Sprouts, int Mentors, int TargetPlayers, int? Deaths, bool CompleteDeaths = false);
 
-        private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record, HashSet<(string, string)>? excluded = null)
+        private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record, HashSet<(string, string)>? excluded = null,
+            Dictionary<(string, string), (bool Sprout, bool Mentor, bool Target)>? distinct = null)
         {
             var localName = objectTable.LocalPlayer?.Name.TextValue;
-            var players = record.Party.Where(player =>
-                !string.IsNullOrWhiteSpace(player.Name) &&
-                (IncludeSelfInView || !IsRecordingPlayer(record, player, localName)) &&
-                MatchesPlayerFilters(player) && (excluded == null || !ExcludedFromStats(record, player, excluded))).ToList();
-            return new DutyPlayerCounts(players.Count,
-                players.Count(player => GetPlayerStatus(player) == "Sprout"),
-                players.Count(IsMentor), players.Count(MatchesEncounterTarget),
-                TotalKnownDeaths(players.Select(player => EffectiveDeaths(record, player))));
+            int players = 0, sprouts = 0, mentors = 0, targets = 0, known = 0, deaths = 0;
+            foreach (var player in record.Party)
+            {
+                if (string.IsNullOrWhiteSpace(player.Name) ||
+                    (!IncludeSelfInView && IsRecordingPlayer(record, player, localName)) ||
+                    !MatchesPlayerFilters(player))
+                    continue;
+                var identity = distinct == null ? default : PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+                if (excluded != null && ExcludedFromStats(record, player, excluded, distinct == null ? null : identity))
+                    continue;
+                players++;
+                var sprout = GetPlayerStatus(player) == "Sprout";
+                var mentor = IsMentor(player);
+                var target = MatchesEncounterTarget(player);
+                if (distinct != null)
+                {
+                    var prior = distinct.GetValueOrDefault(identity);
+                    distinct[identity] = (prior.Sprout || sprout, prior.Mentor || mentor, prior.Target || target);
+                }
+                if (sprout) sprouts++;
+                if (mentor) mentors++;
+                if (target) targets++;
+                if (EffectiveDeaths(record, player) is int count)
+                {
+                    deaths = checked(deaths + count);
+                    known++;
+                }
+            }
+            // Partial scoreboards contribute to totals, but not to the average per run.
+            return new(players, sprouts, mentors, targets, known == 0 ? null : deaths, known > 0 && known == players);
         }
 
         private static bool IsMentor(PartyMemberSnapshot player) =>
