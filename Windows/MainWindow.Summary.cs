@@ -27,7 +27,7 @@ namespace Noumenon
 
         private readonly List<(string Title, List<(string Label, MilestoneResult Value)> Rows)> milestoneSections = new();
 
-        private void RefreshMilestonesIfNeeded(string? localName, bool forSettings = false)
+        private bool RefreshMilestonesIfNeeded(string? localName, bool forSettings = false)
         {
             var dutyFilterKey = (forSettings, GetDutyFilterKey());
 
@@ -43,7 +43,9 @@ namespace Noumenon
                 milestonesIncludeSelf != IncludeSelfInView || milestoneTeammates != teammateFilter)
             {
                 milestoneOptions.Clear();
-                RebuildMilestones(localName, now, forSettings, milestoneSections);
+                var key = (dutyFilterKey, dateIndex, now.Date, localName, IncludeSelfInView, teammateFilter,
+                    config.PlayerTrackAliases, config.History.ChangeVersion, config.History.Records.Count);
+                if (!PrepareResults(key, PrepareMilestones(localName, now, forSettings))) return false;
                 milestoneDateIndex = dateIndex;
                 milestoneDay = now.Date;
                 milestoneFilterKey = dutyFilterKey;
@@ -54,6 +56,15 @@ namespace Noumenon
                 milestoneHistoryVersion = config.History.ChangeVersion;
                 milestoneRecordCount = config.History.Records.Count;
             }
+            return true;
+        }
+
+        private IEnumerable<int> PrepareMilestones(string? localName, DateTime now, bool forSettings)
+        {
+            var sections = new List<(string Title, List<(string Label, MilestoneResult Value)> Rows)>();
+            foreach (var step in RebuildMilestones(localName, now, forSettings, sections)) yield return step;
+            milestoneSections.Clear();
+            milestoneSections.AddRange(sections);
         }
 
         private string? summaryCategory;
@@ -147,7 +158,7 @@ namespace Noumenon
             ImGui.Spacing();
             config.HiddenMilestones ??= new();
             if (milestoneOptions.Count == 0)
-                RebuildMilestones(objectTable.LocalPlayer?.Name.TextValue, DateTime.Now, true, milestoneOptions);
+                foreach (var _ in RebuildMilestones(objectTable.LocalPlayer?.Name.TextValue, DateTime.Now, true, milestoneOptions)) { }
 
             var changed = false;
             if (ImGui.SmallButton("Show all milestones") && config.HiddenMilestones.Count > 0)
@@ -222,7 +233,7 @@ namespace Noumenon
         private void DrawSummaryTab()
         {
             config.HiddenMilestones ??= new();
-            RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue);
+            if (!RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue)) return;
             if (BeginCustomizationPopup("OverviewEditor", besideHeading: false))
             {
                 try
@@ -449,24 +460,35 @@ namespace Noumenon
             return (lastSeen.Count, streak, gap);
         }
 
-        private void RebuildMilestones(string? localName, DateTime now, bool forSettings,
+        private IEnumerable<int> RebuildMilestones(string? localName, DateTime now, bool forSettings,
             List<(string Title, List<(string Label, MilestoneResult Value)> Rows)> sections)
         {
             sections.Clear();
 
-            var today = (forSettings ? config.History.Records : FilterDutyRecords(now, completed: null, applyPlayerFilters: false))
-                .Where(record => record.Timestamp.Date == now.Date).ToList();
-            sections.Add(("Today", BuildTodayRecap(today, localName, now)));
-
-            var records = (forSettings ? config.History.Records.Where(r => r.Completed) : FilterDutyRecords(now, applyPlayerFilters: false))
-                .OrderBy(r => r.Timestamp)
-                .ToList();
-
-            var lifetimePvpRecords = config.History.Records.Where(record => record.Completed && record.DutyType == "PvP" && (forSettings || MatchesDutyCategoryFilters(record))).ToList();
+            var today = new List<DutyRecord>();
+            var completedRuns = new List<DutyRecord>();
+            var lifetimePvpRecords = new List<DutyRecord>();
+            var scanned = 0;
+            foreach (var record in config.History.Records)
+            {
+                if (++scanned % 256 == 0) yield return 0;
+                if (record.Completed && record.DutyType == "PvP" && (forSettings || MatchesDutyCategoryFilters(record)))
+                    lifetimePvpRecords.Add(record);
+                if (!forSettings && !MatchesDutyFilters(record, now)) continue;
+                if (record.Timestamp.Date == now.Date) today.Add(record);
+                if (record.Completed) completedRuns.Add(record);
+            }
+            yield return 0;
+            var recap = new List<(string Label, MilestoneResult Value)>();
+            foreach (var step in BuildTodayRecap(today, localName, now, recap)) yield return step;
+            sections.Add(("Today", recap));
+            yield return 0;
+            var records = completedRuns.OrderBy(r => r.Timestamp).ToList();
             var personalPvp = lifetimePvpRecords
                 .Select(record => (Record: record, Player: RecorderPvpPlayer(record)))
                 .Where(entry => entry.Player != null)
                 .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! }).ToList();
+            yield return 0;
             var lifetimePvpTotals = BuildPvpStatistics(personalPvp);
             MilestoneResult PersonalBest(Func<PartyMemberSnapshot, long?> score, string unit)
             {
@@ -481,6 +503,7 @@ namespace Noumenon
                 return best == null ? new MilestoneResult("N/A") : new MilestoneResult(
                     $"{PvpRatePerMinute(best.Record, score(best.Player)):N0} {unit} / min — {DisplayPlayerIdentity(best.Player.Name, best.Player.World, best.Player.Job)} — {best.Record.DutyName} — {best.Record.Timestamp:yyyy-MM-dd HH:mm}", best.Record);
             }
+            yield return 0;
             var lifetimePvpRows = new List<(string Label, MilestoneResult Value)>
             {
                 ("Kills (PvP)", PvpStatisticText(lifetimePvpTotals, 1)),
@@ -505,7 +528,7 @@ namespace Noumenon
             {
                 if (lifetimePvpRecords.Count > 0)
                     sections.Add(("PvP player stats", lifetimePvpRows));
-                return;
+                yield break;
             }
 
             var players = new Dictionary<(string, string), MilestonePlayer>();
@@ -523,6 +546,7 @@ namespace Noumenon
             // Runs are chronological, so each player only needs their last run to count unique visits per day.
             foreach (var run in records)
             {
+                if (++scanned % 32 == 0) yield return 0;
                 if (byRecord.ContainsKey(run)) continue;
                 var date = run.Timestamp.Date;
                 if (!days.TryGetValue(date, out var day)) days.Add(date, day = new MilestoneDay());
@@ -614,8 +638,10 @@ namespace Noumenon
                 return chosen == null ? NoData : value(chosen);
             }
 
+            yield return 0;
             var totalDuration = TimeSpan.FromTicks(records.Sum(r => r.TimeInDuty.Ticks));
 
+            yield return 0;
             var variety = DutyVariety(records);
             var repeats = records.Count - variety.Unique;
             Add("Overall stats", new()
@@ -635,6 +661,7 @@ namespace Noumenon
                 ("Repeat clears", $"{repeats:N0} of {records.Count:N0} ({(double)repeats / records.Count:0.#%})")
             });
 
+            yield return 0;
             if (lifetimePvpRecords.Count > 0)
                 Add("PvP player stats", lifetimePvpRows);
             if (records.Any(record => record.DutyType == "PvP"))
@@ -657,56 +684,73 @@ namespace Noumenon
                 });
             }
 
+            yield return 0;
             var fullPveRuns = completed.Where(run => !run.JoinedInProgress && run.DutyType != "PvP").ToList();
             if (fullPveRuns.Count > 0)
                 Add("Personal Bests", BuildPersonalBests(fullPveRuns, localName));
 
-            Add("Duty Records", new()
+            yield return 0;
+            IEnumerable<(string Label, MilestoneResult Value)> DutyRecords()
             {
-                ("Fastest completed duty", DutyExt(completed, r => r.TimeInDuty.TotalSeconds, false,
-                    r => FormatMilestoneDuration(r.TimeInDuty))),
-                ("Longest completed duty", DutyExt(completed, r => r.TimeInDuty.TotalSeconds, true,
-                    r => FormatMilestoneDuration(r.TimeInDuty))),
-                ("Most deaths in a single duty", DutyExt(dutiesWithKnownDeaths, r => TotalDeaths(r).GetValueOrDefault(), true,
-                    r => $"{TotalDeaths(r)} deaths")),
-                ("Highest deaths per minute in a duty", DutyExt(dutiesWithKnownDeaths.Where(r => r.TimeInDuty.TotalMinutes > 0),
+                yield return ("Fastest completed duty", DutyExt(completed, r => r.TimeInDuty.TotalSeconds, false,
+                    r => FormatMilestoneDuration(r.TimeInDuty)));
+                yield return ("Longest completed duty", DutyExt(completed, r => r.TimeInDuty.TotalSeconds, true,
+                    r => FormatMilestoneDuration(r.TimeInDuty)));
+                yield return ("Most deaths in a single duty", DutyExt(dutiesWithKnownDeaths, r => TotalDeaths(r).GetValueOrDefault(), true,
+                    r => $"{TotalDeaths(r)} deaths"));
+                yield return ("Highest deaths per minute in a duty", DutyExt(dutiesWithKnownDeaths.Where(r => r.TimeInDuty.TotalMinutes > 0),
                     r => TotalDeaths(r).GetValueOrDefault() / r.TimeInDuty.TotalMinutes, true,
-                    r => $"{TotalDeaths(r) / r.TimeInDuty.TotalMinutes:F2} deaths/min")),
-                ("Most wipes in a single duty", DutyExt(records, r => r.WipeCount, true,
-                    r => $"{r.WipeCount} wipes")),
-                ("Most Lalafell in one duty", DutyExt(records, r => byRecord[r].Targets, true,
-                    r => $"{byRecord[r].Targets} {EncounterTargetLabel}")),
-                ("Most sprouts in one duty", DutyExt(records, r => byRecord[r].Sprouts, true,
-                    r => $"{byRecord[r].Sprouts} sprouts")),
-                ("Most mentors in one duty", DutyExt(records, r => byRecord[r].Mentors, true,
-                    r => $"{byRecord[r].Mentors} mentors")),
-                ("Most different races in one duty", DutyExt(records,
-                    r => byRecord[r].Races, true, r => $"{byRecord[r].Races} races")),
-                ("Most wipes in a completed duty", DutyExt(completed,
-                    r => r.WipeCount, true, r => $"{r.WipeCount} wipes"))
-            });
-
-            Add("Individual Player Records", new()
+                    r => $"{TotalDeaths(r) / r.TimeInDuty.TotalMinutes:F2} deaths/min"));
+                yield return ("Most wipes in a single duty", DutyExt(records, r => r.WipeCount, true,
+                    r => $"{r.WipeCount} wipes"));
+                yield return ("Most Lalafell in one duty", DutyExt(records, r => byRecord[r].Targets, true,
+                    r => $"{byRecord[r].Targets} {EncounterTargetLabel}"));
+                yield return ("Most sprouts in one duty", DutyExt(records, r => byRecord[r].Sprouts, true,
+                    r => $"{byRecord[r].Sprouts} sprouts"));
+                yield return ("Most mentors in one duty", DutyExt(records, r => byRecord[r].Mentors, true,
+                    r => $"{byRecord[r].Mentors} mentors"));
+                yield return ("Most different races in one duty", DutyExt(records,
+                    r => byRecord[r].Races, true, r => $"{byRecord[r].Races} races"));
+                yield return ("Most wipes in a completed duty", DutyExt(completed,
+                    r => r.WipeCount, true, r => $"{r.WipeCount} wipes"));
+            }
+            var dutyRecords = new List<(string Label, MilestoneResult Value)>();
+            foreach (var row in DutyRecords())
             {
-                ("Player seen most often", PlayerBest(players.Values,
+                dutyRecords.Add(row);
+                yield return 0;
+            }
+            Add("Duty Records", dutyRecords);
+
+            yield return 0;
+            IEnumerable<(string Label, MilestoneResult Value)> PlayerRecords()
+            {
+                yield return ("Player seen most often", PlayerBest(players.Values,
                     g => g.Count,
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Count} encounters")),
-                ("Most deaths by one player in a duty", PlayerExt(mostDeaths, e => $"{e.Deaths} deaths")),
-                ("Highest deaths per minute by one player", PlayerExt(highestRate,
-                    e => $"{e.Deaths / e.Record.TimeInDuty.TotalMinutes:F2} deaths/min ({e.Deaths} deaths)")),
-                ("Most total deaths by one player", PlayerBest(playersWithKnownDeaths,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Count} encounters"));
+                yield return ("Most deaths by one player in a duty", PlayerExt(mostDeaths, e => $"{e.Deaths} deaths"));
+                yield return ("Highest deaths per minute by one player", PlayerExt(highestRate,
+                    e => $"{e.Deaths / e.Record.TimeInDuty.TotalMinutes:F2} deaths/min ({e.Deaths} deaths)"));
+                yield return ("Most total deaths by one player", PlayerBest(playersWithKnownDeaths,
                     g => g.Deaths,
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Deaths} deaths")),
-                ("Highest average deaths per player encounter", PlayerBest(playersWithKnownDeaths,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Deaths} deaths"));
+                yield return ("Highest average deaths per player encounter", PlayerBest(playersWithKnownDeaths,
                     g => g.Average,
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Average:F2} deaths/encounter ({g.Known} known encounters)")),
-                ("Most different duties with one player", PlayerBest(players.Values,
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Average:F2} deaths/encounter ({g.Known} known encounters)"));
+                yield return ("Most different duties with one player", PlayerBest(players.Values,
                     g => g.DutyCount,
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.DutyCount} duties")),
-                ("Most deathless encounters with one player", PlayerBest(players.Values.Where(g => g.Deathless > 0),
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.DutyCount} duties"));
+                yield return ("Most deathless encounters with one player", PlayerBest(players.Values.Where(g => g.Deathless > 0),
                     g => g.Deathless,
-                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Deathless} deathless encounters"))
-            });
+                    g => $"{DisplayPlayerIdentity(g.Key.Name, g.Key.World)} — {g.Deathless} deathless encounters"));
+            }
+            var playerRecords = new List<(string Label, MilestoneResult Value)>();
+            foreach (var row in PlayerRecords())
+            {
+                playerRecords.Add(row);
+                yield return 0;
+            }
+            Add("Individual Player Records", playerRecords);
 
             string Streak(Func<DutyRecord, bool> qualifies)
             {
@@ -777,25 +821,33 @@ namespace Noumenon
                     : $"{best} duties — {winningDuty} — {winningStart:yyyy-MM-dd} to {end:yyyy-MM-dd}";
             }
 
-            Add("Streaks and Droughts", new()
+            yield return 0;
+            IEnumerable<(string Label, MilestoneResult Value)> Streaks()
             {
-                ("Longest streak without a wipe", Streak(r => r.WipeCount == 0)),
-                ("Longest streak with wipes", Streak(r => r.WipeCount > 0)),
-                ("Longest streak without a player death", Streak(r =>
-                    byRecord[r].Known > 0 && byRecord[r].Known == byRecord[r].Players && byRecord[r].Deaths == 0)),
-                ("Longest streak with deaths", Streak(r => TotalDeaths(r) > 0)),
-                ("Longest streak without a Lalafell", Streak(r => byRecord[r].Targets == 0)),
-                ("Longest streak with a Lalafell", Streak(r => byRecord[r].Targets > 0)),
-                ("Longest streak without a sprout", Streak(r => byRecord[r].Sprouts == 0)),
-                ("Longest streak without a mentor", Streak(r => byRecord[r].Mentors == 0)),
-                ("Longest streak of the same duty", RepeatedDutyStreak()),
-                ("Longest streak without repeating a duty", variety.Streak),
-                ("Longest gap between runs of the same duty", variety.Gap),
-                ("Longest streak of clears under 10 minutes",
-                    Streak(r => r.Completed && r.TimeInDuty.TotalMinutes < 10)),
-                ("Longest streak of runs over 30 minutes",
-                    Streak(r => r.TimeInDuty.TotalMinutes > 30))
-            });
+                yield return ("Longest streak without a wipe", Streak(r => r.WipeCount == 0));
+                yield return ("Longest streak with wipes", Streak(r => r.WipeCount > 0));
+                yield return ("Longest streak without a player death", Streak(r =>
+                    byRecord[r].Known > 0 && byRecord[r].Known == byRecord[r].Players && byRecord[r].Deaths == 0));
+                yield return ("Longest streak with deaths", Streak(r => TotalDeaths(r) > 0));
+                yield return ("Longest streak without a Lalafell", Streak(r => byRecord[r].Targets == 0));
+                yield return ("Longest streak with a Lalafell", Streak(r => byRecord[r].Targets > 0));
+                yield return ("Longest streak without a sprout", Streak(r => byRecord[r].Sprouts == 0));
+                yield return ("Longest streak without a mentor", Streak(r => byRecord[r].Mentors == 0));
+                yield return ("Longest streak of the same duty", RepeatedDutyStreak());
+                yield return ("Longest streak without repeating a duty", variety.Streak);
+                yield return ("Longest gap between runs of the same duty", variety.Gap);
+                yield return ("Longest streak of clears under 10 minutes",
+                    Streak(r => r.Completed && r.TimeInDuty.TotalMinutes < 10));
+                yield return ("Longest streak of runs over 30 minutes",
+                    Streak(r => r.TimeInDuty.TotalMinutes > 30));
+            }
+            var streaks = new List<(string Label, MilestoneResult Value)>();
+            foreach (var row in Streaks())
+            {
+                streaks.Add(row);
+                yield return 0;
+            }
+            Add("Streaks and Droughts", streaks);
 
             string TopPeriod<TKey>(
                 IEnumerable<IGrouping<TKey, DutyRecord>> groups,
@@ -806,8 +858,11 @@ namespace Noumenon
                 return best == null ? NoData : label(best);
             }
 
+            yield return 0;
             var byDay = records.GroupBy(r => r.Timestamp.Date).ToList();
+            yield return 0;
             var byWeek = records.GroupBy(r => StartOfWeek(r.Timestamp)).ToList();
+            yield return 0;
             var byMonth = records.GroupBy(r =>
                 new DateTime(r.Timestamp.Year, r.Timestamp.Month, 1)).ToList();
 
@@ -870,6 +925,7 @@ namespace Noumenon
                     : $"{FormatMilestoneDuration(max)} — {before.Timestamp:yyyy-MM-dd HH:mm} to {after.Timestamp:yyyy-MM-dd HH:mm} (between duty starts)";
             }
 
+            yield return 0;
             Add("Activity Records", new()
             {
                 ("Most duties recorded in one day", TopPeriod(byDay,

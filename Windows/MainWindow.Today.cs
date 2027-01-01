@@ -5,8 +5,8 @@ namespace Noumenon;
 
 public partial class MainWindow
 {
-    private List<(string Label, MilestoneResult Value)> BuildTodayRecap(
-        List<DutyRecord> today, string? localName, DateTime now)
+    private IEnumerable<int> BuildTodayRecap(
+        List<DutyRecord> today, string? localName, DateTime now, List<(string Label, MilestoneResult Value)> rows)
     {
         IEnumerable<(string Name, string World)> PlayersIn(IEnumerable<DutyRecord> records) => records
             .SelectMany(record => record.Party.Where(player =>
@@ -18,8 +18,10 @@ public partial class MainWindow
         var newPlayers = new HashSet<(string Name, string World)>(playersMet);
         if (newPlayers.Count > 0)
         {
+            var scanned = 0;
             foreach (var player in PlayersIn(config.History.Records.Where(record => record.Timestamp < now.Date)))
             {
+                if (++scanned % 512 == 0) yield return 0;
                 newPlayers.Remove(player);
                 if (newPlayers.Count == 0) break;
             }
@@ -32,8 +34,7 @@ public partial class MainWindow
         }).ToList();
         var knownDeaths = deaths.Count(count => count.HasValue);
         var deathTotal = TotalKnownDeaths(deaths)?.ToString() ?? "Unknown";
-        var rows = new List<(string Label, MilestoneResult Value)>
-        {
+        rows.AddRange([
             ("Duties completed", today.Count(record => record.Completed).ToString()),
             ("Incomplete duties", today.Count(record => !record.Completed).ToString()),
             ("Time in duties", FormatMilestoneDuration(TimeSpan.FromTicks(today.Sum(record => record.TimeInDuty.Ticks)))),
@@ -42,10 +43,10 @@ public partial class MainWindow
             ("Met before", (playersMet.Count - newPlayers.Count).ToString()),
             ("Your deaths", today.Count == 0 ? "0" : knownDeaths == today.Count
                 ? deathTotal : $"{deathTotal} ({knownDeaths}/{today.Count} duties known)")
-        };
+        ]);
 
         var pvp = today.Where(record => record.Completed && record.DutyType == "PvP").ToList();
-        if (pvp.Count == 0) return rows;
+        if (pvp.Count == 0) yield break;
 
         var results = pvp.Where(HasRecordedPvpResult).ToList();
         var wins = results.Count(record => record.PvPPlacement == 1);
@@ -63,6 +64,5 @@ public partial class MainWindow
             rows.Add(("2nd (Frontline)", placements.Count == 0 ? "Unknown" : placements.Count(record => record.PvPPlacement == 2).ToString()));
             rows.Add(("3rd (Frontline)", placements.Count == 0 ? "Unknown" : placements.Count(record => record.PvPPlacement == 3).ToString()));
         }
-        return rows;
     }
 }
