@@ -18,6 +18,8 @@ public sealed class HistorySession : IDisposable
     private HistoryWrite? pendingDuty;
     private HistoryWrite? lastCapture;
     private HistoryWrite? recoverySnapshot;
+    private HistoryWrite? savedRecovery;
+    private long savedRecoveryRevision;
     private bool retryFullSave;
     private volatile string? saveWarning;
     internal string? SaveWarning => saveWarning;
@@ -316,6 +318,7 @@ public sealed class HistorySession : IDisposable
                     }
                     if (File.Exists(recoveryPath))
                         File.Delete(recoveryPath!);
+                    savedRecovery = null;
                     retryFullSave = false;
                     lastError = null;
                     saveWarning = null;
@@ -336,13 +339,21 @@ public sealed class HistorySession : IDisposable
                     retryFullSave = true;
                     try
                     {
-                        WriteRecovery(recoverySnapshot!);
-                        saveWarning = "Duty history couldn't save. A recovery copy was saved. Check free space and /xllog. Retrying automatically.";
+                        // RetrySave requeues the same immutable snapshot. A new edit or checkpoint replaces it.
+                        if (!ReferenceEquals(savedRecovery, recoverySnapshot) ||
+                            savedRecoveryRevision != store.Revision || !File.Exists(recoveryPath))
+                        {
+                            savedRecovery = null;
+                            WriteRecovery(recoverySnapshot!);
+                            savedRecovery = recoverySnapshot;
+                            savedRecoveryRevision = store.Revision;
+                        }
+                        saveWarning = "Duty history couldn't save. A recovery copy was saved. Check /xllog for details. Retrying automatically.";
                         failure = new IOException($"SQLite history was not saved. A recovery copy is at {recoveryPath}.", ex);
                     }
                     catch (Exception backupError)
                     {
-                        saveWarning = "Duty history and its recovery copy both failed to save. Keep the game open and check free space and /xllog. Retrying automatically.";
+                        saveWarning = "Duty history and its recovery copy both failed to save. Keep the game open and check /xllog. Retrying automatically.";
                         failure = new AggregateException("Could not save history or its recovery copy.", ex, backupError);
                     }
                     lastError = failure;
@@ -372,6 +383,21 @@ public sealed class HistorySession : IDisposable
     private void WriteRecovery(HistoryWrite snapshot, bool includeRevision = true)
     {
         var temporaryPath = recoveryPath + ".tmp";
+        try
+        {
+            WriteRecoveryFile(temporaryPath, snapshot, includeRevision);
+            File.Move(temporaryPath, recoveryPath!, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temporaryPath); }
+            catch (Exception) { /* Preserve the original recovery failure. */ }
+            throw;
+        }
+    }
+
+    private void WriteRecoveryFile(string temporaryPath, HistoryWrite snapshot, bool includeRevision)
+    {
         using (var stream = File.Create(temporaryPath))
         using (var writer = new Utf8JsonWriter(stream))
         {
@@ -398,7 +424,6 @@ public sealed class HistorySession : IDisposable
             writer.Flush();
             stream.Flush(flushToDisk: true);
         }
-        File.Move(temporaryPath, recoveryPath!, overwrite: true);
     }
 
     public void Flush()
