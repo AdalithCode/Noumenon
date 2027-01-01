@@ -56,7 +56,7 @@ public partial class MainWindow
         }
         ImGui.SameLine();
         ImGui.TextWrapped(name);
-        if (data.Page?.Name != name && data.Rows.Any(row => row.Duty == name))
+        if (data.Page?.Name != name && data.AllRuns.Any(run => run.DutyName == name))
             data.Page = BuildDutyPage(data, name);
         var page = data.Page?.Name == name ? data.Page : null;
         if (page == null)

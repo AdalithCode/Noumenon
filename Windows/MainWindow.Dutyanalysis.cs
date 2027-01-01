@@ -20,10 +20,9 @@ namespace Noumenon
             int PvpMatches, int PvpWins);
         private sealed record DutyAnalysisData(
             int TotalRuns, int CompletedDuties, TimeSpan? AverageFullRunTime, int JoinedInProgress,
-            DutyCount[] MostCommon, List<DutyHeatmapCell> Heatmap,
-            Lazy<List<DutyAnalysisRow>> Table)
+            DutyCount[] MostCommon, List<DutyHeatmapCell> Heatmap)
         {
-            public List<DutyAnalysisRow> Rows => Table.Value;
+            public List<DutyAnalysisRow>? Rows { get; set; }
             public (int Column, bool Ascending)? Sort { get; set; }
             public List<DutyAnalysisRow>? SortedRows { get; set; }
             public string? JoinSummary { get; init; }
@@ -38,7 +37,7 @@ namespace Noumenon
             public RouletteReport? Roulette { get; set; }
             public List<NpcComparison>? NpcTimes { get; set; }
             public QueueBreakdown? Queues { get; set; }
-            public int ExcludedPlayers { get; init; }
+            public int ExcludedPlayers { get; set; }
             public List<DutyRecord> AllRuns { get; init; } = [];
             public DutyPage? Page { get; set; }
             public List<DutyRecord> FullRuns { get; init; } = new();
@@ -50,7 +49,7 @@ namespace Noumenon
             public WipeDistribution? WipesBeforeClear { get; set; }
         }
 
-        private DutyAnalysisData GetDutyAnalysisData()
+        private DutyAnalysisData? GetDutyAnalysisData()
         {
             var showFirstClears = IsTableColumnVisible("Duty Analysis", 31) || IsTableColumnVisible("Duty Analysis", 32);
             var showJobBests = IsTableColumnVisible("Duty Analysis", 33);
@@ -64,18 +63,39 @@ namespace Noumenon
                 dutyAnalysisDateIndex == dateIndex)
                 return dutyAnalysisData;
 
-            var allRuns = FilterDutyRecords(now, completed: null).ToList();
+            var key = (filterKey, dateIndex, config.History.ChangeVersion, config.History.Records.Count);
+            if (!PrepareResults(key, BuildDutyAnalysis(now, showFirstClears, showJobBests))) return null;
+            dutyAnalysisFilterKey = filterKey;
+            dutyAnalysisHistoryVersion = config.History.ChangeVersion;
+            dutyAnalysisRecordCount = config.History.Records.Count;
+            dutyAnalysisDateIndex = dateIndex;
+            return dutyAnalysisData;
+        }
+
+        private IEnumerable<int> BuildDutyAnalysis(DateTime now, bool showFirstClears, bool showJobBests)
+        {
+            var allRuns = new List<DutyRecord>();
+            var scanned = 0;
+            foreach (var record in config.History.Records)
+            {
+                if (++scanned % 256 == 0) yield return 0;
+                if (MatchesDutyFilters(record, now) && MatchesDutyPlayerFilters(record)) allRuns.Add(record);
+            }
+            yield return 0;
             var records = allRuns.Where(record => record.Completed).OrderBy(record => record.Timestamp).ToList();
             var fullRuns = records.Where(record => !record.JoinedInProgress).ToList();
+            yield return 0;
             var mostCommon = records.GroupBy(record => record.DutyName)
                 .Select(group => new DutyCount(group.Key, group.Count()))
                 .OrderByDescending(group => group.Count).ThenBy(group => group.Key).Take(5).ToArray();
+            yield return 0;
             var heatmap = records.GroupBy(record => (record.Timestamp.DayOfWeek, Period: GetTimePeriod(record.Timestamp)))
                 .Select(group => new DutyHeatmapCell(group.Key.DayOfWeek, group.Key.Period,
                     group.Count(), group.Average(record => record.TimeInDuty.TotalMinutes),
                     group.Count(HasRecordedPvpResult),
                     group.Count(record => HasRecordedPvpResult(record) && record.PvPPlacement == 1))).ToList();
 
+            yield return 0;
             var joined = allRuns.Where(r => r.JoinedInProgress).ToList();
             var delays = joined.Select(r => r.TimeBeforeJoining()).OfType<TimeSpan>().ToList();
             string? joinSummary = null;
@@ -89,38 +109,33 @@ namespace Noumenon
                     joinSummary += $"\nAverage time before you joined: {FormatDuration(average)} ({delays.Count:N0} runs with timing data).";
                 }
             }
-            RefreshLifetimeEncounters();
-            var excluded = new HashSet<(string, string)>();
-            var table = new Lazy<List<DutyAnalysisRow>>(
-                () => BuildDutyAnalysisRows(allRuns, showFirstClears, showJobBests, excluded));
-            // The exclusion count also appears above the charts.
-            if (excludeFrequentPlayers) _ = table.Value;
-            dutyAnalysisData = new DutyAnalysisData(
+            foreach (var step in RefreshLifetimeEncounters()) yield return step;
+            var timeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
+                .GroupBy(DutyClassification.DisplayType)
+                .Select(group => new TimeSlice(group.Key, TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks)), group.Count()))
+                .OrderByDescending(row => row.Time).ThenBy(row => row.Type).ToList();
+            yield return 0;
+            var data = new DutyAnalysisData(
                 allRuns.Count, records.Count,
                 fullRuns.Count == 0 ? null : TimeSpan.FromSeconds(fullRuns.Average(record => record.TimeInDuty.TotalSeconds)),
-                joined.Count, mostCommon, heatmap, table)
+                joined.Count, mostCommon, heatmap)
             {
                 JoinSummary = joinSummary,
                 PveWipes = records.Where(r => r.DutyType != "PvP").Average(r => (double?)r.WipeCount),
                 PveCompletion = allRuns.Where(r => r.DutyType != "PvP").Average(r => r.Completed ? (double?)100 : 0),
-                ExcludedPlayers = excluded.Count,
                 AllRuns = allRuns,
                 FullRuns = fullRuns,
                 PveRunsOnly = fullRuns.All(run => run.DutyType != "PvP"),
-                TimeByType = allRuns.Where(run => run.TimeInDuty > TimeSpan.Zero)
-                    .GroupBy(DutyClassification.DisplayType)
-                    .Select(group => new TimeSlice(group.Key, TimeSpan.FromTicks(group.Sum(run => run.TimeInDuty.Ticks)), group.Count()))
-                    .OrderByDescending(row => row.Time).ThenBy(row => row.Type).ToList(),
+                TimeByType = timeByType,
                 Calendar = records.GroupBy(record => record.Timestamp.Year)
                     .Select(group => new ActivityYear(group.Key, group.Count(),
                         group.GroupBy(record => record.Timestamp.Date).ToDictionary(day => day.Key, day => day.Count())))
                     .ToList()
             };
-            dutyAnalysisFilterKey = filterKey;
-            dutyAnalysisHistoryVersion = config.History.ChangeVersion;
-            dutyAnalysisRecordCount = config.History.Records.Count;
-            dutyAnalysisDateIndex = dateIndex;
-            return dutyAnalysisData;
+            // Charts also display the exclusion count, so prepare the table in this case.
+            if (excludeFrequentPlayers)
+                foreach (var step in BuildDutyAnalysisRows(data, showFirstClears, showJobBests)) yield return step;
+            dutyAnalysisData = data;
         }
 
         private string? dutyAnalysisCategory;
@@ -171,6 +186,7 @@ namespace Noumenon
         private void DrawDutyAnalysisTab()
         {
             var data = GetDutyAnalysisData();
+            if (data == null) return;
             try
             {
                 if (!ImGui.BeginChild("DutyAnalysisContent", Vector2.Zero, false)) return;
@@ -712,22 +728,29 @@ namespace Noumenon
                 .Select(group => new JobBest(group.Key, group.Min(run => run.TimeInDuty)))
                 .OrderBy(best => best.Time).ThenBy(best => best.Job).ToArray();
 
-        private List<DutyAnalysisRow> BuildDutyAnalysisRows(IEnumerable<DutyRecord> records, bool showFirstClears, bool showJobBests,
-            HashSet<(string, string)> excluded)
+        private IEnumerable<int> BuildDutyAnalysisRows(DutyAnalysisData data, bool showFirstClears, bool showJobBests)
         {
+            var excluded = new HashSet<(string, string)>();
+            var rows = new List<DutyAnalysisRow>();
             var history = showFirstClears
                 ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
                 : null;
 
-            return records.GroupBy(record => record.DutyName).OrderBy(group => group.Key).Select(group =>
+            foreach (var group in data.AllRuns.GroupBy(record => record.DutyName).OrderBy(group => group.Key))
             {
                 var runs = group.Where(record => record.Completed).ToList();
                 var distinct = uniquePlayers
                     ? new Dictionary<(string, string), (bool Sprout, bool Mentor, bool Target)>() : null;
-                var counts = runs.Select(run => GetDutyPlayerCounts(run, excluded, distinct)).ToList();
+                yield return 0;
+                var counts = new List<DutyPlayerCounts>(runs.Count);
+                foreach (var run in runs)
+                {
+                    if (counts.Count % 32 == 31) yield return 0;
+                    counts.Add(GetDutyPlayerCounts(run, excluded, distinct));
+                }
                 var visits = history?[group.Key] ?? Enumerable.Empty<DutyRecord>();
                 var first = visits.Where(run => run.Completed).MinBy(run => run.Timestamp);
-                return new DutyAnalysisRow(group.Key, group.Count(), runs.Count,
+                rows.Add(new DutyAnalysisRow(group.Key, group.Count(), runs.Count,
                     TotalKnownDeaths(counts.Select(count => count.Deaths)), counts.Where(count => count.CompleteDeaths).Average(count => count.Deaths),
                     runs.Sum(record => record.WipeCount), runs.Count == 0 ? TimeSpan.Zero : TimeSpan.FromTicks((long)runs.Average(record => record.TimeInDuty.Ticks)),
                     runs.Count(record => record.JoinedInProgress), distinct?.Values.Count(p => p.Sprout) ?? counts.Sum(count => count.Sprouts),
@@ -743,8 +766,10 @@ namespace Noumenon
                         .Select(record => (Record: record, Player: RecorderPvpPlayer(record)))
                         .Where(entry => entry.Player != null)
                         .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! }), countSamples: true)
-                };
-            }).ToList();
+                });
+            }
+            data.Rows = rows;
+            data.ExcludedPlayers = excluded.Count;
         }
 
         private List<DutyAnalysisRow> GetSortedDutyAnalysisRows(DutyAnalysisData data, int column, bool ascending)
@@ -752,7 +777,7 @@ namespace Noumenon
             if (data.Sort == (column, ascending) && data.SortedRows != null)
                 return data.SortedRows;
 
-            var rows = SortTableRows(data.Rows, row => column switch
+            var rows = SortTableRows(data.Rows!, row => column switch
             {
                 0 => row.Duty,
                 1 => row.Runs,
@@ -781,7 +806,9 @@ namespace Noumenon
 
         private void DrawDutySpecificDetails(DutyAnalysisData data)
         {
-            var stats = data.Rows;
+            if (data.Rows == null && dutyAnalysisFilterKey is { } filters &&
+                !PrepareResults(data.AllRuns, BuildDutyAnalysisRows(data, filters.FirstClears, filters.JobBests))) return;
+            var stats = data.Rows!;
             data.PvpBaseline ??= BuildPvpStatistics(data.AllRuns.Where(r => r.Completed && r.DutyType == "PvP")
                 .Select(r => (Run: r, Player: RecorderPvpPlayer(r))).Where(e => e.Player != null)
                 .Select(e => new PlayerEncounter { Record = e.Run, Player = e.Player! }));

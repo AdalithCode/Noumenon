@@ -113,30 +113,33 @@ namespace Noumenon
                 objectTable.LocalPlayer?.Name.TextValue);
         }
 
-        private readonly Dictionary<(string Name, string World), int> lifetimeEncounters = new();
+        private Dictionary<(string Name, string World), int> lifetimeEncounters = new();
         private (long Version, int Records, long Aliases, string? Local)? lifetimeKey;
 
-        private void RefreshLifetimeEncounters()
+        private IEnumerable<int> RefreshLifetimeEncounters()
         {
-            if (!excludeFrequentPlayers) return;
+            if (!excludeFrequentPlayers) yield break;
             var history = config.History;
             var local = objectTable.LocalPlayer?.Name.TextValue;
             var key = (history.ChangeVersion, history.Records.Count, playerAliasVersion, local);
-            if (lifetimeKey == key) return;
+            if (lifetimeKey == key) yield break;
 
-            lifetimeEncounters.Clear();
+            var counts = new Dictionary<(string, string), int>();
+            int scanned = 0;
             var seen = new HashSet<(string, string)>();
             foreach (var record in history.Records)
             {
+                if (++scanned % 64 == 0) yield return 0;
                 seen.Clear();
                 foreach (var player in record.Party)
                 {
                     if (string.IsNullOrWhiteSpace(player.Name) || IsRecordingPlayer(record, player, local)) continue;
                     var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
                     if (seen.Add(identity))
-                        lifetimeEncounters[identity] = lifetimeEncounters.GetValueOrDefault(identity) + 1;
+                        counts[identity] = counts.GetValueOrDefault(identity) + 1;
                 }
             }
+            lifetimeEncounters = counts;
             lifetimeKey = key;
         }
 
@@ -200,7 +203,7 @@ namespace Noumenon
 
             var records = people.Records;
             var allEncounters = people.Encounters;
-            RefreshLifetimeEncounters();
+            foreach (var _ in RefreshLifetimeEncounters()) { }
             var excluded = new HashSet<(string, string)>();
             var encounters = excludeFrequentPlayers ? new List<PlayerEncounter>(allEncounters.Count) : allEncounters;
             // Counts follow the shared encounter list and survive cutoff changes only while that list is valid.

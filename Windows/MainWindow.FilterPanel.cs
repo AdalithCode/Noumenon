@@ -2,6 +2,7 @@ using Dalamud.Bindings.ImGui;
 using Noumenon.PvP;
 using Noumenon.DutyTracking;
 using System.Numerics;
+using System.Diagnostics;
 
 namespace Noumenon
 {
@@ -185,13 +186,60 @@ namespace Noumenon
                 Active(counting && uniquePlayers != DefaultUnique) + Active(counting && excludeFrequentPlayers);
         }
 
+        // Only the visible results panel advances work. Never carry ImGui state across frames.
+        private sealed record FrameWork(object Key, IEnumerator<int> Steps);
+        private FrameWork? frameWork;
+        private long resultsStart;
+
+        private void DrawResults(Action<MainWindow> draw)
+        {
+            resultsStart = Stopwatch.GetTimestamp();
+            try { draw(this); }
+            finally
+            {
+                if (resultsStart != 0) CancelFrameWork();
+                resultsStart = 0;
+            }
+        }
+
+        private void CancelFrameWork()
+        {
+            frameWork?.Steps.Dispose();
+            frameWork = null;
+        }
+
+        private bool PrepareResults(object key, IEnumerable<int> steps)
+        {
+            // Detail windows and other synchronous callers need the complete result immediately.
+            if (resultsStart == 0)
+            {
+                foreach (var _ in steps) { }
+                return true;
+            }
+
+            if (!Equals(frameWork?.Key, key))
+            {
+                CancelFrameWork();
+                frameWork = new(key, steps.GetEnumerator());
+            }
+            while (frameWork!.Steps.MoveNext())
+            {
+                if (Stopwatch.GetElapsedTime(resultsStart).TotalMilliseconds < 3) continue;
+                ImGui.TextDisabled("Updating results...");
+                resultsStart = 0;
+                return false;
+            }
+            CancelFrameWork();
+            return true;
+        }
+
         private void DrawFilteredView(Action<MainWindow> draw, bool players, bool encounters, bool counting, bool peopleTab)
         {
             activeFilterCount = CountActiveFilters(players, encounters, counting);
             var profile = peopleTab && showPeopleProfile && !filtersExpanded;
             if (!filtersExpanded && !peopleTab)
             {
-                draw(this);
+                DrawResults(draw);
                 return;
             }
 
@@ -207,7 +255,7 @@ namespace Noumenon
                 if (ImGui.BeginChild("FilteredResults", new Vector2(overlay ? 0 : left, 0), false))
                 {
                     ImGuiP.PushOverrideID(scope);
-                    try { draw(this); }
+                    try { DrawResults(draw); }
                     finally { ImGui.PopID(); }
                 }
             }

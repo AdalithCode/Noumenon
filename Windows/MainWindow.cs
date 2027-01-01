@@ -110,6 +110,7 @@ namespace Noumenon
 
         public void Dispose()
         {
+            CancelFrameWork();
             dashboardFont?.Dispose();
             showDetailWindow = false;
             showNoteWindow = false;
@@ -126,6 +127,7 @@ namespace Noumenon
 
         public override void OnClose()
         {
+            CancelFrameWork();
             if (showIntroduction && config.StorageAvailable) FinishIntroduction();
             SaveAppearanceChanges();
         }

@@ -28,9 +28,20 @@ public partial class MainWindow
                 Recent = SummarizePerformance(cached.Runs.Take(recentCount).ToList())
             };
         }
-        var runs = data.FullRuns.OrderByDescending(record => record.Timestamp)
-            .Select(record => new PerformanceRun(record.TimeInDuty.TotalSeconds, KnownDeathsForRun(record), record.WipeCount)).ToList();
-        return data.Performance = new DutyPerformance(runs, SummarizePerformance(runs.Take(recentCount).ToList()),
+        if (!PrepareResults(data.FullRuns, BuildRecentPerformance(data))) return null;
+        return data.Performance;
+    }
+
+    private IEnumerable<int> BuildRecentPerformance(DutyAnalysisData data)
+    {
+        var runs = new List<PerformanceRun>(data.FullRuns.Count);
+        foreach (var record in data.FullRuns.OrderByDescending(record => record.Timestamp))
+        {
+            if (runs.Count % 64 == 63) yield return 0;
+            runs.Add(new PerformanceRun(record.TimeInDuty.TotalSeconds, KnownDeathsForRun(record), record.WipeCount));
+        }
+        var recentCount = Math.Clamp(config.RecentPerformanceRuns, 1, runs.Count);
+        data.Performance = new DutyPerformance(runs, SummarizePerformance(runs.Take(recentCount).ToList()),
             SummarizePerformance(runs));
     }
 
