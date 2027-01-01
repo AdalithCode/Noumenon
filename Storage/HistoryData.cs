@@ -113,29 +113,34 @@ internal sealed record DutyWrite(string Id, DutyRow Record, IReadOnlyList<Player
             record.PvPExtendedStatsComplete,
             record.PvPLookupFinished,
             record.DeathTimestampsRecorded,
-            System.Text.Json.JsonSerializer.Serialize(record.DeathTimestamps),
+            record.DeathTimestamps is { Count: 0 } ? "[]" : System.Text.Json.JsonSerializer.Serialize(record.DeathTimestamps),
             record.PullsRecorded,
-            System.Text.Json.JsonSerializer.Serialize(record.Pulls));
-        var party = record.Party.Select(player => new PlayerRow(
-            player.Name ?? string.Empty,
-            player.Job ?? string.Empty,
-            player.Race ?? string.Empty,
-            player.Gender ?? string.Empty,
-            player.World ?? string.Empty,
-            player.Status ?? string.Empty,
-            player.DeathCount,
-            player.PvPScoreboardDeaths,
-            player.PvPTeam ?? string.Empty,
-            player.PvPIsEnemy,
-            player.QueuedTogether,
-            player.InPartyLineup,
-            player.RosterMilliseconds,
-            player.PvPDamageDealt,
-            player.PvPKills,
-            player.PvPAssists,
-            player.PvPPlacement,
-            player.PvPDamageTaken,
-            player.PvPHealingDone)).ToArray();
+            record.Pulls is { Count: 0 } ? "[]" : System.Text.Json.JsonSerializer.Serialize(record.Pulls));
+        var party = new PlayerRow[record.Party.Count];
+        for (var i = 0; i < party.Length; i++)
+        {
+            var player = record.Party[i];
+            party[i] = new PlayerRow(
+                player.Name ?? string.Empty,
+                player.Job ?? string.Empty,
+                player.Race ?? string.Empty,
+                player.Gender ?? string.Empty,
+                player.World ?? string.Empty,
+                player.Status ?? string.Empty,
+                player.DeathCount,
+                player.PvPScoreboardDeaths,
+                player.PvPTeam ?? string.Empty,
+                player.PvPIsEnemy,
+                player.QueuedTogether,
+                player.InPartyLineup,
+                player.RosterMilliseconds,
+                player.PvPDamageDealt,
+                player.PvPKills,
+                player.PvPAssists,
+                player.PvPPlacement,
+                player.PvPDamageTaken,
+                player.PvPHealingDone);
+        }
         return new DutyWrite(id, row, party, pending);
     }
 
