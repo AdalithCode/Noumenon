@@ -217,7 +217,10 @@ home worlds beside players too. Group statistics still use the original records.
 
 Notes and record editing are hidden while Anonymous mode is on. Your local history
 and backups keep the real names. New CSV exports are anonymized automatically in
-this mode; **Anonymize CSV exports** under History & Exports also works on its own.
+this mode. **Anonymize CSV exports** under History & Exports also works on its own.
+Anonymous exports use game duty names when available and replace unrecognized
+labels with **Custom duty** or **Unknown**. Check timestamps and party details
+before sharing. Existing files stay unchanged.
 
 ## PvP
 
@@ -270,8 +273,13 @@ If personal tracking stops, reload outside a duty once history is safe.
 History is stored locally. Backups, restore, CSV export, and **Clear all records**
 are under **Settings → History & Exports**. Clearing records keeps your current
 duty, settings, CSV exports, and older backup/recovery copies.
-Noumenon keeps seven daily backups and five recent database upgrade backups.
-Make a manual backup if you want a copy to keep indefinitely.
+
+**Backup retention change in Beta.21.** Noumenon keeps seven daily backups.
+After a new daily backup passes its integrity check, Noumenon deletes all but
+the five newest recognized upgrade backups, including those from earlier versions.
+Before updating, copy any older upgrade backups you want to keep outside the
+backups folder. This cleanup leaves manual backups, pre-restore copies and
+recovery files alone.
 
 <details>
 <summary>Going back to Beta.15 after installing Beta.16</summary>

@@ -161,7 +161,11 @@ missing PvP fields and remove unused development-era import tables and columns.
 The backup keeps the original database. Older schemas and JSON history imports
 aren't supported.
 
-Clearing records leaves upgrade backups in place.
+Clearing records leaves upgrade backups in place. Starting in Beta.21, the next
+new daily backup that passes verification can remove older upgrade copies,
+including copies made before Beta.21. Only the five newest recognized upgrade
+copies are kept. Copy any older files you need outside the backups folder before
+updating. Manual backups and pre-restore copies are exempt.
 
 ## Loading and settings
 

@@ -494,7 +494,7 @@ namespace Noumenon
             UpdateHistoryBackup();
             DrawStorageUsage();
             DrawSettingsGroupHeading("Backups");
-            ImGui.TextWrapped("Noumenon keeps 7 daily backups and 5 upgrade backups. Manual backups stay until you delete them.");
+            ImGui.TextWrapped("Noumenon keeps 7 daily backups. After verifying a new daily backup, it deletes all but the 5 newest upgrade backups. Manual backups stay until you delete them.");
             ImGui.Spacing();
             ImGui.BeginDisabled(historyBackupTask != null);
             try
