@@ -531,7 +531,7 @@ namespace Noumenon.DutyTracking
 
             config.History.Records.Add(current);
             config.History.PendingDuty = null;
-            config.History.SaveChange();
+            config.History.SaveAppendedDuty();
 
             current = null;
             deathTrackingTerritory = null;

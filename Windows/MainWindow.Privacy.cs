@@ -26,9 +26,9 @@ public partial class MainWindow
         if (privacyHistoryVersion != history.ChangeVersion || privacyRecordCount != history.Records.Count ||
             !ReferenceEquals(privacyPendingDuty, history.PendingDuty) || privacyPendingPlayers != (history.PendingDuty?.Party.Count ?? 0))
         {
-            IEnumerable<DutyRecord> records = history.Records;
-            if (history.PendingDuty is { } pending) records = records.Append(pending);
-            playerAnonymizer.Refresh(records);
+            // Edits and appends can occur between successive requests for a label.
+            var edited = history.LastHistoryEdit > privacyHistoryVersion;
+            playerAnonymizer.Refresh(history.Records, history.PendingDuty, edited);
             privacyHistoryVersion = history.ChangeVersion;
             privacyRecordCount = history.Records.Count;
             privacyPendingDuty = history.PendingDuty;

@@ -178,10 +178,11 @@ public sealed class HistorySession : IDisposable
 
     internal void SaveChanges(HashSet<DutyRecord> batch) => QueueSave(lastCapture, null, batch);
 
-    // Starting or dropping the active duty changes no finished history, so open views stay valid.
+    internal long LastHistoryEdit { get; private set; }
+    internal void SaveAppendedDuty() => QueueSave(lastCapture, null, appended: true);
     internal void SaveActiveDuty() => QueueSave(lastCapture, null, historyChanged: false);
 
-    private void QueueSave(HistoryWrite? previous, DutyRecord? changed, HashSet<DutyRecord>? batch = null, bool historyChanged = true)
+    private void QueueSave(HistoryWrite? previous, DutyRecord? changed, HashSet<DutyRecord>? batch = null, bool historyChanged = true, bool appended = false)
     {
         lock (gate)
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -191,7 +192,11 @@ public sealed class HistorySession : IDisposable
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             // The latest snapshot includes earlier edits, so only keep one queued save.
-            if (historyChanged) ChangeVersion++;
+            if (historyChanged)
+            {
+                ChangeVersion++;
+                if (!appended) LastHistoryEdit = ChangeVersion;
+            }
             pending = snapshot;
             pendingDuty = null;
             if (!running)
