@@ -230,10 +230,21 @@ namespace Noumenon
                 config.Save();
         }
 
+        private object? displayedSummaryScope;
+
         private void DrawSummaryTab()
         {
             config.HiddenMilestones ??= new();
-            if (!RefreshMilestonesIfNeeded(localPlayerLabel)) return;
+            var ready = RefreshMilestonesIfNeeded(localPlayerLabel);
+            if (ready) displayedSummaryScope = PreviewScope;
+            else if (!Equals(displayedSummaryScope, PreviewScope)) return;
+            ImGui.BeginDisabled(!ready);
+            try { DrawSummaryContent(); }
+            finally { ImGui.EndDisabled(); }
+        }
+
+        private void DrawSummaryContent()
+        {
             if (BeginCustomizationPopup("OverviewEditor", besideHeading: false))
             {
                 try

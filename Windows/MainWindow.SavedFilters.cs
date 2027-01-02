@@ -33,6 +33,7 @@ public partial class MainWindow
         customStartDate = saved.Start;
         customEndDate = saved.End;
         globalDutySearchText = saved.DutySearch ?? "";
+        searchChanged = 0;
         globalPlayerSearchText = saved.PlayerSearch ?? "";
         selectedDutyTypes.UnionWith(saved.Types ?? []);
         selectedPvpModes.UnionWith(saved.Modes ?? []);

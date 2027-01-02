@@ -124,6 +124,7 @@ namespace Noumenon
             globalPlayerSearchText = string.Empty;
             playersWithNotesOnly = false;
             dutiesWithNotesOnly = false;
+            searchChanged = 0;
             globalDutySearchText = string.Empty;
             selectedDutyTypes.Clear();
             selectedPvpModes.Clear();
@@ -197,9 +198,28 @@ namespace Noumenon
         private void RefreshLocalName() => localPlayerLabel = objectTable.LocalPlayer?.Name.TextValue ??
             (PlayerState is { IsLoaded: true } state ? state.CharacterName : null);
 
+        private long searchChanged;
+        private (string Duty, string Player)? appliedSearch;
+
+        private void UpdateSearch()
+        {
+            if (searchChanged != 0 && Stopwatch.GetElapsedTime(searchChanged).TotalMilliseconds < 200) return;
+            searchChanged = 0;
+            appliedSearch = (globalDutySearchText, globalPlayerSearchText);
+        }
+
+        private string DutySearch => searchChanged == 0 ? globalDutySearchText : appliedSearch?.Duty ?? "";
+        private string PlayerSearch => searchChanged == 0 ? globalPlayerSearchText : appliedSearch?.Player ?? "";
+
+        // Only preview results within the same history, activity and privacy settings.
+        private object PreviewScope => (config.History.ChangeVersion, config.History.ReplacementVersion,
+            config.History.Records.Count, config.PlayerTrackAliases, activity, activityDetail,
+            config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds, localPlayerLabel);
+
         private void DrawResults(Action<MainWindow> draw)
         {
             resultsVisible = true;
+            UpdateSearch();
             RefreshLocalName();
             resultsStart = Stopwatch.GetTimestamp();
             try { draw(this); }
@@ -500,7 +520,8 @@ namespace Noumenon
             DrawQueueFilter(-1);
             if (queueFilter == "Premade") DrawPremadeFilter();
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100);
+            if (ImGui.InputTextWithHint("##GlobalDutySearch", "Search duties...", ref globalDutySearchText, 100))
+                searchChanged = Stopwatch.GetTimestamp();
             ImGui.Spacing();
 
             if (activity == Activity.Standard) ImGui.Checkbox("Include NPC runs", ref includeNpcRuns);
@@ -643,7 +664,8 @@ namespace Noumenon
         private void DrawPlayerFilters()
         {
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputTextWithHint("##GlobalPlayerSearch", config.AnonymousMode ? "Search player labels..." : "Search players, worlds or notes...", ref globalPlayerSearchText, 100);
+            if (ImGui.InputTextWithHint("##GlobalPlayerSearch", config.AnonymousMode ? "Search player labels..." : "Search players, worlds or notes...", ref globalPlayerSearchText, 100))
+                searchChanged = Stopwatch.GetTimestamp();
             ImGui.BeginDisabled(config.AnonymousMode);
             try { ImGui.Checkbox("Has player note", ref playersWithNotesOnly); }
             finally { ImGui.EndDisabled(); }

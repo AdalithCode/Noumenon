@@ -209,11 +209,24 @@ namespace Noumenon
             data.People = people;
         }
 
+        private PeopleViewData? displayedPeople;
+        private object? displayedPeopleScope;
+
         private void DrawPeopleTab()
         {
             var data = PreparePeopleView(true);
-            if (data == null) return;
-            if (data.People == null && !PrepareResults(data.Encounters, BuildPeopleRows(data))) return;
+            if (data == null || (data.People == null && !PrepareResults(data.Encounters, BuildPeopleRows(data))))
+            {
+                if (displayedPeople != null && Equals(displayedPeopleScope, PreviewScope))
+                {
+                    ImGui.BeginDisabled();
+                    try { DrawPeopleList(displayedPeople, ImGui.GetContentRegionAvail().Y, ImGui.GetID(string.Empty), preview: true); }
+                    finally { ImGui.EndDisabled(); }
+                }
+                return;
+            }
+            displayedPeople = data;
+            displayedPeopleScope = PreviewScope;
             var people = data.People!;
             ResolvePeopleSelection(data);
             DrawSectionHeading("Players You've Met");
@@ -313,7 +326,7 @@ namespace Noumenon
             return SortTableRows(indices, i => keys[i].Value, ascending, i => keys[i].Name).ToArray();
         }
 
-        private void DrawPeopleList(PeopleViewData data, float height, uint tableScope)
+        private void DrawPeopleList(PeopleViewData data, float height, uint tableScope, bool preview = false)
         {
             var people = GetPeopleRows(data);
             ImGuiP.PushOverrideID(tableScope);
@@ -331,7 +344,7 @@ namespace Noumenon
                             ? ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex) : 0;
                         var direction = sortSpecs.SpecsCount > 0 && sortColumn == ConfiguredSortColumn(sortSpecs.Specs.ColumnIndex)
                             ? sortSpecs.Specs.SortDirection : ImGuiSortDirection.Ascending;
-                        if (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction))
+                        if (!preview && (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction)))
                         {
                             if (!PrepareResults((people, sortColumn, direction),
                                 SortPeople(data, people, sortColumn, direction == ImGuiSortDirection.Ascending), showStatus: false))
@@ -346,7 +359,7 @@ namespace Noumenon
                             sortSpecs.SpecsDirty = false;
                         }
 
-                        var selected = ResolvePeopleSelection(data);
+                        var selected = preview ? null : ResolvePeopleSelection(data);
                         var clipper = ImGui.ImGuiListClipper();
                         try
                         {

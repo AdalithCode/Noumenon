@@ -79,6 +79,7 @@ public partial class MainWindow
         if (ImGui.Checkbox("Anonymous mode", ref anonymous))
         {
             config.AnonymousMode = anonymous;
+            searchChanged = 0;
             playersWithNotesOnly = false;
             dutiesWithNotesOnly = false;
             globalPlayerSearchText = string.Empty;

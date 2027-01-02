@@ -155,7 +155,7 @@ namespace Noumenon
                 selectedPlayerJobs.Count > 0 ||
                 selectedPlayerWorlds.Count > 0 ||
                 (playersWithNotesOnly && !config.AnonymousMode) ||
-                !string.IsNullOrWhiteSpace(globalPlayerSearchText);
+                !string.IsNullOrWhiteSpace(PlayerSearch);
 
             if (!hasPlayerFilters)
                 return true;
@@ -191,7 +191,7 @@ namespace Noumenon
 
         private bool MatchesGlobalPlayerSearch(PartyMemberSnapshot player)
         {
-            var search = globalPlayerSearchText.Trim();
+            var search = PlayerSearch.Trim();
 
             if (string.IsNullOrEmpty(search)) return true;
             if (config.AnonymousMode)
@@ -208,7 +208,7 @@ namespace Noumenon
         }
         private bool MatchesGlobalDutySearch(DutyRecord record)
         {
-            var search = globalDutySearchText.Trim();
+            var search = DutySearch.Trim();
 
             return string.IsNullOrEmpty(search) ||
                 record.DutyName.Contains(

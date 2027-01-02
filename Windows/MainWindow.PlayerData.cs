@@ -89,7 +89,7 @@ namespace Noumenon
 
         private DutyFilterKey GetDutyFilterKey() => new(
             activity, activityDetail, includeNpcRuns, dutyTypesKey.Snapshot(selectedDutyTypes), modesKey.Snapshot(selectedPvpModes),
-            ownJobsKey.Snapshot(selectedOwnJobs), globalDutySearchText, selectedTimeRange, customStartDate.Date,
+            ownJobsKey.Snapshot(selectedOwnJobs), DutySearch, selectedTimeRange, customStartDate.Date,
             customEndDate.Date, favoritesOnly, dutiesWithNotesOnly, queueFilter, partyFilter, EncounterTargetRace,
             EncounterTargetGender, config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds);
 
@@ -107,7 +107,7 @@ namespace Noumenon
             }
             return new(GetDutyFilterKey(), playerAliasVersion, racesKey.Snapshot(selectedPlayerRaces),
                 gendersKey.Snapshot(selectedPlayerGenders), statusesKey.Snapshot(selectedPlayerStatuses),
-                jobsKey.Snapshot(selectedPlayerJobs), worldsKey.Snapshot(selectedPlayerWorlds), globalPlayerSearchText,
+                jobsKey.Snapshot(selectedPlayerJobs), worldsKey.Snapshot(selectedPlayerWorlds), PlayerSearch,
                 playersWithNotesOnly, minimumEncounters, uniquePlayers, teammateFilter,
                 excludeFrequentPlayers ? excludeAt : 0, IncludeSelfInView, config.UseMostRecentPlayerRace,
                 localPlayerLabel);
