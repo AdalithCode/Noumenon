@@ -149,15 +149,28 @@ public sealed partial class SqliteHistoryStore
     internal static HistoryWrite CaptureChanges(HistoryData data, HistoryWrite? previous, DutyRecord? changed,
         HashSet<DutyRecord>? batch)
     {
-        var cached = previous?.Duties.ToDictionary(row => row.Id);
+        // Appends and edits preserve row positions. Build the index only after a move or removal.
+        Dictionary<string, DutyWrite>? cached = null;
+        DutyWrite? Previous(string id, int index)
+        {
+            if (previous == null || previous.Duties.Count == 0) return null;
+            if (index < previous.Duties.Count && previous.Duties[index].Id == id) return previous.Duties[index];
+            return (cached ??= previous.Duties.ToDictionary(row => row.Id)).GetValueOrDefault(id);
+        }
+
+        var ids = new HashSet<string>(data.Records.Count + 1);
         var rows = new List<DutyWrite>(data.Records.Count + 1);
         void Add(DutyRecord record, bool pending)
         {
+            var known = true;
             if (!data.RecordIds.TryGetValue(record, out var id))
+            {
+                known = false;
                 data.RecordIds.Add(record, id = Guid.NewGuid().ToString("N"));
-            if (!pending && !ReferenceEquals(record, changed) && batch?.Contains(record) != true &&
-                cached != null &&
-                cached.TryGetValue(id, out var row) && !row.Pending)
+            }
+            if (!ids.Add(id)) throw new InvalidDataException("The same duty object is present more than once.");
+            if (known && !pending && !ReferenceEquals(record, changed) && batch?.Contains(record) != true &&
+                Previous(id, rows.Count) is { Pending: false } row)
                 rows.Add(row);
             else
                 rows.Add(DutyWrite.Capture(id, record, pending));
@@ -166,12 +179,11 @@ public sealed partial class SqliteHistoryStore
             Add(record, false);
         if (data.PendingDuty != null)
             Add(data.PendingDuty, true);
-        if (rows.Select(row => row.Id).Distinct().Count() != rows.Count)
-            throw new InvalidDataException("The same duty object is present more than once.");
-        var retained = new HashSet<DutyRecord>(data.Records, ReferenceEqualityComparer.Instance);
-        if (data.PendingDuty != null) retained.Add(data.PendingDuty);
-        foreach (var removed in data.RecordIds.Keys.Where(record => !retained.Contains(record)).ToArray())
-            data.RecordIds.Remove(removed);
+        if (data.RecordIds.Count != rows.Count)
+        {
+            foreach (var removed in data.RecordIds.Where(pair => !ids.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
+                data.RecordIds.Remove(removed);
+        }
         return new(rows, PlayerNotes: data.PlayerNotes.ToArray());
     }
 
