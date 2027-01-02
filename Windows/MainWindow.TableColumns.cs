@@ -480,8 +480,8 @@ namespace Noumenon
 
         private readonly record struct DutyPlayerCounts(int Players, int Sprouts, int Mentors, int TargetPlayers, int? Deaths, bool CompleteDeaths = false);
 
-        private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record, HashSet<(string, string)>? excluded = null,
-            Dictionary<(string, string), (bool Sprout, bool Mentor, bool Target)>? distinct = null)
+        private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record, HashSet<int>? excluded = null,
+            Dictionary<int, (bool Sprout, bool Mentor, bool Target)>? distinct = null)
         {
             var localName = localPlayerLabel;
             int players = 0, sprouts = 0, mentors = 0, targets = 0, known = 0, deaths = 0;
@@ -491,8 +491,8 @@ namespace Noumenon
                     (!IncludeSelfInView && IsRecordingPlayer(record, player, localName)) ||
                     !MatchesPlayerFilters(player))
                     continue;
-                var identity = distinct == null ? default : PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-                if (excluded != null && ExcludedFromStats(record, player, excluded, distinct == null ? null : identity))
+                var identity = distinct == null ? 0 : config.History.Players.Resolve(config, player);
+                if (excluded != null && ExcludedFromStats(record, player, excluded, identity))
                     continue;
                 players++;
                 var sprout = GetPlayerStatus(player) == "Sprout";

@@ -48,6 +48,7 @@ public sealed class HistorySession : IDisposable
     private bool disposed;
     private Exception? lastError;
 
+    internal PlayerDirectory Players { get; private set; } = new();
     public List<DutyRecord> Records => data.Records;
     internal List<PlayerNote> PlayerNotes => data.PlayerNotes;
     internal long ChangeVersion { get; private set; }
@@ -261,6 +262,7 @@ public sealed class HistorySession : IDisposable
             data.RecordIds.Add(record, id);
         lastCapture = recoverySnapshot = snapshot;
         ChangeVersion++;
+        Players = new();
         ReplacementVersion++;
         return safetyBackup;
     }

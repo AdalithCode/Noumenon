@@ -773,7 +773,7 @@ namespace Noumenon
 
         private IEnumerable<int> BuildDutyAnalysisRows(DutyAnalysisData data, bool showFirstClears, bool showJobBests)
         {
-            var excluded = new HashSet<(string, string)>();
+            var excluded = new HashSet<int>();
             var rows = new List<DutyAnalysisRow>();
             var history = showFirstClears
                 ? config.History.Records.Where(record => record.DutyType != "PvP").ToLookup(record => record.DutyName)
@@ -783,7 +783,7 @@ namespace Noumenon
             {
                 var runs = group.Where(record => record.Completed).ToList();
                 var distinct = uniquePlayers
-                    ? new Dictionary<(string, string), (bool Sprout, bool Mentor, bool Target)>() : null;
+                    ? new Dictionary<int, (bool Sprout, bool Mentor, bool Target)>() : null;
                 yield return 0;
                 var counts = new List<DutyPlayerCounts>(runs.Count);
                 foreach (var run in runs)

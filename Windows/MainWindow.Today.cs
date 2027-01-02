@@ -8,24 +8,26 @@ public partial class MainWindow
     private IEnumerable<int> BuildTodayRecap(
         List<DutyRecord> today, string? localName, DateTime now, List<(string Label, MilestoneResult Value)> rows)
     {
-        IEnumerable<(string Name, string World)> PlayersIn(IEnumerable<DutyRecord> records) => records
-            .SelectMany(record => record.Party.Where(player =>
-                !string.IsNullOrWhiteSpace(player.Name) && !string.IsNullOrWhiteSpace(player.World) &&
-                !IsRecordingPlayer(record, player, localName)))
-            .Select(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World));
-
-        var playersMet = PlayersIn(today).ToHashSet();
-        var newPlayers = new HashSet<(string Name, string World)>(playersMet);
-        if (newPlayers.Count > 0)
+        var directory = config.History.Players;
+        var playersMet = new HashSet<int>();
+        foreach (var record in today)
+            foreach (var player in record.Party)
+                if (Counts(record, player)) playersMet.Add(directory.Resolve(config, player));
+        var newPlayers = new HashSet<int>(playersMet);
+        var scanned = 0;
+        foreach (var record in config.History.Records)
         {
-            var scanned = 0;
-            foreach (var player in PlayersIn(config.History.Records.Where(record => record.Timestamp < now.Date)))
+            if (newPlayers.Count == 0) break;
+            if (++scanned % 128 == 0) yield return 0;
+            if (record.Timestamp >= now.Date) continue;
+            foreach (var player in record.Party)
             {
-                if (++scanned % 512 == 0) yield return 0;
-                newPlayers.Remove(player);
-                if (newPlayers.Count == 0) break;
+                var id = directory.Resolve(config, player);
+                if (newPlayers.Contains(id) && Counts(record, player)) newPlayers.Remove(id);
             }
         }
+        bool Counts(DutyRecord record, PartyMemberSnapshot player) =>
+            !string.IsNullOrWhiteSpace(player.Name) && !string.IsNullOrWhiteSpace(player.World) && !IsRecordingPlayer(record, player, localName);
 
         var deaths = today.Select(record =>
         {

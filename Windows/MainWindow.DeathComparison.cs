@@ -96,7 +96,7 @@ public partial class MainWindow
             double exposure = 0;
             var runs = new Dictionary<DutyRecord, (double Actual, double Expected)>();
             var personal = uniquePlayers
-                ? new Dictionary<(string, string), (double Actual, double Expected, double Weight)>()
+                ? new Dictionary<int, (double Actual, double Expected, double Weight)>()
                 : null;
             var seen = 0;
             foreach (var encounter in group)
@@ -107,7 +107,7 @@ public partial class MainWindow
                     (run.DutyName, JobCatalog.RoleOrder(encounter.Player.Job)), out var rate)) continue;
                 if (personal != null)
                 {
-                    var identity = StatisticsIdentity(encounter);
+                    var identity = PlayerId(encounter);
                     var previous = personal.GetValueOrDefault(identity);
                     var weight = ComparisonMetric == Metric.Deaths ? 1 : Exposure(run);
                     personal[identity] = (previous.Actual + score, previous.Expected + rate * Exposure(run),

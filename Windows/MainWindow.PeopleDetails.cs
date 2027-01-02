@@ -25,8 +25,8 @@ public partial class MainWindow
     private PeopleTableRow? ResolvePeopleSelection(PeopleViewData data)
     {
         if (selectedPeopleRow != null || selectedPeopleName == null) return selectedPeopleRow;
-        var identity = PlayerIdentityLinks.Resolve(config, selectedPeopleName, selectedPeopleWorld ?? "");
-        selectedPeopleRow = GetPeopleRows(data).FirstOrDefault(player => (player.Name, player.World) == identity);
+        var identity = config.History.Players.Resolve(config, selectedPeopleName, selectedPeopleWorld ?? "");
+        selectedPeopleRow = GetPeopleRows(data).Find(identity);
         if (selectedPeopleRow == null)
         {
             showPeopleProfile = false;
@@ -92,7 +92,8 @@ public partial class MainWindow
 
     private IEnumerable<int> ScanProfile(ProfileLookup lookup, string name, string world, bool all, DateTime now)
     {
-        var identity = PlayerIdentityLinks.Resolve(config, name, world);
+        var players = config.History.Players;
+        var identity = players.Resolve(config, name, world);
         var encounters = new List<PlayerEncounter>();
         var records = new List<DutyRecord>();
         int scanned = 0;
@@ -102,17 +103,17 @@ public partial class MainWindow
             if (!all && (!record.Completed || !MatchesDutyFilters(record, now))) continue;
             foreach (var player in record.Party)
             {
-                if (PlayerIdentityLinks.Resolve(config, player.Name, player.World) != identity) continue;
+                if (players.Resolve(config, player) != identity) continue;
                 if (!all && ((!IncludeSelfInView && IsRecordingPlayer(record, player, localPlayerLabel)) ||
                     !MatchesPlayerFilters(player))) continue;
                 records.Add(record);
-                encounters.Add(new PlayerEncounter { Record = record, Player = player });
+                encounters.Add(new PlayerEncounter { Record = record, Player = player, Id = identity });
                 break;
             }
         }
         if (encounters.Count == 0 || (!all && encounters.Count < minimumEncounters)) yield break;
         var data = new PeopleViewData(records, encounters);
-        foreach (var step in BuildPeopleRows(data)) yield return step;
+        foreach (var step in BuildPeopleRows(data, single: true)) yield return step;
         lookup.Row = GetPeopleRows(data).FirstOrDefault();
     }
 

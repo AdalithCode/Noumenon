@@ -124,7 +124,7 @@ public partial class MainWindow
             foreach (var group in GroupStatistics(data, statistic))
             {
                 var entries = uniquePlayers ? group.DistinctBy(e =>
-                    (e.Record.Timestamp.Year, e.Record.Timestamp.Month, StatisticsIdentity(e))) : group;
+                    (e.Record.Timestamp.Year, e.Record.Timestamp.Month, PlayerId(e))) : group;
                 foreach (var encounter in entries)
                     chart.Add(encounter.Record.Timestamp, group.Key.Item1, 1);
             }

@@ -3,6 +3,7 @@
     [Serializable]
     public class PartyMemberSnapshot
     {
+        [NonSerialized] internal int DirectoryId;
         public string Name { get; set; } = string.Empty;
         public string Job { get; set; } = string.Empty;
         public string Race { get; set; } = string.Empty;
