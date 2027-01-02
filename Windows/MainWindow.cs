@@ -120,8 +120,8 @@ namespace Noumenon
             showPreviousParty = false;
             showPlayerHistory = false;
             detachedIdentity = null;
-            detachedProfile = null;
-            detachedData = null;
+            detachedLookup.Reset();
+            historyLookup.Reset();
             selectedRecord = null;
             noteRecord = null;
             SaveAppearanceChanges();
@@ -203,9 +203,9 @@ namespace Noumenon
                 DrawDetachedProfile();
                 if (showPlayerHistory)
                 {
-                    var selected = historyUsesAllRecords ? GetFullPlayerHistory() : GetPeopleRows(GetPeopleViewData()).FirstOrDefault(player =>
-                        player.Name == historyPlayerName && player.World == historyPlayerWorld);
-                    DrawPlayerHistory(selected);
+                    UpdateProfile(historyLookup, historyPlayerName ?? "", historyPlayerWorld ?? "", historyUsesAllRecords);
+                    DrawPlayerHistory(historyLookup.Row);
+                    if (!showPlayerHistory) historyLookup.Reset();
                 }
                 DrawDailyRecap();
                 DrawPreviousPartyWindow();

@@ -36,8 +36,23 @@ public partial class MainWindow
     }
 
     private bool historyUsesAllRecords;
-    private (string? Name, string? World, long Version, int Count, bool RecentRace, Dictionary<string, string> Aliases)? fullHistoryKey;
-    private PeopleTableRow? fullHistoryPlayer;
+    private sealed class ProfileLookup
+    {
+        public object? Key;
+        public IEnumerator<int>? Steps;
+        public PeopleTableRow? Row;
+
+        public void Reset()
+        {
+            Steps?.Dispose();
+            Steps = null;
+            Key = null;
+            Row = null;
+        }
+    }
+
+    private readonly ProfileLookup historyLookup = new();
+    private readonly ProfileLookup detachedLookup = new();
 
     public void OpenPlayerHistory(string name, string world)
     {
@@ -47,34 +62,58 @@ public partial class MainWindow
         showPlayerHistory = true;
     }
 
-    private PeopleTableRow? GetFullPlayerHistory()
-    {
-        var history = config.History;
-        var key = (historyPlayerName, historyPlayerWorld, history.ChangeVersion,
-            history.Records.Count, config.UseMostRecentPlayerRace, config.PlayerTrackAliases);
-        if (fullHistoryKey == key)
-            return fullHistoryPlayer;
-
-        fullHistoryPlayer = BuildFullPlayerHistory(historyPlayerName ?? "", historyPlayerWorld ?? "");
-        fullHistoryKey = key;
-        return fullHistoryPlayer;
-    }
-
     private PeopleTableRow? BuildFullPlayerHistory(string name, string world)
     {
+        var lookup = new ProfileLookup();
+        foreach (var _ in ScanProfile(lookup, name, world, true, DateTime.Now)) { }
+        return lookup.Row;
+    }
+
+    private void UpdateProfile(ProfileLookup lookup, string name, string world, bool all)
+    {
         var history = config.History;
+        var now = DateTime.Now;
+        object scope = all ? (config.UseMostRecentPlayerRace, config.PlayerTrackAliases)
+            : (GetPlayerViewFilterKey() with { Unique = false, Cutoff = 0 }, GetRollingDateIndex(now));
+        var key = (name, world, all, scope, history.ChangeVersion, history.Records.Count, history.ReplacementVersion);
+        if (!Equals(key, lookup.Key))
+        {
+            lookup.Reset();
+            lookup.Key = key;
+            lookup.Steps = ScanProfile(lookup, name, world, all, now).GetEnumerator();
+        }
+        if (lookup.Steps == null) return;
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (lookup.Steps.MoveNext())
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 1.5) return;
+        lookup.Steps.Dispose();
+        lookup.Steps = null;
+    }
+
+    private IEnumerable<int> ScanProfile(ProfileLookup lookup, string name, string world, bool all, DateTime now)
+    {
         var identity = PlayerIdentityLinks.Resolve(config, name, world);
-        var encounters = history.Records.Select(record => new
+        var encounters = new List<PlayerEncounter>();
+        var records = new List<DutyRecord>();
+        int scanned = 0;
+        foreach (var record in config.History.Records)
+        {
+            if (++scanned % 32 == 0) yield return 0;
+            if (!all && (!record.Completed || !MatchesDutyFilters(record, now))) continue;
+            foreach (var player in record.Party)
             {
-                Record = record,
-                Player = record.Party.FirstOrDefault(player =>
-                    PlayerIdentityLinks.Resolve(config, player.Name, player.World) == identity)
-            })
-            .Where(entry => entry.Player != null)
-            .Select(entry => new PlayerEncounter { Record = entry.Record, Player = entry.Player! })
-            .ToList();
-        var data = new PeopleViewData(encounters.Select(entry => entry.Record).ToList(), encounters);
-        return GetPeopleRows(data).FirstOrDefault();
+                if (PlayerIdentityLinks.Resolve(config, player.Name, player.World) != identity) continue;
+                if (!all && ((!IncludeSelfInView && IsRecordingPlayer(record, player, localPlayerLabel)) ||
+                    !MatchesPlayerFilters(player))) continue;
+                records.Add(record);
+                encounters.Add(new PlayerEncounter { Record = record, Player = player });
+                break;
+            }
+        }
+        if (encounters.Count == 0 || (!all && encounters.Count < minimumEncounters)) yield break;
+        var data = new PeopleViewData(records, encounters);
+        foreach (var step in BuildPeopleRows(data)) yield return step;
+        lookup.Row = GetPeopleRows(data).FirstOrDefault();
     }
 
     private void OpenPeopleHistoryWindow(PeopleTableRow player)
@@ -86,26 +125,19 @@ public partial class MainWindow
     }
 
     private (string Name, string World)? detachedIdentity;
-    private PeopleTableRow? detachedProfile;
-    private PeopleViewData? detachedData;
 
     private void DrawDetachedProfile()
     {
         if (detachedIdentity is not { } selected) return;
-        var data = GetPeopleViewData();
-        if (data != detachedData)
-        {
-            var identity = PlayerIdentityLinks.Resolve(config, selected.Name, selected.World);
-            detachedProfile = GetPeopleRows(data).FirstOrDefault(player => (player.Name, player.World) == identity);
-            detachedData = data;
-        }
+        UpdateProfile(detachedLookup, selected.Name, selected.World, false);
         var open = true;
         ImGui.SetNextWindowSize(new Vector2(480, 480), ImGuiCond.FirstUseEver);
         try
         {
             if (ImGui.Begin("Player Profile###NoumenonPlayerProfile", ref open))
             {
-                if (detachedProfile != null) DrawPeopleProfile(detachedProfile, detached: true);
+                if (detachedLookup.Steps != null) ImGui.TextDisabled("Updating results...");
+                else if (detachedLookup.Row != null) DrawPeopleProfile(detachedLookup.Row, detached: true);
                 else ImGui.TextWrapped("No runs with this player in the current view. Switch activities or adjust your filters.");
             }
         }
@@ -113,8 +145,7 @@ public partial class MainWindow
         if (!open)
         {
             detachedIdentity = null;
-            detachedProfile = null;
-            detachedData = null;
+            detachedLookup.Reset();
         }
     }
 
@@ -134,8 +165,7 @@ public partial class MainWindow
             if (ImGui.SmallButton("Pop out"))
             {
                 detachedIdentity = (selected.Name, selected.World);
-                detachedProfile = selected;
-                detachedData = GetPeopleViewData();
+                detachedLookup.Reset();
                 showPeopleProfile = false;
             }
             NextAction("History");

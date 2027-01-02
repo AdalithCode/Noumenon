@@ -502,7 +502,8 @@ namespace Noumenon
                     finally { ImGui.EndDisabled(); }
                     ImGui.Spacing();
 
-                    if (selected == null || selected.Encounters.Count == 0)
+                    if (historyLookup.Steps != null) ImGui.TextDisabled("Updating results...");
+                    else if (selected == null || selected.Encounters.Count == 0)
                     {
                         ImGui.TextWrapped(historyUsesAllRecords ? "No recorded duties with this player."
                             : "No matching duties with this player. Try widening the date range.");
