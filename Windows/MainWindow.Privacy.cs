@@ -14,9 +14,30 @@ public partial class MainWindow
     private DutyRecord? privacyPendingDuty;
     private int privacyPendingPlayers = -1;
 
+    private long privacyEditVersion = -1;
+    private int deferredLabelFrame = -1;
+
+    // The main panel and detached windows share a single slice per frame.
+    private bool LabelsReady()
+    {
+        if (!config.AnonymousMode) return true;
+        var frame = ImGui.GetFrameCount();
+        if (deferredLabelFrame == frame) return false;
+        if (PrepareAnonymousLabels(System.Diagnostics.Stopwatch.GetTimestamp())) return true;
+        deferredLabelFrame = frame;
+        return false;
+    }
+
     private PlayerAnonymizer GetPlayerAnonymizer()
     {
-        if (!config.StorageAvailable) return playerAnonymizer;
+        // A standalone anonymous export also needs a complete, consistent snapshot.
+        PrepareAnonymousLabels(null);
+        return playerAnonymizer;
+    }
+
+    private bool PrepareAnonymousLabels(long? start)
+    {
+        if (!config.StorageAvailable) return true;
         var history = config.History;
         if (privacyReplacementVersion != history.ReplacementVersion)
         {
@@ -28,15 +49,18 @@ public partial class MainWindow
             !ReferenceEquals(privacyPendingDuty, history.PendingDuty) || privacyPendingPlayers != (history.PendingDuty?.Party.Count ?? 0))
         {
             // Edits and appends can occur between successive requests for a label.
-            var edited = history.LastHistoryEdit > privacyHistoryVersion;
-            playerAnonymizer.Refresh(history.Records, history.PendingDuty, edited, config.AnonymousUseJobs);
+            var edited = history.LastHistoryEdit != privacyEditVersion;
+            privacyEditVersion = history.LastHistoryEdit;
+            privacyHistoryVersion = -1;
+            if (!playerAnonymizer.Refresh(history.Records, history.PendingDuty, edited, config.AnonymousUseJobs, start))
+                return false;
             privacyUseJobs = config.AnonymousUseJobs;
             privacyHistoryVersion = history.ChangeVersion;
             privacyRecordCount = history.Records.Count;
             privacyPendingDuty = history.PendingDuty;
             privacyPendingPlayers = history.PendingDuty?.Party.Count ?? 0;
         }
-        return playerAnonymizer;
+        return true;
     }
 
     private string DisplayPlayerName(string name, string world, string? job = null)

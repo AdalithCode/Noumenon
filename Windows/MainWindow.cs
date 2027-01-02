@@ -199,6 +199,7 @@ namespace Noumenon
             }
             if (detachedIdentity == null && !showPreviousParty && !showPlayerHistory && !showDetailWindow && !showNoteWindow && notePlayer == null && !showDailyRecap)
                 return;
+            if (!LabelsReady()) return;
             var colorCount = WindowAppearance.Push(config);
             try
             {
@@ -299,6 +300,13 @@ namespace Noumenon
             if (showIntroduction)
             {
                 DrawIntroduction();
+                return;
+            }
+
+            // Prepare in Settings too, so the user can change styles or turn privacy off while waiting.
+            if (!LabelsReady() && !showSettings)
+            {
+                ImGui.TextDisabled("Preparing anonymous labels...");
                 return;
             }
 
