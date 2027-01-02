@@ -150,6 +150,13 @@ namespace Noumenon
             finally { ImGui.EndTabBar(); }
         }
 
+        private IEnumerable<int> PrepareMilestoneOptions()
+        {
+            var options = new List<(string Title, List<(string Label, MilestoneResult Value)> Rows)>();
+            foreach (var step in RebuildMilestones(localPlayerLabel, DateTime.Now, true, options)) yield return step;
+            milestoneOptions.AddRange(options);
+        }
+
         private void DrawMilestoneCustomization()
         {
             if (ImGui.SmallButton("Collapse groups")) milestoneExpansion = false;
@@ -157,8 +164,7 @@ namespace Noumenon
             if (ImGui.SmallButton("Expand groups")) milestoneExpansion = true;
             ImGui.Spacing();
             config.HiddenMilestones ??= new();
-            if (milestoneOptions.Count == 0)
-                foreach (var _ in RebuildMilestones(localPlayerLabel, DateTime.Now, true, milestoneOptions)) { }
+            if (milestoneOptions.Count == 0 && !PrepareResults(milestoneOptions, PrepareMilestoneOptions())) return;
 
             var changed = false;
             if (ImGui.SmallButton("Show all milestones") && config.HiddenMilestones.Count > 0)
@@ -245,7 +251,7 @@ namespace Noumenon
 
         private void DrawSummaryContent()
         {
-            if (BeginCustomizationPopup("OverviewEditor", besideHeading: false))
+            if (resultsStart != 0 && BeginCustomizationPopup("OverviewEditor", besideHeading: false))
             {
                 try
                 {

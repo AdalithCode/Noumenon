@@ -44,23 +44,26 @@ public partial class MainWindow
         _ => null
     };
 
-    private Dictionary<(string Duty, int Role), double> BuildComparisonRates()
+    private IEnumerable<int> BuildComparisonRates(PlayerViewData data)
     {
+        int scanned = 0;
         var totals = new Dictionary<(string, int), (double Total, double Exposure)>();
         var personal = uniquePlayers
-            ? new Dictionary<((string Duty, int Role) Group, (string, string) Player), (double Total, double Exposure)>()
+            ? new Dictionary<((string Duty, int Role) Group, int Player), (double Total, double Exposure)>()
             : null;
         var local = localPlayerLabel;
-        var seen = new HashSet<(string, string)>();
-        foreach (var run in config.History.Records.Where(MatchesActivity).Where(ComparisonRun))
+        var seen = new HashSet<int>();
+        foreach (var run in config.History.Records)
         {
+            if (++scanned % 32 == 0) yield return 0;
+            if (!MatchesActivity(run) || !ComparisonRun(run)) continue;
             seen.Clear();
             foreach (var player in run.Party)
             {
                 var role = JobCatalog.RoleOrder(player.Job);
                 if (Score(run, player) is not double score || score < 0 || role >= JobCatalog.Roles.Length ||
                     (!IncludeSelfInView && IsRecordingPlayer(run, player, local))) continue;
-                var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
+                var identity = config.History.Players.Resolve(config, player);
                 if (!MatchesTeammateFilter(player) || !seen.Add(identity) || ExcludedFromStats(run, player)) continue;
                 var key = (run.DutyName, role);
                 if (personal != null)
@@ -77,19 +80,44 @@ public partial class MainWindow
         {
             foreach (var (key, value) in personal)
             {
+                if (++scanned % 512 == 0) yield return 0;
                 var total = totals.GetValueOrDefault(key.Group);
                 totals[key.Group] = (total.Total + value.Total / value.Exposure, total.Exposure + 1);
             }
         }
-        return totals.ToDictionary(pair => pair.Key, pair => pair.Value.Total / pair.Value.Exposure);
+        data.ComparisonRates[ComparisonMetric] = totals.ToDictionary(pair => pair.Key, pair => pair.Value.Total / pair.Value.Exposure);
     }
 
-    private List<ComparisonRow> CompareGroups(PlayerViewData data, PlayerStatistic statistic)
+    private IEnumerable<int> CompareGroups(PlayerViewData data, PlayerStatistic statistic)
     {
-        if (!data.ComparisonRates.TryGetValue(ComparisonMetric, out var rates))
-            data.ComparisonRates[ComparisonMetric] = rates = BuildComparisonRates();
+        if (!data.ComparisonRates.ContainsKey(ComparisonMetric))
+            foreach (var step in BuildComparisonRates(data)) yield return step;
+        var rates = data.ComparisonRates[ComparisonMetric];
         var rows = new List<ComparisonRow>();
-        foreach (var group in GroupStatistics(data, statistic))
+        int scanned = 0;
+        var source = data.StatisticsEncounters ?? data.Encounters;
+        if (data.StatisticsEncounters == null)
+        {
+            for (int i = 1; i < source.Count; i++)
+            {
+                if (i % 4096 == 0) yield return 0;
+                if (source[i].Record.Timestamp >= source[i - 1].Record.Timestamp) continue;
+                source = source.OrderBy(e => e.Record.Timestamp).ToList();
+                break;
+            }
+            data.StatisticsEncounters = source;
+        }
+        var groups = new Dictionary<(string, string), List<int>>();
+        for (int i = 0; i < source.Count; i++)
+        {
+            if (i % 512 == 0) yield return 0;
+            var player = source[i].Player;
+            if (!HasStatistic(player, statistic)) continue;
+            var key = StatisticKey(player, statistic);
+            if (!groups.TryGetValue(key, out var indices)) groups[key] = indices = new();
+            indices.Add(i);
+        }
+        foreach (var group in groups)
         {
             var name = statistic == PlayerStatistic.RaceAndGender
                 ? $"{group.Key.Item2} {group.Key.Item1}" : group.Key.Item1;
@@ -99,8 +127,10 @@ public partial class MainWindow
                 ? new Dictionary<int, (double Actual, double Expected, double Weight)>()
                 : null;
             var seen = 0;
-            foreach (var encounter in group)
+            foreach (var index in group.Value)
             {
+                if (++scanned % 512 == 0) yield return 0;
+                var encounter = source[index];
                 var run = encounter.Record;
                 if (!ComparisonRun(run) || Score(run, encounter.Player) is not double score || score < 0 ||
                     !rates.TryGetValue(
@@ -157,7 +187,7 @@ public partial class MainWindow
             rows.Add(new(name, seen, runs.Count, actual, expected, ratio,
                 Math.Max(0, center - half) / expected, (center + half) / expected, exposure));
         }
-        return rows.OrderBy(row => row.Ratio).ThenBy(row => row.Label).ToList();
+        data.Comparisons[(statistic, ComparisonMetric)] = rows.OrderBy(row => row.Ratio).ThenBy(row => row.Label).ToList();
     }
 
     private ComparisonRow ComparePlayerAverages(string name, int runs,
@@ -211,7 +241,10 @@ public partial class MainWindow
         }
         var key = (statistic, ComparisonMetric);
         if (!data.Comparisons.TryGetValue(key, out var rows))
-            data.Comparisons[key] = rows = CompareGroups(data, statistic);
+        {
+            if (!PrepareResults((data, key), CompareGroups(data, statistic))) return;
+            rows = data.Comparisons[key];
+        }
         ImGui.TextWrapped(ComparisonMetric switch
         {
             Metric.Deaths => "1× is the expected death count for the duty, role and time played. Higher means more deaths. Alliance raids are excluded.",
