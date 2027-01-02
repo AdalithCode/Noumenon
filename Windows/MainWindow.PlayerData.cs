@@ -510,10 +510,18 @@ namespace Noumenon
             var source = Enumerable.Range(0, input.Count);
             if (statistic == PlayerStatistic.RaceAndGender)
                 source = source.Where(i => KnownStatistic(input[i].Key.Item2));
-            var groups = source.OrderBy(i => input[i].Timestamp)
-                .GroupBy(i => statistic == PlayerStatistic.Race ? (input[i].Key.Item1, "") : input[i].Key).ToList();
+            // Preserve stable tie order for imported history without sorting normal chronological input.
+            for (int i = 1; i < input.Count; i++)
+            {
+                if (input[i].Timestamp >= input[i - 1].Timestamp) continue;
+                source = source.OrderBy(index => input[index].Timestamp);
+                break;
+            }
+            var groups = source.GroupBy(i => statistic == PlayerStatistic.Race ? (input[i].Key.Item1, "") : input[i].Key).ToList();
             var rows = groups.Select(group => Stats(group.Key, group));
-            var average = Stats(("", ""), groups.SelectMany(group => group).ToList());
+            var combined = new List<int>(groups.Sum(group => group.Count()));
+            foreach (var group in groups) combined.AddRange(group);
+            var average = Stats(("", ""), combined);
             var result = statistic is PlayerStatistic.Status or PlayerStatistic.World or PlayerStatistic.Datacenter
                 ? rows.OrderByDescending(row => row.Seen).ToList()
                 : rows.OrderBy(row => row.Name).ThenBy(row => row.Detail).ToList();

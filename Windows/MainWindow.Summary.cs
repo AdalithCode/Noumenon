@@ -553,7 +553,7 @@ namespace Noumenon
             }
 
             var directory = config.History.Players;
-            var players = new MilestonePlayer[directory.Capacity + 64];
+            var players = new MilestonePlayers();
             var met = new List<int>();
             var playersWithKnownDeaths = new List<int>();
             var worlds = new HashSet<string>();
@@ -595,7 +595,6 @@ namespace Noumenon
                 {
                     if (!MatchesTeammateFilter(player) || (!IncludeSelfInView && IsRecordingPlayer(run, player, localName))) continue;
                     var id = directory.Resolve(config, player);
-                    if (id >= players.Length) Array.Resize(ref players, Math.Max(id + 1, players.Length * 2));
                     ref var person = ref players[id];
                     if (person.LastRun == index + 1) continue;
                     if (person.Count == 0) met.Add(id);
@@ -978,20 +977,40 @@ namespace Noumenon
             public bool Completed, Repeat;
         }
 
+        // Allocate only the blocks touched by this filter. A growing player directory
+        // should never force a copy of all previously counted player totals.
+        private sealed class MilestonePlayers
+        {
+            private const int BlockSize = 1024;
+            private readonly List<MilestonePlayer[]?> blocks = new();
+
+            public ref MilestonePlayer this[int id]
+            {
+                get
+                {
+                    var index = id / BlockSize;
+                    while (blocks.Count <= index) blocks.Add(null);
+                    var block = blocks[index] ??= new MilestonePlayer[BlockSize];
+                    return ref block[id % BlockSize];
+                }
+            }
+        }
+
         private struct MilestonePlayer
         {
             public int LastRun, LastDay, Count, Known, Deaths, Deathless;
-            private string? firstDuty, secondDuty;
+            private string? firstDuty, secondDuty, thirdDuty;
             private HashSet<string>? otherDuties;
-            public readonly int DutyCount => 1 + (secondDuty == null ? 0 : 1) + (otherDuties?.Count ?? 0);
+            public readonly int DutyCount => secondDuty == null ? 1 : thirdDuty == null ? 2 : 3 + (otherDuties?.Count ?? 0);
             public readonly double Average => (double)Deaths / Known;
 
-            // Most players are seen in one or two duties, so the set is rarely needed.
+            // Most players are seen in three or fewer duties, so the set is rarely needed.
             public void TrackDuty(string duty)
             {
                 if (Count == 1) firstDuty = duty;
-                else if (duty == firstDuty || duty == secondDuty) return;
+                else if (duty == firstDuty || duty == secondDuty || duty == thirdDuty) return;
                 else if (secondDuty == null) secondDuty = duty;
+                else if (thirdDuty == null) thirdDuty = duty;
                 else (otherDuties ??= new()).Add(duty);
             }
         }
