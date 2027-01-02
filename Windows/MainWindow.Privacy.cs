@@ -9,6 +9,7 @@ public partial class MainWindow
     private readonly PlayerAnonymizer playerAnonymizer = new();
     private long privacyHistoryVersion = -1;
     private long privacyReplacementVersion = -1;
+    private bool privacyUseJobs;
     private int privacyRecordCount = -1;
     private DutyRecord? privacyPendingDuty;
     private int privacyPendingPlayers = -1;
@@ -23,12 +24,13 @@ public partial class MainWindow
             privacyHistoryVersion = -1;
             privacyReplacementVersion = history.ReplacementVersion;
         }
-        if (privacyHistoryVersion != history.ChangeVersion || privacyRecordCount != history.Records.Count ||
+        if (privacyUseJobs != config.AnonymousUseJobs || privacyHistoryVersion != history.ChangeVersion || privacyRecordCount != history.Records.Count ||
             !ReferenceEquals(privacyPendingDuty, history.PendingDuty) || privacyPendingPlayers != (history.PendingDuty?.Party.Count ?? 0))
         {
             // Edits and appends can occur between successive requests for a label.
             var edited = history.LastHistoryEdit > privacyHistoryVersion;
-            playerAnonymizer.Refresh(history.Records, history.PendingDuty, edited);
+            playerAnonymizer.Refresh(history.Records, history.PendingDuty, edited, config.AnonymousUseJobs);
+            privacyUseJobs = config.AnonymousUseJobs;
             privacyHistoryVersion = history.ChangeVersion;
             privacyRecordCount = history.Records.Count;
             privacyPendingDuty = history.PendingDuty;

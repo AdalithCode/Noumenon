@@ -15,6 +15,7 @@ internal sealed class PlayerAnonymizer
     private readonly Dictionary<int, string> pendingJobs = new();
     private readonly List<DutyRecord> read = [];
     private int observations;
+    private int jobsRead;
 
     // A restored history has its own directory and starts its labels again.
     internal void Use(PlayerDirectory players)
@@ -33,6 +34,7 @@ internal sealed class PlayerAnonymizer
         pendingJobs.Clear();
         read.Clear();
         observations = 0;
+        jobsRead = 0;
     }
 
     private int Number(int player)
@@ -56,12 +58,22 @@ internal sealed class PlayerAnonymizer
     }
 
     // Finished duties are normally only added at the end, so read just the new ones.
-    internal void Refresh(List<DutyRecord> records, DutyRecord? pending, bool edited)
+    internal void Refresh(List<DutyRecord> records, DutyRecord? pending, bool edited, bool useJobs)
     {
         if (edited || read.Count > records.Count || (read.Count > 0 && !ReferenceEquals(read[^1], records[read.Count - 1]))) Restart();
         for (var i = read.Count; i < records.Count; i++)
         {
             NumberPlayers(records[i]);
+            read.Add(records[i]);
+        }
+        pendingJobs.Clear();
+        if (pending != null) NumberPlayers(pending);
+
+        // Numbering stays stable when switching styles. Count jobs only for job labels,
+        // catching up with duties added while numbered labels were selected.
+        if (!useJobs) return;
+        for (var i = jobsRead; i < records.Count; i++)
+        {
             foreach (var player in records[i].Party)
             {
                 if (string.IsNullOrWhiteSpace(player.Name) || player.Job == null) continue;
@@ -71,13 +83,11 @@ internal sealed class PlayerAnonymizer
                 var tally = tallies[(id, job)] = Add(tallies.GetValueOrDefault((id, job)), records[i].Timestamp);
                 if (jobs[id] == 0 || (jobs[id] != job && Ahead(tally, tallies[(id, jobs[id])]))) jobs[id] = job;
             }
-            read.Add(records[i]);
+            jobsRead++;
         }
 
         // The unfinished duty can still change, so it never enters the saved counts.
-        pendingJobs.Clear();
         if (pending == null) return;
-        NumberPlayers(pending);
         var kept = observations;
         foreach (var players in pending.Party.Where(player => !string.IsNullOrWhiteSpace(player.Name) && IsJobAbbreviation(player.Job))
             .GroupBy(directory.Recorded))
