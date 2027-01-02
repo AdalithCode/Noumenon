@@ -31,8 +31,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
     private DateTime nextPartyAddonSearch;
     private DutyRecord? duty;
     private readonly HashSet<(string Name, string World)> notified = new();
-    private readonly Dictionary<(string Name, string World), int> previousDuties = new();
-    private (long Version, int Count, Dictionary<string, string> Aliases)? historyKey;
     private DateTime nextCheck;
     private readonly Action<IReadOnlyList<PreviousPartyPlayer>, bool> openHistory;
     private readonly List<DalamudLinkPayload> links = new();
@@ -75,8 +73,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             partyOrderAddon = null;
             nextPartyAddonSearch = DateTime.MinValue;
             notified.Clear();
-            previousDuties.Clear();
-            historyKey = null;
             familiarPlayers = new();
             lastParty.Clear();
             partyReadySince = null;
@@ -95,25 +91,6 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             partyReadySince = null;
             partyUnchangedSince = null;
             return;
-        }
-
-        var history = config.History;
-        var key = (history.ChangeVersion, history.Records.Count, config.PlayerTrackAliases);
-        if (historyKey != key)
-        {
-            previousDuties.Clear();
-            foreach (var record in history.Records)
-            {
-                if (ReferenceEquals(record, active) || record.Timestamp >= active.Timestamp)
-                    continue;
-                var players = record.Party
-                    .Where(player => !string.IsNullOrWhiteSpace(player.Name) &&
-                                     !string.IsNullOrWhiteSpace(player.World))
-                    .Select(player => PlayerIdentityLinks.Resolve(config, player.Name, player.World)).Distinct();
-                foreach (var player in players)
-                    previousDuties[player] = previousDuties.GetValueOrDefault(player) + 1;
-            }
-            historyKey = key;
         }
 
         var roster = new HashSet<(string Name, string World)>();
@@ -170,7 +147,7 @@ internal sealed class PreviousPlayerNotifications : IDisposable
             if ((player.Name == active.RecorderName && player.World == active.RecorderWorld) ||
                 !notified.Add(identity))
                 continue;
-            var count = previousDuties.GetValueOrDefault(identity);
+            var count = config.History.PlayerDuties.Get(config, player.Name, player.World, active.Timestamp);
             familiarPlayers.Add(new PreviousPartyPlayer(player.Name, player.World, count)
             {
                 IsAlliance = alliancePlayers.GetValueOrDefault(identity),

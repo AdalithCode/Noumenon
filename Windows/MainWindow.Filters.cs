@@ -198,14 +198,21 @@ namespace Noumenon
                 return DisplayPlayerIdentity(player.Name, player.World, player.Job)
                     .Contains(search, StringComparison.OrdinalIgnoreCase);
 
-            var identity = PlayerIdentityLinks.Resolve(config, player.Name, player.World);
-            return $"{identity.Name}@{identity.World}".Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                player.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                player.World.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                $"{player.Name}@{player.World}".Contains(
-                    search, StringComparison.OrdinalIgnoreCase) ||
+            var identity = config.History.Players[config.History.Players.Resolve(config, player)];
+            return MatchesPlayerLabel(player.Name, player.World, search) ||
+                (identity != (player.Name, player.World) && MatchesPlayerLabel(identity.Name, identity.World, search)) ||
                 GetPlayerNote(player.Name, player.World).Contains(search, StringComparison.OrdinalIgnoreCase);
         }
+
+        // Name@World also covers a search for only the name or only the world. Runs for every encounter, so avoid allocating.
+        private static bool MatchesPlayerLabel(string name, string world, string search)
+        {
+            Span<char> buffer = stackalloc char[128];
+            return buffer.TryWrite($"{name}@{world}", out var length)
+                ? ((ReadOnlySpan<char>)buffer[..length]).Contains(search, StringComparison.OrdinalIgnoreCase)
+                : $"{name}@{world}".Contains(search, StringComparison.OrdinalIgnoreCase);
+        }
+
         private bool MatchesGlobalDutySearch(DutyRecord record)
         {
             var search = DutySearch.Trim();

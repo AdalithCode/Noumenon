@@ -69,6 +69,9 @@ namespace Noumenon
                 config.TimerVisibleContentTypeIds = timerTypes;
                 if (config.StorageAvailable && settingsChanged)
                     config.Save();
+                // Build the initial lookup before registering callbacks that access history.
+                if (config.StorageAvailable)
+                    config.History.PlayerDuties.Refresh(config);
 
                 tracker = new DutyTrackerService(
                     clientState,
@@ -158,25 +161,6 @@ namespace Noumenon
             mainWindow.DrawIndependentWindows();
         }
 
-        private readonly HashSet<(string Name, string World)> knownPlayers = new();
-        private (long Version, int Count, Dictionary<string, string> Aliases)? knownPlayersKey;
-
-        private bool HasPlayerHistory(string name, string world)
-        {
-            var history = config.History;
-            var key = (history.ChangeVersion, history.Records.Count, config.PlayerTrackAliases);
-            if (knownPlayersKey != key)
-            {
-                knownPlayers.Clear();
-                foreach (var record in history.Records)
-                    foreach (var player in record.Party)
-                        knownPlayers.Add(PlayerIdentityLinks.Resolve(config, player.Name, player.World));
-                knownPlayersKey = key;
-            }
-
-            return knownPlayers.Contains(PlayerIdentityLinks.Resolve(config, name, world));
-        }
-
         private void OnContextMenuOpened(IMenuOpenedArgs args)
         {
             if (!config.StorageAvailable || args.Target is not MenuTargetDefault target ||
@@ -186,7 +170,7 @@ namespace Noumenon
 
             var name = target.TargetName;
             var world = target.TargetHomeWorld.Value.Name.ExtractText();
-            if (!HasPlayerHistory(name, world))
+            if (config.History.PlayerDuties.Get(config, name, world) == 0)
                 return;
 
             args.AddMenuItem(new MenuItem

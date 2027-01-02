@@ -12,6 +12,10 @@ internal sealed class PlayerDirectory
     internal int Capacity => players.Count;
     internal (string Name, string World) this[int id] => players[id];
 
+    // Looking up an unfamiliar target should not keep their name for the session.
+    internal int Find(Configuration config, string name, string world) =>
+        ids.GetValueOrDefault(PlayerIdentityLinks.Resolve(config, name, world));
+
     private int Add((string Name, string World) player)
     {
         if (ids.TryGetValue(player, out var id)) return id;

@@ -19,7 +19,7 @@ public partial class MainWindow
 
     private string GetPlayerNote(string name, string world)
     {
-        if (config.AnonymousMode) return string.Empty;
+        if (config.AnonymousMode || config.History.PlayerNotes.Count == 0) return string.Empty;
         var history = config.History;
         if (playerNotesHistoryVersion != history.ChangeVersion || playerNotesCount != history.PlayerNotes.Count ||
             !ReferenceEquals(playerNotesAliases, config.PlayerTrackAliases))

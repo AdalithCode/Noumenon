@@ -49,6 +49,7 @@ public sealed class HistorySession : IDisposable
     private Exception? lastError;
 
     internal PlayerDirectory Players { get; private set; } = new();
+    internal PlayerDutyCounts PlayerDuties { get; private set; } = new();
     public List<DutyRecord> Records => data.Records;
     internal List<PlayerNote> PlayerNotes => data.PlayerNotes;
     internal long ChangeVersion { get; private set; }
@@ -263,6 +264,7 @@ public sealed class HistorySession : IDisposable
         lastCapture = recoverySnapshot = snapshot;
         ChangeVersion++;
         Players = new();
+        PlayerDuties = new();
         ReplacementVersion++;
         return safetyBackup;
     }
