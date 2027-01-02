@@ -211,9 +211,10 @@ namespace Noumenon
         private string DutySearch => searchChanged == 0 ? globalDutySearchText : appliedSearch?.Duty ?? "";
         private string PlayerSearch => searchChanged == 0 ? globalPlayerSearchText : appliedSearch?.Player ?? "";
 
-        // Only preview results within the same history, activity and privacy settings.
-        private object PreviewScope => (config.History.ChangeVersion, config.History.ReplacementVersion,
-            config.History.Records.Count, config.PlayerTrackAliases, activity, activityDetail,
+        // Only preview results within the same history, activity and privacy settings. A newly finished duty
+        // doesn't make the previous results wrong, so they stay on screen while it is added.
+        private object PreviewScope => (config.History.LastHistoryEdit, config.History.ReplacementVersion,
+            config.PlayerTrackAliases, activity, activityDetail,
             config.AnonymousMode, config.AnonymousUseJobs, config.AnonymousHideWorlds, localPlayerLabel);
 
         private void DrawResults(Action<MainWindow> draw)

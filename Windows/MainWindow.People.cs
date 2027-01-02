@@ -267,8 +267,6 @@ namespace Noumenon
                 }
                 return;
             }
-            displayedPeople = data;
-            displayedPeopleScope = PreviewScope;
             var people = data.People!;
             ResolvePeopleSelection(data);
             DrawSectionHeading("Players You've Met");
@@ -276,6 +274,8 @@ namespace Noumenon
             ImGui.Spacing();
             if (people.Count == 0)
             {
+                displayedPeople = null;
+                displayedPeopleScope = null;
                 if (data.Records.Count == 0) DrawEmptyHistory(true);
                 else DrawEmptyResults("No matching players", minimumEncounters > 1
                     ? $"Try lowering the minimum of {minimumEncounters:N0} encounters."
@@ -389,21 +389,35 @@ namespace Noumenon
                             ? sortSpecs.Specs.SortDirection : ImGuiSortDirection.Ascending;
                         if (!preview && (sortSpecs.SpecsDirty || data.PeopleSort != (sortColumn, (int)direction)))
                         {
-                            if (!PrepareResults((people, sortColumn, direction),
+                            if (PrepareResults((people, sortColumn, direction),
                                 SortPeople(data, people, sortColumn, direction == ImGuiSortDirection.Ascending), showStatus: false))
                             {
-                                ImGui.TableNextRow();
-                                ImGui.TableSetColumnIndex(0);
-                                ImGui.TextDisabled("Sorting...");
-                                return;
+                                data.PeopleSort = (sortColumn, (int)direction);
+                                sortSpecs.SpecsDirty = false;
                             }
-                            people = data.People!;
-                            data.PeopleSort = (sortColumn, (int)direction);
-                            sortSpecs.SpecsDirty = false;
+                            else if (data.PeopleSort == null)
+                            {
+                                // New results have no order yet, so keep the previous list on screen.
+                                if (displayedPeople == null || !Equals(displayedPeopleScope, PreviewScope))
+                                {
+                                    ImGui.TableNextRow();
+                                    ImGui.TableSetColumnIndex(0);
+                                    ImGui.TextDisabled("Sorting...");
+                                    return;
+                                }
+                                people = displayedPeople.People!;
+                                preview = true;
+                            }
+                        }
+                        if (!preview)
+                        {
+                            displayedPeople = data;
+                            displayedPeopleScope = PreviewScope;
                         }
 
                         var selected = preview ? null : ResolvePeopleSelection(data);
                         var clipper = ImGui.ImGuiListClipper();
+                        ImGui.BeginDisabled(preview);
                         try
                         {
                             clipper.Begin(people.Count);
@@ -463,6 +477,7 @@ namespace Noumenon
                         }
                         finally
                         {
+                            ImGui.EndDisabled();
                             clipper.Destroy();
                         }
                     }
