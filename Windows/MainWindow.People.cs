@@ -333,7 +333,7 @@ namespace Noumenon
             }
 
             int[] order;
-            if (people.Count < 1000 || resultsStart == 0)
+            if (people.Count < 1000 || resultMode == ResultMode.Synchronous)
                 order = OrderPeople(keys, column, ascending);
             else
             {

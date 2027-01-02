@@ -83,11 +83,20 @@ public partial class MainWindow
             lookup.Steps = ScanProfile(lookup, name, world, all, now).GetEnumerator();
         }
         if (lookup.Steps == null) return;
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        while (lookup.Steps.MoveNext())
-            if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 1.5) return;
-        lookup.Steps.Dispose();
-        lookup.Steps = null;
+        try
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            while (lookup.Steps.MoveNext())
+                if (System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 1.5) return;
+            lookup.Steps.Dispose();
+            lookup.Steps = null;
+        }
+        catch
+        {
+            // A failed iterator cannot resume. Invalidate the key so the next frame retries.
+            lookup.Reset();
+            throw;
+        }
     }
 
     private IEnumerable<int> ScanProfile(ProfileLookup lookup, string name, string world, bool all, DateTime now)

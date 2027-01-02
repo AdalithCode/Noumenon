@@ -190,6 +190,8 @@ namespace Noumenon
         // Only the visible results panel advances work. Never carry ImGui state across frames.
         private sealed record FrameWork(object Key, IEnumerator<int> Steps);
         private FrameWork? frameWork;
+        private enum ResultMode { Synchronous, Drawing, Yielded }
+        private ResultMode resultMode;
         private long resultsStart;
         private bool resultsVisible;
 
@@ -222,12 +224,14 @@ namespace Noumenon
             resultsVisible = true;
             UpdateSearch();
             RefreshLocalName();
+            resultMode = ResultMode.Drawing;
             resultsStart = Stopwatch.GetTimestamp();
             try { draw(this); }
             finally
             {
-                if (resultsStart != 0) CancelFrameWork();
-                resultsStart = 0;
+                var yielded = resultMode == ResultMode.Yielded;
+                resultMode = ResultMode.Synchronous;
+                if (!yielded) CancelFrameWork();
             }
         }
 
@@ -242,8 +246,9 @@ namespace Noumenon
 
         private bool PrepareResults(object key, IEnumerable<int> steps, bool showStatus = true)
         {
-            // Detail windows and other synchronous callers need the complete result immediately.
-            if (resultsStart == 0)
+            // Once a panel yields, later requests in the same frame must not drain its work.
+            if (resultMode == ResultMode.Yielded) return false;
+            if (resultMode == ResultMode.Synchronous)
             {
                 foreach (var _ in steps) { }
                 return true;
@@ -258,7 +263,7 @@ namespace Noumenon
             {
                 if (frameWork.Steps.Current != WaitForWorker && Stopwatch.GetElapsedTime(resultsStart).TotalMilliseconds < 3) continue;
                 if (showStatus) ImGui.TextDisabled("Updating results...");
-                resultsStart = 0;
+                resultMode = ResultMode.Yielded;
                 return false;
             }
             CancelFrameWork();

@@ -251,7 +251,7 @@ namespace Noumenon
 
         private void DrawSummaryContent()
         {
-            if (resultsStart != 0 && BeginCustomizationPopup("OverviewEditor", besideHeading: false))
+            if (resultMode != ResultMode.Yielded && BeginCustomizationPopup("OverviewEditor", besideHeading: false))
             {
                 try
                 {

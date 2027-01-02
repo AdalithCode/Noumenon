@@ -129,6 +129,7 @@ namespace Noumenon
 
         public override void OnClose()
         {
+            searchChanged = 0;
             CancelFrameWork();
             if (showIntroduction && config.StorageAvailable) FinishIntroduction();
             SaveAppearanceChanges();
@@ -183,6 +184,7 @@ namespace Noumenon
         {
             if (!config.StorageAvailable)
                 return;
+            if (searchChanged != 0) UpdateSearch();
             RefreshLocalName();
             if (selectedRecord != null && !ReferenceEquals(selectedRecord, tracker.ActiveDuty) &&
                 !config.History.Records.Contains(selectedRecord))
