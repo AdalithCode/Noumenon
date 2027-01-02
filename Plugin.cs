@@ -25,6 +25,7 @@ namespace Noumenon
         private readonly DutyTimerWindow dutyTimerWindow;
         private readonly PvpMatchService pvpMatchService;
         private readonly PreviousPlayerNotifications? previousPlayerNotifications;
+        private readonly CodeWarmUp? codeWarmUp;
         private readonly List<string> registeredCommands = new();
         private bool drawSubscribed;
         private bool mainUiSubscribed;
@@ -140,6 +141,9 @@ namespace Noumenon
                 mainUiSubscribed = true;
                 pluginInterface.UiBuilder.OpenConfigUi += OnOpenConfigUi;
                 configUiSubscribed = true;
+
+                try { codeWarmUp = new CodeWarmUp(); }
+                catch (Exception ex) { log.Warning(ex, "Window code will compile on first use."); }
             }
             catch
             {
@@ -244,6 +248,7 @@ namespace Noumenon
                 return;
             disposed = true;
 
+            codeWarmUp?.Dispose();
             if (contextMenuSubscribed)
                 Cleanup(() => contextMenu.OnMenuOpened -= OnContextMenuOpened, "player context menu");
             if (drawSubscribed)
