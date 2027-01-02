@@ -81,7 +81,7 @@ public partial class MainWindow
             PlayerIdentityLinks.Resolve(config, note.Name, note.World) == identity);
         if (!string.IsNullOrWhiteSpace(text))
             config.History.PlayerNotes.Add(new PlayerNote(identity.Name, identity.World, text));
-        config.History.SaveChange();
+        config.History.SaveNote();
     }
 
     private void OpenPlayerNote(string name, string world)

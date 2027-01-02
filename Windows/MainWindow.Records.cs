@@ -380,7 +380,7 @@ namespace Noumenon
                                         if (ImGui.MenuItem(r.IsFavorite ? "Remove from favorites" : "Add to favorites"))
                                         {
                                             r.IsFavorite = !r.IsFavorite;
-                                            config.History.SaveChange(r);
+                                            config.History.SaveNote(r);
                                         }
 
                                         if (ImGui.MenuItem("Delete record"))
@@ -931,7 +931,7 @@ namespace Noumenon
                     if (ImGui.Button("Save"))
                     {
                         noteRecord.Note = noteDraft;
-                        config.History.SaveChange(noteRecord);
+                        config.History.SaveNote(noteRecord);
                         isOpen = false;
                     }
 

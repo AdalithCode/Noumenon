@@ -4,32 +4,54 @@ namespace Noumenon;
 
 internal sealed class PlayerAnonymizer
 {
-    private readonly Dictionary<(string Name, string World), int> numbers = new();
-    private readonly Dictionary<(string Name, string World), string> jobs = new();
-    private readonly Dictionary<(string Name, string World, string Job), (int Count, DateTime Last, int First)> tallies = new();
-    private readonly Dictionary<(string Name, string World), string> pendingJobs = new();
+    // Indexed by the number PlayerDirectory gives a player, and by a small number for each job.
+    private PlayerDirectory directory = new();
+    private int[] numbers = [];
+    private int[] jobs = [];
+    private int labeled;
+    private readonly List<string> jobNames = [""];
+    private readonly Dictionary<string, int> jobNumbers = new();
+    private readonly Dictionary<(int Player, int Job), (int Count, DateTime Last, int First)> tallies = new();
+    private readonly Dictionary<int, string> pendingJobs = new();
     private readonly List<DutyRecord> read = [];
     private int observations;
 
-    internal void Clear()
+    // A restored history has its own directory and starts its labels again.
+    internal void Use(PlayerDirectory players)
     {
-        numbers.Clear();
+        if (ReferenceEquals(directory, players)) return;
+        directory = players;
+        Array.Clear(numbers);
+        labeled = 0;
         Restart();
     }
 
     private void Restart()
     {
-        jobs.Clear();
+        Array.Clear(jobs);
         tallies.Clear();
         pendingJobs.Clear();
         read.Clear();
         observations = 0;
     }
 
-    private int Number(string name, string world)
+    private int Number(int player)
     {
-        var key = (name, world);
-        if (!numbers.TryGetValue(key, out var number)) numbers.Add(key, number = numbers.Count + 1);
+        if (player >= numbers.Length)
+        {
+            var size = Math.Max(directory.Capacity, numbers.Length * 2);
+            Array.Resize(ref numbers, size);
+            Array.Resize(ref jobs, size);
+        }
+        return numbers[player] != 0 ? numbers[player] : numbers[player] = ++labeled;
+    }
+
+    private int JobNumber(string job)
+    {
+        if (jobNumbers.TryGetValue(job, out var number)) return number;
+        if (!IsJobAbbreviation(job)) return 0;
+        jobNumbers.Add(job, number = jobNames.Count);
+        jobNames.Add(job);
         return number;
     }
 
@@ -42,12 +64,12 @@ internal sealed class PlayerAnonymizer
             NumberPlayers(records[i]);
             foreach (var player in records[i].Party)
             {
-                if (string.IsNullOrWhiteSpace(player.Name) || !IsJobAbbreviation(player.Job)) continue;
-                var tally = Add(tallies.GetValueOrDefault((player.Name, player.World, player.Job)), records[i].Timestamp);
-                tallies[(player.Name, player.World, player.Job)] = tally;
-                var key = (player.Name, player.World);
-                if (!jobs.TryGetValue(key, out var best) || best == player.Job || Ahead(tally, tallies[(player.Name, player.World, best)]))
-                    jobs[key] = player.Job;
+                if (string.IsNullOrWhiteSpace(player.Name) || player.Job == null) continue;
+                var job = JobNumber(player.Job);
+                if (job == 0) continue;
+                var id = directory.Recorded(player);
+                var tally = tallies[(id, job)] = Add(tallies.GetValueOrDefault((id, job)), records[i].Timestamp);
+                if (jobs[id] == 0 || (jobs[id] != job && Ahead(tally, tallies[(id, jobs[id])]))) jobs[id] = job;
             }
             read.Add(records[i]);
         }
@@ -58,19 +80,19 @@ internal sealed class PlayerAnonymizer
         NumberPlayers(pending);
         var kept = observations;
         foreach (var players in pending.Party.Where(player => !string.IsNullOrWhiteSpace(player.Name) && IsJobAbbreviation(player.Job))
-            .GroupBy(player => (player.Name, player.World)))
+            .GroupBy(directory.Recorded))
         {
-            string? best = jobs.GetValueOrDefault(players.Key);
-            (int, DateTime, int) bestTally = best == null ? default : tallies[(players.Key.Name, players.Key.World, best)];
-            foreach (var job in players.GroupBy(player => player.Job))
+            var best = jobs[players.Key];
+            var bestTally = best == 0 ? default : tallies[(players.Key, best)];
+            foreach (var job in players.GroupBy(player => JobNumber(player.Job)))
             {
-                var tally = tallies.GetValueOrDefault((players.Key.Name, players.Key.World, job.Key));
+                var tally = tallies.GetValueOrDefault((players.Key, job.Key));
                 foreach (var _ in job) tally = Add(tally, pending.Timestamp);
-                if (best != null && best != job.Key && !Ahead(tally, bestTally)) continue;
+                if (best != 0 && best != job.Key && !Ahead(tally, bestTally)) continue;
                 best = job.Key;
                 bestTally = tally;
             }
-            pendingJobs[players.Key] = best!;
+            pendingJobs[players.Key] = jobNames[best];
         }
         observations = kept;
     }
@@ -84,10 +106,10 @@ internal sealed class PlayerAnonymizer
     private void NumberPlayers(DutyRecord record)
     {
         foreach (var player in record.Party)
-            if (!string.IsNullOrWhiteSpace(player.Name)) Number(player.Name, player.World);
-        if (!string.IsNullOrWhiteSpace(record.RecorderName)) Number(record.RecorderName, record.RecorderWorld);
+            if (!string.IsNullOrWhiteSpace(player.Name)) Number(directory.Recorded(player));
+        if (!string.IsNullOrWhiteSpace(record.RecorderName)) Number(directory.Recorded(record.RecorderName, record.RecorderWorld));
         foreach (var death in record.DeathTimestamps)
-            if (!string.IsNullOrWhiteSpace(death.Name)) Number(death.Name, death.World);
+            if (!string.IsNullOrWhiteSpace(death.Name)) Number(directory.Recorded(death.Name, death.World));
     }
 
     private static bool IsJobAbbreviation(string? job) => job?.Length == 3 && job.All(char.IsAsciiLetterUpper);
@@ -95,10 +117,11 @@ internal sealed class PlayerAnonymizer
     internal string Name(string name, string world, bool useJobs, string? job = null)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Unknown player";
-        var number = Number(name, world);
+        var player = directory.Recorded(name, world);
+        var number = Number(player);
         if (useJobs)
         {
-            job ??= pendingJobs.GetValueOrDefault((name, world)) ?? jobs.GetValueOrDefault((name, world));
+            job ??= pendingJobs.GetValueOrDefault(player) ?? jobNames[jobs[player]];
             if (IsJobAbbreviation(job)) return $"{job} {number}";
         }
         return $"Player {number}";

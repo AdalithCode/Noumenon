@@ -178,13 +178,16 @@ public sealed class HistorySession : IDisposable
     // Pass the edited duty. Additions, removals, player notes and the active duty are always captured.
     internal void SaveChange(DutyRecord? changed = null) => QueueSave(lastCapture, changed);
 
+    // For favorites and notes, which don't change who was in a duty or what job they played.
+    internal void SaveNote(DutyRecord? changed = null) => QueueSave(lastCapture, changed, playersChanged: false);
+
     internal void SaveChanges(HashSet<DutyRecord> batch) => QueueSave(lastCapture, null, batch);
 
     internal long LastHistoryEdit { get; private set; }
-    internal void SaveAppendedDuty() => QueueSave(lastCapture, null, appended: true);
+    internal void SaveAppendedDuty() => QueueSave(lastCapture, null, playersChanged: false);
     internal void SaveActiveDuty() => QueueSave(lastCapture, null, historyChanged: false);
 
-    private void QueueSave(HistoryWrite? previous, DutyRecord? changed, HashSet<DutyRecord>? batch = null, bool historyChanged = true, bool appended = false)
+    private void QueueSave(HistoryWrite? previous, DutyRecord? changed, HashSet<DutyRecord>? batch = null, bool historyChanged = true, bool playersChanged = true)
     {
         lock (gate)
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -197,7 +200,7 @@ public sealed class HistorySession : IDisposable
             if (historyChanged)
             {
                 ChangeVersion++;
-                if (!appended) LastHistoryEdit = ChangeVersion;
+                if (playersChanged) LastHistoryEdit = ChangeVersion;
             }
             pending = snapshot;
             pendingDuty = null;

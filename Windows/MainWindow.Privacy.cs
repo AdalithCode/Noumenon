@@ -19,7 +19,7 @@ public partial class MainWindow
         var history = config.History;
         if (privacyReplacementVersion != history.ReplacementVersion)
         {
-            playerAnonymizer.Clear();
+            playerAnonymizer.Use(history.Players);
             privacyHistoryVersion = -1;
             privacyReplacementVersion = history.ReplacementVersion;
         }

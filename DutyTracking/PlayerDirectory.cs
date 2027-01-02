@@ -25,12 +25,16 @@ internal sealed class PlayerDirectory
         return id;
     }
 
-    internal int Resolve(Configuration config, PartyMemberSnapshot player)
+    // The player exactly as recorded, before any Player Track links.
+    internal int Recorded(string name, string world) => Add((name, world));
+    internal int Recorded(PartyMemberSnapshot player)
     {
         if (player.DirectoryId == 0 || player.DirectoryId >= players.Count ||
             players[player.DirectoryId] != (player.Name, player.World)) player.DirectoryId = Add((player.Name, player.World));
-        return Linked(config, player.DirectoryId);
+        return player.DirectoryId;
     }
+
+    internal int Resolve(Configuration config, PartyMemberSnapshot player) => Linked(config, Recorded(player));
 
     internal int Resolve(Configuration config, string name, string world) => Linked(config, Add((name, world)));
 
