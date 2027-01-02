@@ -58,7 +58,7 @@ namespace Noumenon
 
         private IEnumerable<int> BuildPeopleView(DateTime now)
         {
-            var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
+            var localPlayerName = localPlayerLabel;
             var records = new List<DutyRecord>();
             var encounters = new List<PlayerEncounter>();
             int scanned = 0;

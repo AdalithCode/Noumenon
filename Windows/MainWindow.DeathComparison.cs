@@ -50,7 +50,7 @@ public partial class MainWindow
         var personal = uniquePlayers
             ? new Dictionary<((string Duty, int Role) Group, (string, string) Player), (double Total, double Exposure)>()
             : null;
-        var local = objectTable.LocalPlayer?.Name.TextValue;
+        var local = localPlayerLabel;
         var seen = new HashSet<(string, string)>();
         foreach (var run in config.History.Records.Where(MatchesActivity).Where(ComparisonRun))
         {

@@ -160,7 +160,7 @@ namespace Noumenon
             if (!hasPlayerFilters)
                 return true;
 
-            var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
+            var localPlayerName = localPlayerLabel;
 
             return record.Party.Any(player =>
                 (IncludeSelfInView ||

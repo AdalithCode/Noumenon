@@ -491,7 +491,7 @@ namespace Noumenon.DutyTracking
             nextPartyRefresh = DateTime.MinValue;
             nextPvpPlayerRefresh = DateTime.MinValue;
             config.History.PendingDuty = current;
-            config.History.SaveChange();
+            config.History.SaveActiveDuty();
         }
 
         private static bool IsExcludedMode(DutyRecordingMode mode) =>
@@ -512,7 +512,7 @@ namespace Noumenon.DutyTracking
             previousDeathStates.Clear();
             dutyStartedWhileWaiting = false;
             territoryCheckNeeded = false;
-            config.History.SaveChange();
+            config.History.SaveActiveDuty();
         }
 
         private void FinalizeCurrent(bool completed, DateTime? endedAtUtc = null)

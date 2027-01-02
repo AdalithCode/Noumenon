@@ -734,7 +734,7 @@ namespace Noumenon
 
         private double? KnownDeathsForRun(DutyRecord record)
         {
-            var localPlayerName = objectTable.LocalPlayer?.Name.TextValue;
+            var localPlayerName = localPlayerLabel;
             var deaths = record.Party
                 .Where(player => !string.IsNullOrWhiteSpace(player.Name) && MatchesPlayerFilters(player) &&
                     (IncludeSelfInView || !IsRecordingPlayer(record, player, localPlayerName)) &&

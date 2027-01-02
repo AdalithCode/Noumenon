@@ -98,6 +98,7 @@ namespace Noumenon
                     pluginInterface.UiBuilder.FontAtlas);
                 personal = new ActivityTracker(config, framework, clientState, condition, playerState,
                     objectTable, tracker, log, exportDir);
+                mainWindow.PlayerState = playerState;
                 mainWindow.Personal = personal;
                 diskSpace = new DiskSpaceMonitor(exportDir, framework, clientState, chat, log, mainWindow);
                 mainWindow.PlayerTrackImporter = new PlayerTrackLinkImport(pluginInterface, dataManager, config, log);

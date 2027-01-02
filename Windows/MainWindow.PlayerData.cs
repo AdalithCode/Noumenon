@@ -110,7 +110,7 @@ namespace Noumenon
                 jobsKey.Snapshot(selectedPlayerJobs), worldsKey.Snapshot(selectedPlayerWorlds), globalPlayerSearchText,
                 playersWithNotesOnly, minimumEncounters, uniquePlayers, teammateFilter,
                 excludeFrequentPlayers ? excludeAt : 0, IncludeSelfInView, config.UseMostRecentPlayerRace,
-                objectTable.LocalPlayer?.Name.TextValue);
+                localPlayerLabel);
         }
 
         private Dictionary<(string Name, string World), int> lifetimeEncounters = new();
@@ -120,7 +120,7 @@ namespace Noumenon
         {
             if (!excludeFrequentPlayers) yield break;
             var history = config.History;
-            var local = objectTable.LocalPlayer?.Name.TextValue;
+            var local = localPlayerLabel;
             var key = (history.ChangeVersion, history.Records.Count, playerAliasVersion, local);
             if (lifetimeKey == key) yield break;
 

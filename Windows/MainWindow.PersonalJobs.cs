@@ -15,7 +15,7 @@ public partial class MainWindow
         if (!string.IsNullOrWhiteSpace(record.PlayerJob) && record.PlayerJob != "Unknown")
             return record.PlayerJob;
 
-        var localName = objectTable.LocalPlayer?.Name.TextValue;
+        var localName = localPlayerLabel;
         var job = record.Party.FirstOrDefault(player => IsRecordingPlayer(record, player, localName))?.Job;
         return string.IsNullOrWhiteSpace(job) ? "Unknown" : job;
     }
@@ -23,7 +23,7 @@ public partial class MainWindow
     private List<PersonalJobRow> GetPersonalJobRows(PlayerViewData data)
     {
         if (data.PersonalJobs != null) return data.PersonalJobs;
-        var localName = objectTable.LocalPlayer?.Name.TextValue;
+        var localName = localPlayerLabel;
         var runs = data.Records.Where(MatchesDutyPlayerFilters)
             .Select(record =>
             {

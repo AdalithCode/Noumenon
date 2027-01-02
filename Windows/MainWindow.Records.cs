@@ -723,7 +723,7 @@ namespace Noumenon
             else if (r.Party.Count > 0)
             {
                 var localPlayerName =
-                    objectTable.LocalPlayer?.Name.TextValue;
+                    localPlayerLabel;
 
                 var partyWidth = ImGui.GetFontSize() * 44;
                 var scroll = ImGui.GetContentRegionAvail().X < partyWidth;

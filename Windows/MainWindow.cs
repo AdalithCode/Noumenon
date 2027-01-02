@@ -183,6 +183,7 @@ namespace Noumenon
         {
             if (!config.StorageAvailable)
                 return;
+            RefreshLocalName();
             if (selectedRecord != null && !ReferenceEquals(selectedRecord, tracker.ActiveDuty) &&
                 !config.History.Records.Contains(selectedRecord))
             {

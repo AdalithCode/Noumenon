@@ -483,7 +483,7 @@ namespace Noumenon
         private DutyPlayerCounts GetDutyPlayerCounts(DutyRecord record, HashSet<(string, string)>? excluded = null,
             Dictionary<(string, string), (bool Sprout, bool Mentor, bool Target)>? distinct = null)
         {
-            var localName = objectTable.LocalPlayer?.Name.TextValue;
+            var localName = localPlayerLabel;
             int players = 0, sprouts = 0, mentors = 0, targets = 0, known = 0, deaths = 0;
             foreach (var player in record.Party)
             {

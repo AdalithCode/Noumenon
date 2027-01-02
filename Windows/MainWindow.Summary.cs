@@ -158,7 +158,7 @@ namespace Noumenon
             ImGui.Spacing();
             config.HiddenMilestones ??= new();
             if (milestoneOptions.Count == 0)
-                foreach (var _ in RebuildMilestones(objectTable.LocalPlayer?.Name.TextValue, DateTime.Now, true, milestoneOptions)) { }
+                foreach (var _ in RebuildMilestones(localPlayerLabel, DateTime.Now, true, milestoneOptions)) { }
 
             var changed = false;
             if (ImGui.SmallButton("Show all milestones") && config.HiddenMilestones.Count > 0)
@@ -233,7 +233,7 @@ namespace Noumenon
         private void DrawSummaryTab()
         {
             config.HiddenMilestones ??= new();
-            if (!RefreshMilestonesIfNeeded(objectTable.LocalPlayer?.Name.TextValue)) return;
+            if (!RefreshMilestonesIfNeeded(localPlayerLabel)) return;
             if (BeginCustomizationPopup("OverviewEditor", besideHeading: false))
             {
                 try

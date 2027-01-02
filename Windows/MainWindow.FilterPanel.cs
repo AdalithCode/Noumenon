@@ -192,9 +192,15 @@ namespace Noumenon
         private long resultsStart;
         private bool resultsVisible;
 
+        internal Dalamud.Plugin.Services.IPlayerState? PlayerState { get; set; }
+        private string? localPlayerLabel;
+        private void RefreshLocalName() => localPlayerLabel = objectTable.LocalPlayer?.Name.TextValue ??
+            (PlayerState is { IsLoaded: true } state ? state.CharacterName : null);
+
         private void DrawResults(Action<MainWindow> draw)
         {
             resultsVisible = true;
+            RefreshLocalName();
             resultsStart = Stopwatch.GetTimestamp();
             try { draw(this); }
             finally

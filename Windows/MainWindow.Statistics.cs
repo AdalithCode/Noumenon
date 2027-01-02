@@ -113,7 +113,7 @@ namespace Noumenon
 
         private Dictionary<int, List<PartyLineup>> BuildPartyLineups(PlayerViewData data)
         {
-            var localName = objectTable.LocalPlayer?.Name.TextValue;
+            var localName = localPlayerLabel;
             return data.Records
                 .Where(run => run.DutyType is not ("PvP" or "Alliance Raids") && MatchesDutyPlayerFilters(run))
                 .Select(run => (Run: run, Party: run.Party.Any(player => player.InPartyLineup.HasValue)
