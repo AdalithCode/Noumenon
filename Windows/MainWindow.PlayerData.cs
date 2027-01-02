@@ -361,7 +361,15 @@ namespace Noumenon
         }
 
         private readonly record struct StatInput((string, string) Key, int Identity,
-            DateTime Timestamp, int? PveDeaths, MatchScore? Score);
+            DateTime Timestamp, int? PveDeaths, int Score);
+
+        // PvP scores are kept as one list of values. An object for each one would all have to be moved by a collection.
+        private sealed record StatInputs(List<StatInput> Entries, List<MatchScore> Scores)
+        {
+            public int Count => Entries.Count;
+            public StatInput this[int index] => Entries[index];
+            public MatchScore? Score(int index) => Entries[index].PveDeaths == null ? Scores[Entries[index].Score] : null;
+        }
 
         private struct PlayerMean
         {
@@ -376,7 +384,7 @@ namespace Noumenon
             }
         }
 
-        private static PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, List<StatInput> input, IEnumerable<int> group)
+        private static PlayerStatisticRow UniqueStatistics((string Name, string Detail) key, StatInputs input, IEnumerable<int> group)
         {
             PlayerMean pve = default, wins = default, damage = default, taken = default,
                 healing = default, kills = default, deaths = default, assists = default;
@@ -397,7 +405,7 @@ namespace Noumenon
                         continue;
                     }
 
-                    var member = encounter.Score!;
+                    var member = input.Scores[encounter.Score];
                     var minutes = member.Minutes;
                     dealt.Add(member.PvPDamageDealt, minutes);
                     received.Add(member.PvPDamageTaken, minutes);
@@ -434,7 +442,7 @@ namespace Noumenon
         }
 
         private sealed record StatisticResult(PlayerStatisticRow Average, List<PlayerStatisticRow> Rows);
-        private sealed record PendingStatistic(object Token, PlayerStatistic Kind, Task<StatisticResult> Work, List<StatInput>? RaceInput = null);
+        private sealed record PendingStatistic(object Token, PlayerStatistic Kind, Task<StatisticResult> Work, StatInputs? RaceInput = null);
         private PendingStatistic? pendingStatistic;
 
         private List<PlayerStatisticRow>? GetPlayerStatistics(PlayerViewData data, PlayerStatistic statistic)
@@ -468,7 +476,16 @@ namespace Noumenon
         {
             var unique = uniquePlayers;
             var source = data.Encounters;
-            var input = new List<StatInput>(source.Count);
+            int capacity = 0;
+            for (int i = 0; i < data.Records.Count && capacity < source.Count; i++)
+            {
+                if (i % 1024 == 1023) yield return 0;
+                var record = data.Records[i];
+                if (record.DutyType == "PvP") capacity += record.Party.Count;
+            }
+            var scores = new List<MatchScore>(Math.Min(source.Count, capacity));
+            yield return 0;
+            var input = new StatInputs(new(source.Count), scores);
             for (var i = 0; i < source.Count; i++)
             {
                 if (i % 512 == 511) yield return 0;
@@ -476,8 +493,9 @@ namespace Noumenon
                 if (!HasStatistic(e.Player, statistic)) continue;
                 var score = CopyMatchScore(e);
                 var key = StatisticKey(e.Player, statistic == PlayerStatistic.Race ? PlayerStatistic.RaceAndGender : statistic);
-                input.Add(new(key, unique ? PlayerId(e) : 0,
-                    e.Record.Timestamp, score == null ? e.Player.DeathCount : null, score));
+                input.Entries.Add(new(key, unique ? PlayerId(e) : 0,
+                    e.Record.Timestamp, score == null ? e.Player.DeathCount : null, input.Scores.Count));
+                if (score is { } result) input.Scores.Add(result);
             }
 
             // The worker only sees copied values. Never wait for it in Draw.
@@ -486,16 +504,16 @@ namespace Noumenon
                 pendingStatistic = StartStatistic(data.StatisticsToken, statistic, input, unique);
                 yield break;
             }
-            var result = CalculateStatistics(input, statistic, unique);
-            data.Averages[statistic] = result.Average;
-            data.Statistics[statistic] = result.Rows;
+            var calculated = CalculateStatistics(input, statistic, unique);
+            data.Averages[statistic] = calculated.Average;
+            data.Statistics[statistic] = calculated.Rows;
         }
 
-        private static PendingStatistic StartStatistic(object token, PlayerStatistic statistic, List<StatInput> input, bool unique) =>
+        private static PendingStatistic StartStatistic(object token, PlayerStatistic statistic, StatInputs input, bool unique) =>
             new(token, statistic, Task.Run(() => CalculateStatistics(input, statistic, unique)),
                 statistic == PlayerStatistic.Race ? input : null);
 
-        private static StatisticResult CalculateStatistics(List<StatInput> input, PlayerStatistic statistic, bool unique)
+        private static StatisticResult CalculateStatistics(StatInputs input, PlayerStatistic statistic, bool unique)
         {
             PlayerStatisticRow Stats((string, string) key, IEnumerable<int> group) => unique
                 ? UniqueStatistics(key, input, group)
@@ -503,7 +521,7 @@ namespace Noumenon
                     TotalKnownDeaths(group.Select(i => input[i].PveDeaths)), group.Average(i => input[i].PveDeaths))
                 {
                     PveSamples = group.Count(i => input[i].PveDeaths.HasValue),
-                    Pvp = SummarizeScores(group.Select(i => input[i].Score), countSamples: true)
+                    Pvp = SummarizeScores(group.Select(input.Score), countSamples: true)
                 };
 
             // Sort and group indices so each copied encounter is stored only once.

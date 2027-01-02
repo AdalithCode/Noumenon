@@ -72,7 +72,7 @@ public partial class MainWindow
         }
     }
 
-    private sealed record MatchScore(double Minutes, PvpMode Mode, int? PvPPlacement,
+    private readonly record struct MatchScore(double Minutes, PvpMode Mode, int? PvPPlacement,
         long? PvPDamageDealt, long? PvPDamageTaken, long? PvPHealingDone,
         int? PvPKills, int? PvPScoreboardDeaths, int? PvPAssists);
 
@@ -80,7 +80,7 @@ public partial class MainWindow
     {
         if (entry.Record.DutyType != "PvP") return null;
         var p = entry.Player;
-        return new(entry.Record.TimeInDuty.TotalMinutes, DutyClassification.Mode(entry.Record),
+        return new MatchScore(entry.Record.TimeInDuty.TotalMinutes, DutyClassification.Mode(entry.Record),
             p.PvPPlacement, p.PvPDamageDealt, p.PvPDamageTaken, p.PvPHealingDone,
             p.PvPKills, p.PvPScoreboardDeaths, p.PvPAssists);
     }
@@ -93,9 +93,9 @@ public partial class MainWindow
         ScoreTotal damage = default, taken = default, healing = default;
         ScoreTotal kills = default, deaths = default, assists = default;
         int results = 0, wins = 0, frontline = 0, first = 0, second = 0, third = 0;
-        foreach (var player in scores)
+        foreach (var score in scores)
         {
-            if (player == null) continue;
+            if (score is not { } player) continue;
             var minutes = player.Minutes;
             damage.Add(player.PvPDamageDealt, minutes);
             taken.Add(player.PvPDamageTaken, minutes);
